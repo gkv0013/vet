@@ -32,4 +32,9 @@ while True:
             sys.exit('API did not become ready before the test deadline.')
         time.sleep(1)
 root = Path(__file__).resolve().parents[1]
-raise SystemExit(subprocess.call([sys.executable, str(root / 'tests' / 'api_integration.py')], env=env, cwd=root))
+ci_stack = env.get('GITHUB_ACTIONS') == 'true' and args.base_url.rstrip('/') == 'http://127.0.0.1:8080'
+if ci_stack:
+    env['VET_COMPOSE_CHECK'] = '1'
+subprocess.run([sys.executable, str(root / 'tests' / 'api_integration.py')], env=env, cwd=root, check=True)
+if ci_stack:
+    subprocess.run([sys.executable, str(root / 'tests' / 'verify_stack.py')], env=env, cwd=root, check=True)

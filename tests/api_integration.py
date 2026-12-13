@@ -930,7 +930,51 @@ class ApiIntegrationTests(unittest.TestCase):
         actions = [r["action"] for r in self.call("admin", "GET", "/api/audit") if r["entityId"] == row["id"]]
         self.assertCountEqual(actions, ["master.created", "master.deactivated"])
 
-    def test_090_database_rls_with_restricted_connection_if_psycopg_available(self) -> None:
+    def test_089_paged_reads_and_signed_revision_history(self) -> None:
+        path = "/api/modules/clients/records"
+        module = next(m for m in self.catalog if m["id"] == "clients")
+        unique = uuid.uuid4().hex
+        ids = {self.call("admin", "POST", path, {**self.module_body(module), "title": unique + str(i)})["id"] for i in range(3)}
+        first, last = [self.call("admin", "GET", f"{path}?page={page}&size=2&q={unique}") for page in (0, 1)]
+        self.assertTrue(first["more"])
+        self.assertFalse(last["more"])
+        self.assertEqual(ids, {r["id"] for r in first["items"] + last["items"]})
+        self.assertEqual(self.call("other_admin", "GET", path+"?page=0&q="+unique)["items"], [])
+        for suffix in ("?size=0", "?page=-1", "?size=501", "?tenantId=1"):
+            self.call("admin", "GET", path+suffix, expected=400)
+        for endpoint in ("/api/owners","/api/animals","/api/audit","/api/follow-ups","/api/masters/departments"):
+            page = self.call("admin", "GET", endpoint+"?page=0&size=1")
+            self.assertLessEqual(len(page["items"]), 1)
+            self.assertIn("more", page)
+        self.assertEqual(self.call("admin", "GET", "/api/ready")["status"], "ready")
+        path = "/api/modules/consultations/records"
+        body = {**self.module_body(next(m for m in self.catalog if m["id"] == "consultations")), "status":"signed"}
+        self.call("nurse", "POST", path, body, expected=403)
+        signed = self.call("vet", "POST", path, body)
+        uri = path + "/" + signed["id"]
+        for role in ("billing","inventory","reception"):
+            for endpoint in (path,uri,uri+"/revisions"):
+                self.call(role,"GET",endpoint,expected=403)
+        change = {**body,"status":"amended","version":signed["version"],"title":"Corrected"}
+        self.call("vet","PUT",uri,change,expected=400)
+        change["amendmentReason"] = "Corrected heading"
+        self.call("vet","PUT",uri,{**change,"status":"draft"},expected=409)
+        self.call("vet","PUT",uri,change)
+        history = self.call("vet","GET",uri+"/revisions?page=0")["items"]
+        self.assertEqual([r["title"] for r in history], ["Corrected", body["title"]])
+        self.assertEqual(history[0]["reason"],change["amendmentReason"])
+        self.assertEqual(self.call("other_admin","GET",uri+"/revisions"),[])
+        event = self.call("admin","GET","/api/audit?page=0&q="+signed["id"])["items"][0]
+        self.assertEqual(event["actorId"],self.clients["vet"].user["id"])
+        self.assertTrue(event["requestId"])
+        self.assertEqual(event["requestId"],history[0]["requestId"])
+
+    def test_090_database_rls_with_restricted_connection(self) -> None:
+        if os.environ.get("VET_COMPOSE_CHECK") == "1":
+            from verify_stack import verify_rls
+            verify_rls(self.clients["admin"].tenant["id"], self.clients["other_admin"].tenant["id"],
+                       self.owner()["id"], self.owner("other_admin")["id"])
+            return
         if importlib.util.find_spec("psycopg") is None:
             self.skipTest("Optional psycopg is unavailable; parent must verify direct database RLS separately.")
         database_url = self.settings.get("VET_TEST_DATABASE_URL", self.settings.get("DATABASE_URL"))

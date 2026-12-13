@@ -9,11 +9,15 @@ use uuid::Uuid;
 
 pub async fn tenant_tx(pool: &PgPool, tenant: Uuid) -> ApiResult<Transaction<'_, Postgres>> {
     let mut tx = pool.begin().await?;
+    set_tenant(&mut tx, tenant).await?;
+    Ok(tx)
+}
+pub async fn set_tenant(tx: &mut Transaction<'_, Postgres>, tenant: Uuid) -> ApiResult<()> {
     sqlx::query("SELECT set_config('app.tenant_id',$1,true)")
         .bind(tenant.to_string())
-        .execute(&mut *tx)
+        .execute(&mut **tx)
         .await?;
-    Ok(tx)
+    Ok(())
 }
 pub async fn command_start(
     tx: &mut Transaction<'_, Postgres>,
@@ -80,8 +84,8 @@ pub async fn record_change(
     summary: &str,
 ) -> ApiResult<()> {
     let id = id.to_string();
-    sqlx::query("INSERT INTO audit_events(tenant_id,actor,action,entity_type,entity_id,summary) VALUES($1,$2,$3,$4,$5,$6)")
-  .bind(auth.tenant.id).bind(&auth.user.name).bind(action).bind(kind).bind(&id).bind(summary).execute(&mut **tx).await?;
+    sqlx::query("INSERT INTO audit_events(tenant_id,actor,action,entity_type,entity_id,summary,actor_id,request_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8)")
+  .bind(auth.tenant.id).bind(&auth.user.name).bind(action).bind(kind).bind(&id).bind(summary).bind(auth.user.id).bind(auth.request_id).execute(&mut **tx).await?;
     sqlx::query("INSERT INTO outbox(tenant_id,event_type,payload) VALUES($1,$2,$3)")
         .bind(auth.tenant.id)
         .bind(action)

@@ -69,6 +69,7 @@ pub struct Tenant {
 }
 #[derive(Clone)]
 pub struct Auth {
+    pub request_id: Option<uuid::Uuid>,
     pub user: User,
     pub tenant: Tenant,
     pub csrf: String,
@@ -118,6 +119,7 @@ pub async fn from_headers(state: &AppState, headers: &HeaderMap) -> ApiResult<Au
     let row=sqlx::query_as::<_,SessionRow>("SELECT u.id user_id,u.name user_name,u.email,u.role,t.id tenant_id,t.name tenant_name,t.code,t.country,t.currency,t.time_zone,s.csrf_token,s.expires_at FROM sessions s JOIN app_users u ON u.id=s.user_id JOIN tenants t ON t.id=u.tenant_id WHERE s.token_hash=$1 AND s.expires_at>now() AND u.active=true")
   .bind(&session_hash).fetch_optional(&state.pool).await?.ok_or_else(ApiError::unauthenticated)?;
     Ok(Auth {
+        request_id: None,
         user: User {
             id: row.user_id,
             name: row.user_name,
@@ -140,7 +142,8 @@ pub async fn from_headers(state: &AppState, headers: &HeaderMap) -> ApiResult<Au
 impl FromRequestParts<AppState> for Auth {
     type Rejection = ApiError;
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> ApiResult<Self> {
-        let auth = from_headers(state, &parts.headers).await?;
+        let mut auth = from_headers(state, &parts.headers).await?;
+        auth.request_id = parts.extensions.get::<uuid::Uuid>().copied();
         if !matches!(
             parts.method,
             axum::http::Method::GET | axum::http::Method::HEAD | axum::http::Method::OPTIONS

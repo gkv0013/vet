@@ -112,6 +112,16 @@ fn database_rule(base: ApiError, detail: Option<&str>) -> ApiError {
 
 impl From<sqlx::Error> for ApiError {
     fn from(error: sqlx::Error) -> Self {
+        if matches!(
+            &error,
+            sqlx::Error::PoolTimedOut | sqlx::Error::PoolClosed | sqlx::Error::Io(_)
+        ) {
+            return Self::new(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "database_unavailable",
+                "Service temporarily unavailable. Verify the last save before retrying.",
+            );
+        }
         if let sqlx::Error::RowNotFound = error {
             return Self::missing();
         }
@@ -169,6 +179,13 @@ impl From<sqlx::Error> for ApiError {
                         "request",
                         "INVALID_REFERENCE",
                         "A referenced record is not available in this clinic.",
+                    )
+                }
+                Some("57014" | "55P03") => {
+                    return Self::new(
+                        StatusCode::SERVICE_UNAVAILABLE,
+                        "database_busy",
+                        "Database busy. Refresh and retry.",
                     )
                 }
                 Some("40001" | "40P01") => {

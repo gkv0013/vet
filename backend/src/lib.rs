@@ -6,6 +6,7 @@ pub mod domain;
 pub mod error;
 mod masters;
 mod operations;
+mod page;
 mod practice;
 pub mod seed;
 
@@ -47,7 +48,11 @@ pub async fn initialize() -> Result<AppState, Box<dyn std::error::Error>> {
         migrator.close().await;
     }
     let pool = PgPoolOptions::new()
-        .max_connections(16)
+        .max_connections(std::env::var("API_POOL_SIZE").ok().and_then(|n| n.parse::<u32>().ok()).unwrap_or(16).clamp(2,128))
+        .after_connect(|conn,_| Box::pin(async move {
+            sqlx::raw_sql("SET statement_timeout='15s'; SET lock_timeout='3s'; SET idle_in_transaction_session_timeout='20s'").execute(conn).await?;
+            Ok(())
+        }))
         .acquire_timeout(std::time::Duration::from_secs(8))
         .connect(&url)
         .await?;
@@ -59,7 +64,7 @@ pub async fn initialize() -> Result<AppState, Box<dyn std::error::Error>> {
     if bypass {
         return Err("DATABASE_URL must use a non-superuser role without BYPASSRLS; use MIGRATION_DATABASE_URL for schema administration".into());
     }
-    let unprotected:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname=ANY(ARRAY['owners','animals','admissions','care_tasks','lab_results','handovers','module_records','master_entries','clinic_entries','clinic_journal','clinic_history','audit_events','command_receipts','outbox']) AND (NOT c.relrowsecurity OR NOT c.relforcerowsecurity))").fetch_one(&pool).await?;
+    let unprotected:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname=ANY(ARRAY['owners','animals','admissions','care_tasks','lab_results','handovers','module_records','master_entries','clinic_entries','clinic_journal','clinic_history','clinical_revisions','audit_events','command_receipts','outbox']) AND (NOT c.relrowsecurity OR NOT c.relforcerowsecurity))").fetch_one(&pool).await?;
     if unprotected {
         return Err("Tenant business tables must have ENABLE and FORCE ROW LEVEL SECURITY".into());
     }

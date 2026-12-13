@@ -6,7 +6,7 @@ use crate::{
     AppState,
 };
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::HeaderMap,
     Json,
 };
@@ -54,21 +54,30 @@ pub async fn list(
     State(state): State<AppState>,
     user: Auth,
     Path(kind): Path<String>,
-) -> ApiResult<Json<Vec<Value>>> {
+    Query(filter): Query<crate::page::Filter>,
+) -> ApiResult<Json<Value>> {
     check_kind(&kind)?;
+    let p = filter.validate(0, true, true)?;
     let tenant = user.tenant.id;
-    let mut tx = db::tenant_tx(&state.pool, tenant).await?;
+    let admin = user.user.role == "admin";
+    let (mut tx, revision) = crate::page::snapshot(&state.pool, tenant).await?;
+    // Unpaged requests supply legacy selection controls.
     let items: Vec<Value> = sqlx::query_scalar(
         "SELECT document FROM master_documents WHERE tenant_id=$1 AND kind=$2 AND (active OR $3)
-         ORDER BY lower(name), id",
-    )
-    .bind(tenant)
-    .bind(kind)
-    .bind(user.user.role == "admin")
-    .fetch_all(&mut *tx)
-    .await?;
+         AND ($4 IN ('','all') OR active=($4='active')) AND ($5='' OR strpos(lower(concat_ws(' ',name,document->>'code',document->>'notes',document->>'parentName')),lower($5))>0)
+         ORDER BY lower(name),id LIMIT NULLIF($6::bigint,0) OFFSET $7",
+    ).bind(tenant).bind(&kind).bind(admin).bind(&p.status).bind(&p.q).bind(p.limit).bind(p.offset).fetch_all(&mut *tx).await?;
+    if p.limit == 0 {
+        tx.commit().await?;
+        return Ok(Json(Value::Array(items)));
+    }
+    let (all,active,total):(i64,i64,i64)=sqlx::query_as("SELECT count(*),count(*) FILTER(WHERE active),count(*) FILTER(WHERE
+     ($4 IN ('','all') OR active=($4='active')) AND ($5='' OR strpos(lower(concat_ws(' ',name,document->>'code',document->>'notes',document->>'parentName')),lower($5))>0))
+     FROM master_documents WHERE tenant_id=$1 AND kind=$2 AND (active OR $3)").bind(tenant).bind(&kind).bind(admin).bind(&p.status).bind(&p.q).fetch_one(&mut *tx).await?;
     tx.commit().await?;
-    Ok(Json(items))
+    Ok(Json(
+        serde_json::json!({"items":items,"total":total,"all":all,"active":active,"more":p.offset+p.limit<total,"revision":revision.to_string()}),
+    ))
 }
 
 #[derive(Deserialize)]

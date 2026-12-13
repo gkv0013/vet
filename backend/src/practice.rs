@@ -6,7 +6,7 @@ use crate::{
     AppState,
 };
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
     Json,
 };
 use chrono::NaiveDate;
@@ -88,8 +88,10 @@ pub async fn chart(
     State(s): State<AppState>,
     a: Auth,
     Path(id): Path<Uuid>,
+    Query(filter): Query<crate::page::Filter>,
 ) -> ApiResult<Json<Value>> {
-    let mut tx = db::tenant_tx(&s.pool, a.tenant.id).await?;
+    let p = filter.validate(200, false, false)?;
+    let (mut tx, revision) = crate::page::snapshot(&s.pool, a.tenant.id).await?;
     let patient:Value=sqlx::query_scalar(r#"
         SELECT d.document || jsonb_build_object('phone',o.phone,'portrait',p.portrait,
            'admissionId',active.id,'ward',active.ward,'bed',active.bed)
@@ -101,32 +103,34 @@ pub async fn chart(
     let mut events:Vec<Value>=sqlx::query_scalar(r#"
         SELECT jsonb_build_object('at',at,'kind',kind,'title',title,'detail',detail,'stay',stay,'record',record,'workId',work_id,'visitId',visit_id)
         FROM (
-          SELECT admitted_at AS at,'Admission' AS kind,reason AS title,ward AS detail,id AS stay,NULL::jsonb AS record,NULL::uuid AS work_id,NULL::uuid AS visit_id
+          SELECT admitted_at AS at,'Admission' AS kind,reason AS title,ward AS detail,id AS stay,NULL::jsonb AS record,NULL::uuid AS work_id,NULL::uuid AS visit_id,id AS event_id
             FROM admissions WHERE tenant_id=$1 AND animal_id=$2
           UNION ALL
-          SELECT discharged_at,'Departure',reason,ward,id,NULL,NULL,NULL FROM admissions
+          SELECT discharged_at,'Departure',reason,ward,id,NULL,NULL,NULL,id FROM admissions
             WHERE tenant_id=$1 AND animal_id=$2 AND discharged_at IS NOT NULL
           UNION ALL
-          SELECT t.actual_at,'Care',t.name,t.status,h.id,NULL,NULL,NULL FROM care_tasks t
+          SELECT t.actual_at,'Care',t.name,t.status,h.id,NULL,NULL,NULL,t.id FROM care_tasks t
             JOIN admissions h ON (h.tenant_id,h.id)=(t.tenant_id,t.admission_id)
             WHERE h.tenant_id=$1 AND h.animal_id=$2 AND t.actual_at IS NOT NULL
           UNION ALL
-          SELECT r.updated_at,r.module_id,r.title,r.status,NULL,md.document,NULL,NULL FROM module_records r
+          SELECT r.updated_at,r.module_id,r.title,r.status,NULL,md.document,NULL,NULL,r.id FROM module_records r
             JOIN module_documents md ON (md.tenant_id,md.id)=(r.tenant_id,r.id)
-            WHERE r.tenant_id=$1 AND r.data ? 'patient_id' AND r.data->>'patient_id'=($2::uuid)::text
+            WHERE r.tenant_id=$1 AND r.module_id=ANY($6) AND r.data ? 'patient_id' AND r.data->>'patient_id'=($2::uuid)::text
           UNION ALL
-          SELECT e.updated,e.kind,e.label,e.state,NULL,NULL,e.id,e.visit_id
+          SELECT e.updated,e.kind,e.label,e.state,NULL,NULL,e.id,e.visit_id,e.id
           FROM clinic_entries e
           JOIN jsonb_each(clinic_form()) f ON f.key=e.kind AND (f.value->'read') ? ($3::text)
           WHERE e.tenant_id=$1 AND e.patient=$2
             AND e.kind IN ('encounter','prescription','lab','imaging','result','surgery','anaesthesia',
                            'treatment','prevention','dispense','return','invoice','payment','refund')
-        ) history ORDER BY at DESC, kind, title, work_id LIMIT 201
-    "#).bind(a.tenant.id).bind(id).bind(&a.user.role).fetch_all(&mut *tx).await?;
+        ) history ORDER BY at DESC, kind, title, event_id LIMIT $4 OFFSET $5
+    "#).bind(a.tenant.id).bind(id).bind(&a.user.role).bind(p.limit+1).bind(p.offset).bind(crate::api::readable(&s,&a)).fetch_all(&mut *tx).await?;
     tx.commit().await?;
-    let more = events.len() > 200;
-    events.truncate(200);
-    Ok(Json(json!({"patient":patient,"events":events,"more":more})))
+    let more = events.len() > p.limit as usize;
+    events.truncate(p.limit as usize);
+    Ok(Json(
+        json!({"patient":patient,"events":events,"more":more,"revision":revision.to_string()}),
+    ))
 }
 
 #[derive(Deserialize)]
@@ -205,8 +209,10 @@ pub async fn appointments(
     State(s): State<AppState>,
     a: Auth,
     Path(day): Path<NaiveDate>,
+    Query(filter): Query<crate::page::Filter>,
 ) -> ApiResult<Json<Value>> {
-    let mut tx = db::tenant_tx(&s.pool, a.tenant.id).await?;
+    let p = filter.validate(500, false, false)?;
+    let (mut tx, revision) = crate::page::snapshot(&s.pool, a.tenant.id).await?;
     let mut items:Vec<Value>=sqlx::query_scalar(r#"
         SELECT md.document || jsonb_build_object('patientName',p.name,'ownerName',o.name,'species',p.species)
         FROM (SELECT tenant_id,id,data,(data->>'starts_at')::timestamptz AS start_time
@@ -218,12 +224,14 @@ pub async fn appointments(
         LEFT JOIN owners o ON o.tenant_id=p.tenant_id AND o.id=p.owner_id
         WHERE r.start_time >= ($2::date::timestamp AT TIME ZONE $3)
           AND r.start_time < (($2::date+1)::timestamp AT TIME ZONE $3)
-        ORDER BY r.start_time,r.id LIMIT 501
-    "#).bind(a.tenant.id).bind(day).bind(&a.tenant.time_zone).fetch_all(&mut *tx).await?;
+        ORDER BY r.start_time,r.id LIMIT $4 OFFSET $5
+    "#).bind(a.tenant.id).bind(day).bind(&a.tenant.time_zone).bind(p.limit+1).bind(p.offset).fetch_all(&mut *tx).await?;
     tx.commit().await?;
-    let more = items.len() > 500;
-    items.truncate(500);
-    Ok(Json(json!({"items":items,"more":more})))
+    let more = items.len() > p.limit as usize;
+    items.truncate(p.limit as usize);
+    Ok(Json(
+        json!({"items":items,"more":more,"revision":revision.to_string()}),
+    ))
 }
 
 pub async fn record(
@@ -232,6 +240,7 @@ pub async fn record(
     Path((module, id)): Path<(String, Uuid)>,
 ) -> ApiResult<Json<Value>> {
     let mut tx = db::tenant_tx(&s.pool, a.tenant.id).await?;
+    crate::api::module_read_allowed(&s, &a, &module)?;
     let record: Value = sqlx::query_scalar(
         "SELECT document FROM module_documents WHERE tenant_id=$1 AND module_id=$2 AND id=$3",
     )

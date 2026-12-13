@@ -1,0 +1,84 @@
+"""Extra verification for the disposable CI Compose project. No host DB port required."""
+import os
+import re
+import subprocess
+import time
+import urllib.request
+import uuid
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def compose(*args, data=None):
+    return subprocess.run(["docker", "compose", *args], input=data, stdout=subprocess.PIPE,
+                          check=True, timeout=120, cwd=ROOT).stdout
+
+
+def database(command, *args, data=None):
+    return compose("exec", "-T", "database", "sh", "-ec", command, "qa", *args, data=data)
+
+
+def verify_rls(tenant, other, ours, theirs):
+    tenant, other, ours, theirs = map(uuid.UUID, (tenant, other, ours, theirs))
+    sql = f"""
+BEGIN;
+DO $$ BEGIN
+ ASSERT NOT EXISTS (SELECT FROM pg_roles WHERE rolname=current_user AND (rolsuper OR rolbypassrls));
+ ASSERT (SELECT count(*) FROM pg_class WHERE relnamespace='public'::regnamespace AND relrowsecurity
+ AND relforcerowsecurity AND relname IN ('owners','animals','admissions','care_tasks','lab_results',
+ 'handovers','module_records','audit_events','command_receipts','outbox','master_entries','clinic_entries',
+ 'clinic_journal','clinic_history','clinical_revisions'))=15;
+ ASSERT NOT EXISTS (SELECT FROM owners);
+ PERFORM set_config('app.tenant_id','{tenant}',true);
+ ASSERT (SELECT array_agg(id) FROM owners WHERE id IN ('{ours}','{theirs}'))=ARRAY['{ours}'::uuid];
+ ASSERT (SELECT array_agg(id) FROM owner_documents WHERE id IN ('{ours}','{theirs}'))=ARRAY['{ours}'::uuid];
+ BEGIN
+   INSERT INTO owners(id,tenant_id,name) VALUES(gen_random_uuid(),'{other}','Rejected');
+   RAISE EXCEPTION 'Cross-tenant insert accepted';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+ROLLBACK;
+"""
+    database('PGPASSWORD="$VET_DB_PASSWORD" psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U vet_runtime "$POSTGRES_DB"',
+             data=sql.encode())
+
+
+def drill():
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        raise RuntimeError("Restart and restore checks are restricted to the disposable CI stack.")
+    destination = "verify_" + uuid.uuid4().hex
+    database('createdb -U "$POSTGRES_USER" "$1"', destination)
+    try:
+        runner = (ROOT / "tests/operations_runner.sql").read_text()
+        sql = re.sub(r"(?m)^\\ir (.+)$", lambda m: (ROOT / "tests" / m[1]).read_text(), runner)
+        database('psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" "$1"', destination, data=sql.encode())
+        start = time.monotonic()
+        database('''d=$(mktemp)
+trap 'rm -f "$d"' EXIT
+pg_dump -Fc -U "$POSTGRES_USER" -f "$d" "$POSTGRES_DB"
+pg_restore -U "$POSTGRES_USER" -1 -e -d "$1" "$d"''', destination)
+        check = b"SELECT (SELECT count(*) FROM audit_events),(SELECT count(*) FROM clinical_revisions),(SELECT count(*) FROM owners),(SELECT count(*) FROM module_records),(SELECT count(*) FROM pg_policies WHERE schemaname='public');"
+        counts = 'psql -X -At -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" "${1:-$POSTGRES_DB}"'
+        original = database(counts, data=check)
+        assert original and original == database(counts, destination, data=check), "Restore mismatch"
+        print(f"Fresh database restore verified in {time.monotonic()-start:.2f}s", flush=True)
+        compose("restart", "worker", "api")
+        for _ in range(50):
+            try:
+                with urllib.request.urlopen("http://127.0.0.1:8080/api/ready", timeout=2) as result:
+                    if result.status == 200:
+                        break
+            except OSError:
+                pass
+            time.sleep(1)
+        else:
+            raise RuntimeError("Readiness did not recover")
+        assert original == database(counts, data=check), "Restart changed saved records"
+        print("API restart and record counts verified")
+    finally:
+        database('dropdb -U "$POSTGRES_USER" "$1"', destination)
+
+
+if __name__ == "__main__":
+    drill()

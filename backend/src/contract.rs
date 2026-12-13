@@ -181,8 +181,11 @@ async fn wrap(response: Response, method: &Method, path: &str, id: &str, v2: boo
     Response::from_parts(parts, body)
 }
 
-pub async fn handle(req: Request, next: Next) -> Response {
-    let id = Uuid::new_v4().to_string();
+pub async fn handle(mut req: Request, next: Next) -> Response {
+    let trace = Uuid::new_v4();
+    req.extensions_mut().insert(trace);
+    let id = trace.to_string();
+    let started = std::time::Instant::now();
     let method = req.method().clone();
     let path = req.uri().path().to_owned();
     let version = req.headers().get("x-api-version");
@@ -203,8 +206,17 @@ pub async fn handle(req: Request, next: Next) -> Response {
     } else if let Err(err) = origin {
         err.into_response()
     } else {
-        next.run(req).await
+        match tokio::time::timeout(std::time::Duration::from_secs(25), next.run(req)).await {
+            Ok(response) => response,
+            Err(_) => ApiError::new(
+                StatusCode::GATEWAY_TIMEOUT,
+                "request_timeout",
+                "Request timed out. Check the last save before retrying.",
+            )
+            .into_response(),
+        }
     };
+    tracing::info!(request_id=%id,method=%method,status=response.status().as_u16(),elapsed_ms=started.elapsed().as_millis() as u64,"api request");
     let mut out = wrap(response, &method, &path, &id, v2 || invalid).await;
     if method == Method::HEAD {
         *out.body_mut() = Body::empty();

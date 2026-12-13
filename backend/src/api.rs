@@ -2,10 +2,10 @@ use crate::{
     auth::{self, Auth},
     db, domain,
     error::{ApiError, ApiResult},
-    AppState,
+    page, AppState,
 };
 use axum::{
-    extract::{DefaultBodyLimit, Path, State},
+    extract::{DefaultBodyLimit, Path, Query, State},
     http::{HeaderMap, HeaderValue},
     middleware,
     response::sse::{Event, KeepAlive, Sse},
@@ -15,7 +15,7 @@ use axum::{
 use chrono::{DateTime, Duration, NaiveDate, Utc};
 use serde_json::{json, Value};
 use std::{convert::Infallible, time::Duration as StdDuration};
-use tower_http::{set_header::SetResponseHeaderLayer, trace::TraceLayer};
+use tower_http::set_header::SetResponseHeaderLayer;
 use uuid::Uuid;
 
 pub fn router(state: AppState) -> Router {
@@ -23,6 +23,11 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/api/health",
             get(|| async { Json(json!({"status":"ok","version":env!("CARGO_PKG_VERSION")})) }),
+        )
+        .route("/api/ready", get(ready))
+        .route(
+            "/api/modules/{module_id}/records/{id}/revisions",
+            get(revisions),
         )
         .route("/api/auth/login", post(auth::login))
         .route("/api/auth/me", get(auth::me))
@@ -88,7 +93,6 @@ pub fn router(state: AppState) -> Router {
             axum::http::header::X_CONTENT_TYPE_OPTIONS,
             HeaderValue::from_static("nosniff"),
         ))
-        .layer(TraceLayer::new_for_http())
         .with_state(state)
 }
 pub(crate) fn fields(b: &Value, allowed: &[&str]) -> ApiResult<()> {
@@ -153,11 +157,16 @@ async fn staff(State(s): State<AppState>, a: Auth) -> ApiResult<Json<Value>> {
     let rows:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('id',id,'name',name,'email',email,'role',role) FROM app_users WHERE tenant_id=$1 AND active ORDER BY name").bind(a.tenant.id).fetch_all(&s.pool).await?;
     Ok(Json(json!(rows)))
 }
-async fn owners(State(s): State<AppState>, a: Auth) -> ApiResult<Json<Value>> {
-    let mut tx = db::tenant_tx(&s.pool, a.tenant.id).await?;
-    let rows:Vec<Value>=sqlx::query_scalar("SELECT document FROM owner_documents WHERE tenant_id=$1 ORDER BY document->>'name' LIMIT 1000").bind(a.tenant.id).fetch_all(&mut *tx).await?;
+async fn owners(
+    State(s): State<AppState>,
+    a: Auth,
+    Query(filter): Query<page::Filter>,
+) -> ApiResult<Json<Value>> {
+    let p = filter.validate(1000, true, false)?;
+    let (mut tx, revision) = page::snapshot(&s.pool, a.tenant.id).await?;
+    let rows=sqlx::query_scalar("SELECT document FROM owner_documents WHERE tenant_id=$1 AND ($4='' OR strpos(lower(document::text),lower($4))>0) ORDER BY document->>'name',id LIMIT $2 OFFSET $3").bind(a.tenant.id).bind(p.limit+1).bind(p.offset).bind(&p.q).fetch_all(&mut *tx).await?;
     tx.commit().await?;
-    Ok(Json(json!(rows)))
+    Ok(p.result(rows, revision))
 }
 async fn create_owner(
     State(s): State<AppState>,
@@ -208,11 +217,16 @@ async fn create_owner(
     tx.commit().await?;
     Ok(Json(value))
 }
-async fn animals(State(s): State<AppState>, a: Auth) -> ApiResult<Json<Value>> {
-    let mut tx = db::tenant_tx(&s.pool, a.tenant.id).await?;
-    let rows:Vec<Value>=sqlx::query_scalar("SELECT document FROM animal_documents WHERE tenant_id=$1 ORDER BY document->>'name' LIMIT 1000").bind(a.tenant.id).fetch_all(&mut *tx).await?;
+async fn animals(
+    State(s): State<AppState>,
+    a: Auth,
+    Query(filter): Query<page::Filter>,
+) -> ApiResult<Json<Value>> {
+    let p = filter.validate(1000, true, false)?;
+    let (mut tx, revision) = page::snapshot(&s.pool, a.tenant.id).await?;
+    let rows=sqlx::query_scalar("SELECT document FROM animal_documents WHERE tenant_id=$1 AND ($4='' OR strpos(lower(document::text),lower($4))>0) ORDER BY document->>'name',id LIMIT $2 OFFSET $3").bind(a.tenant.id).bind(p.limit+1).bind(p.offset).bind(&p.q).fetch_all(&mut *tx).await?;
     tx.commit().await?;
-    Ok(Json(json!(rows)))
+    Ok(p.result(rows, revision))
 }
 async fn create_animal(
     State(s): State<AppState>,
@@ -334,30 +348,45 @@ async fn create_animal(
     tx.commit().await?;
     Ok(Json(value))
 }
-async fn whiteboard(State(s): State<AppState>, a: Auth) -> ApiResult<Json<Value>> {
-    let mut tx = db::tenant_tx(&s.pool, a.tenant.id).await?;
+async fn whiteboard(
+    State(s): State<AppState>,
+    a: Auth,
+    Query(filter): Query<page::Filter>,
+) -> ApiResult<Json<Value>> {
+    let p = filter.validate(500, false, false)?;
+    let (mut tx, revision) = page::snapshot(&s.pool, a.tenant.id).await?;
     let total: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM admissions WHERE tenant_id=$1 AND discharged_at IS NULL",
     )
     .bind(a.tenant.id)
     .fetch_one(&mut *tx)
     .await?;
-    let patients:Vec<Value>=sqlx::query_scalar("SELECT document FROM admission_documents WHERE tenant_id=$1 AND discharged_at IS NULL ORDER BY document->>'ward',document->>'bed',admitted_at LIMIT 500").bind(a.tenant.id).fetch_all(&mut *tx).await?;
-    let revision: i64 =
-        sqlx::query_scalar("SELECT COALESCE(max(id),0) FROM audit_events WHERE tenant_id=$1")
-            .bind(a.tenant.id)
-            .fetch_one(&mut *tx)
-            .await?;
+    let patients: Vec<Value> = sqlx::query_scalar("SELECT * FROM stay_page($1,false,$2,$3)")
+        .bind(a.tenant.id)
+        .bind(p.offset)
+        .bind(p.limit)
+        .fetch_all(&mut *tx)
+        .await?;
     tx.commit().await?;
     Ok(Json(
-        json!({"patients":patients,"serverTime":Utc::now(),"revision":revision,"total":total,"limit":500,"truncated":total>500}),
+        json!({"patients":patients,"serverTime":Utc::now(),"revision":revision,"total":total,"limit":p.limit,"truncated":total>p.limit,"more":total>p.offset+p.limit}),
     ))
 }
-async fn followups(State(s): State<AppState>, a: Auth) -> ApiResult<Json<Value>> {
-    let mut tx = db::tenant_tx(&s.pool, a.tenant.id).await?;
-    let rows:Vec<Value>=sqlx::query_scalar("SELECT d.document FROM admission_documents d WHERE d.tenant_id=$1 AND d.discharged_at IS NOT NULL AND (EXISTS(SELECT 1 FROM lab_results r WHERE r.tenant_id=d.tenant_id AND r.admission_id=d.id AND r.status<>'communicated') OR EXISTS(SELECT 1 FROM care_tasks t WHERE t.tenant_id=d.tenant_id AND t.admission_id=d.id AND t.status='scheduled')) ORDER BY d.discharged_at DESC LIMIT 500").bind(a.tenant.id).fetch_all(&mut *tx).await?;
+async fn followups(
+    State(s): State<AppState>,
+    a: Auth,
+    Query(filter): Query<page::Filter>,
+) -> ApiResult<Json<Value>> {
+    let p = filter.validate(500, false, false)?;
+    let (mut tx, revision) = page::snapshot(&s.pool, a.tenant.id).await?;
+    let rows = sqlx::query_scalar("SELECT * FROM stay_page($1,true,$3,$2)")
+        .bind(a.tenant.id)
+        .bind(p.limit + 1)
+        .bind(p.offset)
+        .fetch_all(&mut *tx)
+        .await?;
     tx.commit().await?;
-    Ok(Json(json!(rows)))
+    Ok(p.result(rows, revision))
 }
 async fn admission(
     State(s): State<AppState>,
@@ -1093,15 +1122,39 @@ async fn discharge(
 async fn modules(State(s): State<AppState>, _a: Auth) -> Json<Value> {
     Json((*s.catalog).clone())
 }
-fn module_exists(s: &AppState, module_id: &str) -> ApiResult<()> {
-    if s.catalog
+pub(crate) fn readable(s: &AppState, a: &Auth) -> Vec<String> {
+    s.catalog
         .as_array()
-        .is_some_and(|v| v.iter().any(|m| m["id"].as_str() == Some(module_id)))
+        .into_iter()
+        .flatten()
+        .filter(|m| match m["group"].as_str().unwrap_or("") {
+            "Platform and governance" => a.user.role == "admin",
+            "Finance" => matches!(a.user.role.as_str(), "admin" | "billing" | "vet"),
+            "Stock and procurement" => {
+                matches!(a.user.role.as_str(), "admin" | "inventory" | "vet")
+            }
+            "Clinical care" | "Hospital care" | "Diagnostics" | "Medicines" | "Specialty care"
+            | "Regional services" => matches!(a.user.role.as_str(), "admin" | "vet" | "nurse"),
+            "Access and identity" | "Client services" | "Practice operations" => true,
+            _ => false,
+        })
+        .filter_map(|m| m["id"].as_str().map(str::to_owned))
+        .collect()
+}
+pub(crate) fn module_read_allowed(s: &AppState, a: &Auth, id: &str) -> ApiResult<()> {
+    if !s
+        .catalog
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|m| m["id"] == id)
     {
-        Ok(())
-    } else {
-        Err(ApiError::missing())
+        return Err(ApiError::missing());
     }
+    if !readable(s, a).iter().any(|item| item == id) {
+        return Err(ApiError::forbidden());
+    }
+    Ok(())
 }
 fn module_write_allowed(s: &AppState, a: &Auth, module_id: &str) -> ApiResult<()> {
     let m = s
@@ -1126,12 +1179,16 @@ async fn records(
     State(s): State<AppState>,
     a: Auth,
     Path(module_id): Path<String>,
+    Query(filter): Query<page::Filter>,
 ) -> ApiResult<Json<Value>> {
-    module_exists(&s, &module_id)?;
-    let mut tx = db::tenant_tx(&s.pool, a.tenant.id).await?;
-    let rows:Vec<Value>=sqlx::query_scalar("SELECT document FROM module_documents WHERE tenant_id=$1 AND module_id=$2 ORDER BY updated_at DESC LIMIT 1000").bind(a.tenant.id).bind(module_id).fetch_all(&mut *tx).await?;
+    module_read_allowed(&s, &a, &module_id)?;
+    let p = filter.validate(1000, true, false)?;
+    let (mut tx, revision) = page::snapshot(&s.pool, a.tenant.id).await?;
+    let rows=sqlx::query_scalar("SELECT document FROM module_documents WHERE tenant_id=$1 AND module_id=$5
+    AND ($4='' OR strpos(lower(concat_ws(' ',document->>'title',document->>'status',document->'data')),lower($4))>0)
+    ORDER BY updated_at DESC,id LIMIT $2 OFFSET $3").bind(a.tenant.id).bind(p.limit+1).bind(p.offset).bind(&p.q).bind(&module_id).fetch_all(&mut *tx).await?;
     tx.commit().await?;
-    Ok(Json(json!(rows)))
+    Ok(p.result(rows, revision))
 }
 fn require_clinical_attestation(a: &Auth, module: &str, status: &str) -> ApiResult<()> {
     if matches!(
@@ -1145,6 +1202,38 @@ fn require_clinical_attestation(a: &Auth, module: &str, status: &str) -> ApiResu
     Ok(())
 }
 
+async fn clinical_context(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    a: &Auth,
+    module: &str,
+    reason: &str,
+) -> ApiResult<()> {
+    if matches!(
+        module,
+        "consultations" | "travel_certificates" | "prescriptions"
+    ) {
+        sqlx::query("SELECT set_config('app.actor_id',$1,true),set_config('app.request_id',$2,true),set_config('app.reason',$3,true)")
+         .bind(a.user.id.to_string()).bind(a.request_id.ok_or_else(ApiError::internal)?.to_string()).bind(reason).execute(&mut **tx).await?;
+    }
+    Ok(())
+}
+async fn revisions(
+    State(s): State<AppState>,
+    a: Auth,
+    Path((module, id)): Path<(String, Uuid)>,
+    Query(filter): Query<page::Filter>,
+) -> ApiResult<Json<Value>> {
+    a.require(&["admin", "vet", "nurse"])?;
+    module_read_allowed(&s, &a, &module)?;
+    let p = filter.validate(50, false, false)?;
+    let (mut tx, revision) = page::snapshot(&s.pool, a.tenant.id).await?;
+    let items=sqlx::query_scalar("SELECT jsonb_build_object('version',r.version,'at',r.recorded_at,'actor',r.actor_name,'actorId',r.actor_id,'requestId',r.request_id,'reason',r.reason,'title',r.title,'status',r.status,'data',r.data)
+     FROM clinical_revisions r JOIN module_records m ON m.id=r.record_id AND m.tenant_id=r.tenant_id
+     WHERE r.tenant_id=$1 AND r.record_id=$2 AND m.module_id=$3 ORDER BY r.version DESC LIMIT $4 OFFSET $5")
+    .bind(a.tenant.id).bind(id).bind(module).bind(p.limit+1).bind(p.offset).fetch_all(&mut *tx).await?;
+    tx.commit().await?;
+    Ok(p.result(items, revision))
+}
 async fn create_record(
     State(s): State<AppState>,
     a: Auth,
@@ -1174,6 +1263,7 @@ async fn create_record(
         return Ok(Json(v));
     }
     let id = Uuid::new_v4();
+    clinical_context(&mut tx, &a, &module_id, "").await?;
     sqlx::query("INSERT INTO module_records(id,tenant_id,module_id,title,status,data) VALUES($1,$2,$3,$4,$5,$6)").bind(id).bind(a.tenant.id).bind(&module_id).bind(title).bind(status).bind(data).execute(&mut *tx).await?;
     db::record_change(
         &mut tx,
@@ -1201,7 +1291,11 @@ async fn update_record(
     Json(b): Json<Value>,
 ) -> ApiResult<Json<Value>> {
     module_write_allowed(&s, &a, &module_id)?;
-    fields(&b, &["version", "title", "status", "data"])?;
+    fields(
+        &b,
+        &["version", "title", "status", "data", "amendmentReason"],
+    )?;
+    let reason = str_field(&b, "amendmentReason", false, 500)?;
     let expected = ver(&b)?;
     let title = str_field(&b, "title", true, 200)?;
     let status = str_field(&b, "status", true, 80)?;
@@ -1219,6 +1313,7 @@ async fn update_record(
     let (current, previous_status):(i64, String)=sqlx::query_as("SELECT version,status FROM module_records WHERE tenant_id=$1 AND module_id=$2 AND id=$3 FOR UPDATE").bind(a.tenant.id).bind(&module_id).bind(id).fetch_one(&mut *tx).await?;
     domain::version(current, expected)?;
     require_clinical_attestation(&a, &module_id, &previous_status)?;
+    clinical_context(&mut tx, &a, &module_id, &reason).await?;
     sqlx::query("UPDATE module_records SET title=$4,status=$5,data=$6,version=version+1,updated_at=now() WHERE tenant_id=$1 AND module_id=$2 AND id=$3").bind(a.tenant.id).bind(&module_id).bind(id).bind(title).bind(status).bind(data).execute(&mut *tx).await?;
     db::record_change(
         &mut tx,
@@ -1238,12 +1333,33 @@ async fn update_record(
     tx.commit().await?;
     Ok(Json(v))
 }
-async fn audit(State(s): State<AppState>, a: Auth) -> ApiResult<Json<Value>> {
+async fn audit(
+    State(s): State<AppState>,
+    a: Auth,
+    Query(filter): Query<page::Filter>,
+) -> ApiResult<Json<Value>> {
     a.require(&["admin", "vet"])?;
-    let mut tx = db::tenant_tx(&s.pool, a.tenant.id).await?;
-    let rows:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('id',id,'at',at,'actor',actor,'action',action,'entityType',entity_type,'entityId',entity_id,'summary',summary) FROM audit_events WHERE tenant_id=$1 ORDER BY id DESC LIMIT 500").bind(a.tenant.id).fetch_all(&mut *tx).await?;
+    let p = filter.validate(500, true, false)?;
+    let (mut tx, revision) = page::snapshot(&s.pool, a.tenant.id).await?;
+    let rows=sqlx::query_scalar("SELECT jsonb_build_object('id',id,'at',at,'actor',actor,'actorId',actor_id,'requestId',request_id,'action',action,'entityType',entity_type,'entityId',entity_id,'summary',summary)
+    FROM audit_events WHERE tenant_id=$1 AND ($4='' OR strpos(lower(concat_ws(' ',actor,action,entity_type,entity_id,summary,actor_id,request_id)),lower($4))>0) ORDER BY id DESC LIMIT $2 OFFSET $3").bind(a.tenant.id).bind(p.limit+1).bind(p.offset).bind(&p.q).fetch_all(&mut *tx).await?;
     tx.commit().await?;
-    Ok(Json(json!(rows)))
+    Ok(p.result(rows, revision))
+}
+async fn ready(State(s): State<AppState>) -> ApiResult<Json<Value>> {
+    match tokio::time::timeout(
+        StdDuration::from_secs(2),
+        sqlx::query("SELECT 1 FROM tenants LIMIT 1").execute(&s.pool),
+    )
+    .await
+    {
+        Ok(Ok(_)) => Ok(Json(json!({"status":"ready"}))),
+        _ => Err(ApiError::new(
+            axum::http::StatusCode::SERVICE_UNAVAILABLE,
+            "not_ready",
+            "Service is not ready.",
+        )),
+    }
 }
 async fn operations(State(s): State<AppState>, a: Auth) -> ApiResult<Json<Value>> {
     a.require(&["admin"])?;
@@ -1254,6 +1370,7 @@ async fn operations(State(s): State<AppState>, a: Auth) -> ApiResult<Json<Value>
     .bind(a.tenant.id)
     .fetch_one(&mut *tx)
     .await?;
+    let lag:i64=sqlx::query_scalar("SELECT coalesce(extract(epoch FROM now()-min(created_at))::bigint,0) FROM outbox WHERE tenant_id=$1 AND processed_at IS NULL").bind(a.tenant.id).fetch_one(&mut *tx).await?;
     let processed: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM outbox WHERE tenant_id=$1 AND processed_at IS NOT NULL",
     )
@@ -1262,7 +1379,7 @@ async fn operations(State(s): State<AppState>, a: Auth) -> ApiResult<Json<Value>
     .await?;
     tx.commit().await?;
     Ok(Json(
-        json!({"pendingInternalEvents":pending,"processedInternalEvents":processed,"externalIntegrationsConnected":false}),
+        json!({"oldestPendingSeconds":lag,"poolSize":s.pool.size(),"poolIdle":s.pool.num_idle(),"pendingInternalEvents":pending,"processedInternalEvents":processed,"externalIntegrationsConnected":false}),
     ))
 }
 async fn events(

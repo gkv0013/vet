@@ -45,8 +45,15 @@ services:
       DATABASE_URL: postgresql://vet_runtime:${VET_DB_PASSWORD}@database:5432/${POSTGRES_DB:-veterinary}
       DEMO_MODE: ${DEMO_MODE:-true}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      API_POOL_SIZE: ${API_POOL_SIZE:-16}
       BIND_ADDR: 0.0.0.0:8080
       RUST_LOG: ${RUST_LOG:-info}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "3", "http://127.0.0.1:8080/api/ready"]
+      interval: 10s
+      timeout: 4s
+      start_period: 10s
+      retries: 4
     depends_on:
       database:
         condition: service_healthy
@@ -79,9 +86,14 @@ services:
       dockerfile: infra/Dockerfile.frontend
     ports:
       - "127.0.0.1:${WEB_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "4", "-O", "/dev/null", "http://127.0.0.1/api/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
     depends_on:
       api:
-        condition: service_started
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:
