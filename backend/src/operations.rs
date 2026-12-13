@@ -84,7 +84,8 @@ pub async fn history(
 ) -> ApiResult<Json<Value>> {
     let p = filter.validate(50, false, false)?;
     let (mut tx, revision) = crate::page::snapshot(&s.pool, a.tenant.id).await?;
-    let items=sqlx::query_scalar("SELECT jsonb_build_object('id',h.entry_id,'actor',u.name,'actorId',u.id,'state',h.after_state,'at',h.created)
+    let items=sqlx::query_scalar("SELECT jsonb_build_object('id',h.entry_id,'actor',u.name,'actorId',u.id,'state',h.after_state,'at',h.created,
+         'version',h.version,'event',h.event_name,'reason',h.explanation,'requestId',h.request_id,'note',h.clinical_note)
         FROM clinic_history h JOIN clinic_entries e ON e.tenant_id=h.tenant_id AND e.id=h.entry_id
         JOIN app_users u ON u.tenant_id=h.tenant_id AND u.id=h.actor
         WHERE h.tenant_id=$1 AND h.entry_id=$2 AND (clinic_form()->e.kind->'read') ? $3
@@ -104,7 +105,32 @@ pub async fn branches(State(s): State<AppState>, a: Auth) -> ApiResult<Json<Vec<
 
 fn validate_command(body: &Value) -> ApiResult<()> {
     if body.get("move").is_some() {
-        crate::api::fields(body, &["id", "version", "move"])?;
+        let allowed: &[&str] = match body["move"].as_str() {
+            Some("revise") => &["id", "version", "move", "note", "reason"],
+            Some("addendum" | "recollect" | "communicated" | "stopped") => {
+                &["id", "version", "move", "reason"]
+            }
+            Some("authorised") => &["id", "version", "move", "checked"],
+            _ => &["id", "version", "move"],
+        };
+        crate::api::fields(body, allowed)?;
+        if allowed.contains(&"reason") {
+            crate::api::str_field(body, "reason", true, 1000)?;
+        }
+        if body.get("checked").is_some_and(|v| !v.is_boolean()) {
+            return Err(ApiError::invalid(
+                "checked",
+                "INVALID_BOOLEAN",
+                "Confirm the alert review.",
+            ));
+        }
+        if body["move"] == "revise" {
+            let patch = &body["note"];
+            crate::api::fields(patch, &["body", "objective", "assessment", "plan"])?;
+            for field in ["body", "objective", "assessment", "plan"] {
+                crate::api::str_field(patch, field, field == "body", 8000)?;
+            }
+        }
         crate::api::uuid_field(body, "id")?;
         crate::api::ver(body)?;
         if !body["move"]
@@ -166,7 +192,11 @@ pub async fn save(
     } else {
         None
     };
-    let mut response: Value = sqlx::query_scalar("SELECT clinic_save($1,$2,$3,$4)")
+    sqlx::query("SELECT set_config('app.request_id',$1,true)")
+        .bind(a.request_id.ok_or_else(ApiError::internal)?.to_string())
+        .execute(&mut *tx)
+        .await?;
+    let mut response: Value = sqlx::query_scalar("SELECT hospital_command($1,$2,$3,$4)")
         .bind(tenant)
         .bind(a.user.id)
         .bind(&kind)
@@ -177,7 +207,14 @@ pub async fn save(
     db::record_change(
         &mut tx,
         &a,
-        "workflow.saved",
+        match body["move"].as_str() {
+            Some("revise") => "encounter.revised",
+            Some("addendum") => "encounter.addendum",
+            Some("recollect") => "lab.recollection",
+            Some("communicated") => "report.communicated",
+            Some("stopped") => "prescription.stopped",
+            _ => "workflow.saved",
+        },
         &kind,
         id,
         &format!(

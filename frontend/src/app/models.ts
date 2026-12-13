@@ -88,6 +88,8 @@ export interface Discharge {
   ownerInformed: boolean;
 }
 export interface Admission {
+  visitId?: string | null;
+  pendingVisit?: string;
   id: string;
   animalId: string;
   animalName: string;

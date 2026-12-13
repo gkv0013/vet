@@ -1,3 +1,4 @@
+import { BookingAccessComponent } from "./booking.component";
 import { Component, inject, signal, computed, DestroyRef } from "@angular/core";
 import { ActivatedRoute, RouterLink } from "@angular/router";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
@@ -8,7 +9,13 @@ import { PatientDrawerComponent } from "./clinical/patient-drawer.component";
 @Component({
   selector: "v-chart",
   standalone: true,
-  imports: [RouterLink, PetComponent, IconComponent, PatientDrawerComponent],
+  imports: [
+    BookingAccessComponent,
+    RouterLink,
+    PetComponent,
+    IconComponent,
+    PatientDrawerComponent,
+  ],
   templateUrl: "./chart.component.html",
 })
 export class ChartComponent {

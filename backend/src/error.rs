@@ -161,6 +161,11 @@ impl From<sqlx::Error> for ApiError {
                             "visitId",
                             "This visit already has an encounter.",
                         ),
+                        "one_visit_stay" => Self::collision(
+                            "VISIT_ALREADY_ADMITTED",
+                            "visitId",
+                            "This visit already has an inpatient record.",
+                        ),
                         "clinic_one_token" => Self::collision(
                             "TOKEN_ALREADY_EXISTS",
                             "visitId",

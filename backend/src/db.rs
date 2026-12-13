@@ -104,7 +104,7 @@ pub async fn admission(
     id: Uuid,
 ) -> ApiResult<Value> {
     Ok(
-        sqlx::query_scalar("SELECT document FROM admission_documents WHERE tenant_id=$1 AND id=$2")
+        sqlx::query_scalar("SELECT d.document || jsonb_build_object('visitId',a.visit_id) FROM admission_documents d JOIN admissions a USING(tenant_id,id) WHERE a.tenant_id=$1 AND a.id=$2")
             .bind(tenant)
             .bind(id)
             .fetch_one(&mut **tx)

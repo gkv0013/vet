@@ -115,6 +115,35 @@ type Store = {
   stock: { branch: string; lot: string; available: number }[];
   journal: Posting[];
 };
+type Lot = { id: string; label: string; expiry: string; available: number };
+type Supply = {
+  items: Lot[];
+  more: boolean;
+  revision: string;
+  order: {
+    product: string;
+    patient: string;
+    instructions: string;
+    remaining: number;
+    alerts: string[];
+    through?: string;
+    route?: string;
+    frequency?: string;
+  };
+};
+const notes = {
+  body: "Subjective · history",
+  objective: "Objective · examination",
+  assessment: "Assessment",
+  plan: "Plan",
+};
+const reasons: Record<string, string> = {
+  revise: "Reason for revision",
+  addendum: "Signed addendum",
+  recollect: "Reason for recollection",
+  communicated: "Who was contacted, how and what follow-up was agreed?",
+  stopped: "Reason for stopping",
+};
 type Item = { id: string; name: string };
 const related: Record<string, string[]> = {
   shift: ["block", "slots", "queue"],
@@ -409,7 +438,19 @@ export class WorkComponent {
             : 0,
       ),
   );
+  readonly noteFields = Object.entries(notes);
+  readonly reasons = reasons;
+  readonly supply = signal<Supply | null>(null);
+  readonly findingLots = signal(false);
+  private lotRequest?: AbortController;
+  reason = "";
+  checked = false;
+  amendment: Record<string, string> = {};
   readonly historyList = new PagedList<{
+    version: number;
+    event: string;
+    reason?: string;
+    note?: Record<string, string>;
     id: string;
     actor: string;
     at: string;
@@ -613,12 +654,76 @@ export class WorkComponent {
   stamp(v: string) {
     return dateText(v, this.zone, true);
   }
-  moves(r: Entry) {
-    return (
-      this.store()?.forms[r.kind]?.moves.filter(
-        (m) => m.from.includes(r.state) && m.roles.includes(this.role),
-      ) ?? []
-    );
+  moves(r: Entry): Move[] {
+    const staff = ["nurse", "vet"];
+    const extra: Record<string, Move[]> = {
+      encounter: [
+        { to: "revise", from: ["draft"], roles: staff, label: "Revise draft" },
+        {
+          to: "addendum",
+          from: ["signed"],
+          roles: ["vet"],
+          label: "Add signed addendum",
+        },
+      ],
+      lab: [
+        {
+          to: "recollect",
+          from: ["collected", "processing"],
+          roles: staff,
+          label: "Request recollection",
+        },
+      ],
+      result: [
+        {
+          to: "communicated",
+          from: ["signed"],
+          roles: staff,
+          label: "Record communication",
+        },
+      ],
+      prescription: [
+        {
+          to: "stopped",
+          from: ["authorised", "partial"],
+          roles: ["vet"],
+          label: "Stop prescription",
+        },
+      ],
+    };
+    return [
+      ...(this.store()?.forms[r.kind]?.moves ?? []),
+      ...(extra[r.kind] ?? []),
+    ].filter((m) => m.from.includes(r.state) && m.roles.includes(this.role));
+  }
+  alerts(r: Entry) {
+    return (r.detail["patientAlerts"] ?? []) as string[];
+  }
+  private async loadSupply(id: string) {
+    this.lotRequest?.abort();
+    const req = (this.lotRequest = new AbortController());
+    this.supply.set(null);
+    this.editorError.set("");
+    this.checked = false;
+    delete this.draft["lot"];
+    this.findingLots.set(!!id);
+    if (!id) return;
+    try {
+      const { first, items } = await completePages(
+        (page) =>
+          this.api.get<Supply>(
+            "/work/" + id + "/supply?page=" + page,
+            req.signal,
+          ),
+        (part) => part.items,
+        req.signal,
+      );
+      if (!req.signal.aborted) this.supply.set({ ...first, items });
+    } catch (err) {
+      if (!req.signal.aborted) this.editorError.set(message(err));
+    } finally {
+      if (!req.signal.aborted) this.findingLots.set(false);
+    }
   }
   booking(x: Slot) {
     const v = localInput(x.starts, this.zone);
@@ -655,6 +760,17 @@ export class WorkComponent {
     return (r.detail["lines"] ?? []) as Line[];
   }
   options(type: string): Item[] {
+    if (this.kind() === "dispense" && type.startsWith("@lot:"))
+      return (this.supply()?.items ?? []).map((l) => ({
+        id: l.id,
+        name:
+          l.label +
+          " · expires " +
+          l.expiry +
+          " · " +
+          l.available +
+          " available",
+      }));
     if (type === "branch") return this.sites();
     if (type.startsWith("#"))
       return (
@@ -715,6 +831,8 @@ export class WorkComponent {
   }
   set(key: string, value: string) {
     this.draft[key] = value;
+    if (key === "ref" && this.kind() === "dispense")
+      void this.loadSupply(value);
     if (key === "country") {
       const currencies: Record<string, string> = {
         IN: "INR",
@@ -790,6 +908,10 @@ export class WorkComponent {
     this.editing.set(true);
   }
   close() {
+    this.lotRequest?.abort();
+    this.supply.set(null);
+    this.findingLots.set(false);
+    this.checked = false;
     if (this.saving()) return;
     this.editing.set(false);
     this.selected.set(null);
@@ -799,6 +921,11 @@ export class WorkComponent {
     this.editorError.set("");
   }
   review(r: Entry, move: Move | null = null) {
+    this.reason = "";
+    this.checked = false;
+    this.amendment = Object.fromEntries(
+      this.noteFields.map(([k]) => [k, String(r.detail[k] ?? "")]),
+    );
     this.selected.set(r);
     this.historyList.reset("/work/" + r.id + "/history");
     void this.historyList.load();
@@ -816,9 +943,43 @@ export class WorkComponent {
       k = row?.kind ?? this.kind();
     try {
       let payload: unknown;
-      if (row && move)
-        payload = { id: row.id, version: row.version, move: move.to };
-      else {
+      if (row && move) {
+        if (reasons[move.to] && !this.reason.trim())
+          throw new Error("Enter the required information for this change.");
+        if (move.to === "revise" && !this.amendment["body"].trim())
+          throw new Error("Enter the subjective history.");
+        if (
+          move.to === "authorised" &&
+          this.alerts(row).length &&
+          !this.checked
+        )
+          throw new Error("Review the patient alerts first.");
+        payload = {
+          id: row.id,
+          version: row.version,
+          move: move.to,
+          ...(reasons[move.to] ? { reason: this.reason.trim() } : {}),
+          ...(move.to === "revise" ? { note: this.amendment } : {}),
+          ...(move.to === "authorised" && k === "prescription"
+            ? { checked: this.checked }
+            : {}),
+        };
+      } else {
+        if (k === "dispense") {
+          const s = this.supply(),
+            lot = s?.items.find((l) => l.id === this.draft["lot"]);
+          if (!s || !lot || !this.checked)
+            throw new Error(
+              "Select an in-stock lot and verify the prescription.",
+            );
+          if (
+            Number(this.draft["quantity"]) >
+            Math.min(s.order.remaining, lot.available)
+          )
+            throw new Error(
+              "Units exceed the remaining prescription or available stock.",
+            );
+        }
         const fields: Record<string, unknown> = {};
         for (const f of this.form()!.fields) {
           if (!this.showField(f)) continue;

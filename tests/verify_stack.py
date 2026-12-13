@@ -28,7 +28,7 @@ DO $$ BEGIN
  ASSERT (SELECT count(*) FROM pg_class WHERE relnamespace='public'::regnamespace AND relrowsecurity
  AND relforcerowsecurity AND relname IN ('owners','animals','admissions','care_tasks','lab_results',
  'handovers','module_records','audit_events','command_receipts','outbox','master_entries','clinic_entries',
- 'clinic_journal','clinic_history','clinical_revisions'))=15;
+ 'clinic_journal','clinic_history','clinical_revisions','ward_observations','booking_access'))=17;
  ASSERT NOT EXISTS (SELECT FROM owners);
  PERFORM set_config('app.tenant_id','{tenant}',true);
  ASSERT (SELECT array_agg(id) FROM owners WHERE id IN ('{ours}','{theirs}'))=ARRAY['{ours}'::uuid];
@@ -59,7 +59,7 @@ export BACKUP_DIR="$d" PGUSER="$POSTGRES_USER" PGDATABASE="$POSTGRES_DB"
 sh -s -- --once
 pg_restore -U "$POSTGRES_USER" -1 -e -d "$1" "$d"/*.dump''', destination,
                  data=(ROOT / "infra/backup.sh").read_bytes())
-        check = b"SELECT (SELECT count(*) FROM audit_events),(SELECT count(*) FROM clinical_revisions),(SELECT count(*) FROM owners),(SELECT count(*) FROM module_records),(SELECT count(*) FROM pg_policies WHERE schemaname='public');"
+        check = b"SELECT (SELECT count(*) FROM audit_events),(SELECT count(*) FROM ward_observations),(SELECT count(*) FROM clinical_revisions),(SELECT count(*) FROM owners),(SELECT count(*) FROM module_records),(SELECT count(*) FROM pg_policies WHERE schemaname='public');"
         counts = 'psql -X -At -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" "${1:-$POSTGRES_DB}"'
         original = database(counts, data=check)
         assert original and original == database(counts, destination, data=check), "Restore mismatch"

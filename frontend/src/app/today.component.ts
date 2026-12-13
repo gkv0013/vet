@@ -1,3 +1,4 @@
+import { BookingAccessComponent } from "./booking.component";
 import { completePages } from "./paging";
 import {
   Component,
@@ -16,7 +17,13 @@ import { PatientDrawerComponent } from "./clinical/patient-drawer.component";
 @Component({
   selector: "v-today",
   standalone: true,
-  imports: [RouterLink, PetComponent, IconComponent, PatientDrawerComponent],
+  imports: [
+    BookingAccessComponent,
+    RouterLink,
+    PetComponent,
+    IconComponent,
+    PatientDrawerComponent,
+  ],
   templateUrl: "./today.component.html",
 })
 export class TodayComponent {

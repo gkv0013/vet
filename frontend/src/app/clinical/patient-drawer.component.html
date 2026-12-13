@@ -62,7 +62,28 @@
           available.
         </div>
       }
+      @if (p.visitId && clinicalAccess) {
+        <div class="notice quiet">
+          Visit {{ p.visitId.slice(0, 8) }} ·
+          <a routerLink="/work/encounter" [queryParams]="{ visit: p.visitId }"
+            >Consultation</a
+          >
+          ·
+          <a routerLink="/work/result" [queryParams]="{ visit: p.visitId }"
+            >Lab &amp; results</a
+          >
+          ·
+          <a
+            routerLink="/work/prescription"
+            [queryParams]="{ visit: p.visitId }"
+            >Prescriptions</a
+          >
+        </div>
+      }
       @switch (activeTab()) {
+        @case ("observations") {
+          <vet-ward-observations [patient]="p" (recorded)="recorded()" />
+        }
         @case ("overview") {
           <section class="detail-section">
             <div class="row space-between">

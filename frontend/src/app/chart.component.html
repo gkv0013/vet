@@ -93,6 +93,7 @@
         } @else {
           No vaccination in recent history
         }
+        <vet-booking-access [patientId]="pet.id" [patient]="pet.name" />
         @if (ws.clinical()) {
           <a
             class="link-button"

@@ -161,6 +161,16 @@
               [queryParams]="{ module: 'appointments', view: v.id }"
               >{{ v.data["service"] }}</a
             ><small class="visit-status">{{ label(v.status) }}</small>
+            @if (
+              (v.status === "requested" || v.status === "confirmed") &&
+              linked(v.data["patient_id"])
+            ) {
+              <vet-booking-access
+                [patientId]="$any(v.data['patient_id'])"
+                [patient]="v.patientName || v.title"
+                [visit]="v"
+              />
+            }
           </div>
           @if (v.status === "requested" || v.status === "confirmed") {
             <button

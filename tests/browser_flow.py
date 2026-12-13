@@ -507,6 +507,35 @@ class BrowserJourneys(unittest.TestCase):
         self.assert_clean()
 
 
+    def test_15_owner_access_and_ward_observations(self):
+        self.login()
+        p = self.page
+        stay = self.fixture()
+        p.goto(BASE + '/patient/' + stay['animalId'])
+        p.get_by_role('button', name='Create booking code', exact=True).click()
+        p.get_by_role('button', name='Issue private code', exact=True).click()
+        code = p.get_by_label('One-use code').input_value()
+        self.assertTrue(code)
+        p.locator('vet-booking-access').get_by_role('button', name='Close', exact=True).click()
+        owner = self.browser.new_context()
+        try:
+            public = owner.new_page()
+            public.goto(BASE + '/today')
+            public.get_by_role('button', name='Manage an appointment').click()
+            public.get_by_label('Booking code').fill(code)
+            public.get_by_role('button', name='Find appointments').click()
+            expect(public.get_by_label('Visit date')).to_be_visible()
+            self.assertNotIn(code, public.url)
+        finally:
+            owner.close()
+        p.get_by_role('button', name='Open inpatient record').click()
+        p.get_by_role('button', name='Observations', exact=True).click()
+        p.get_by_label('Pulse (beats/min)').fill('78')
+        p.get_by_label('Observation note').fill('Fictional bedside round')
+        p.get_by_role('button', name='Record observations', exact=True).click()
+        expect(p.get_by_text('Fictional bedside round',exact=True)).to_be_visible()
+
+
 if __name__ == '__main__':
     suite=(unittest.defaultTestLoader.loadTestsFromNames(
         ['BrowserJourneys.'+name for name in sys.argv[1:]], module=sys.modules[__name__])

@@ -354,6 +354,12 @@
           vMaster="kennels"
           [parentName]="admissionForm.controls.ward.value"
         ></datalist>
+        @if (linkedVisit()) {
+          <p class="notice quiet">
+            Linked to checked-in visit {{ linkedVisit().slice(0, 8) }}. Confirm
+            the patient and attending veterinarian.
+          </p>
+        }
         <form [formGroup]="admissionForm" (ngSubmit)="admit()">
           <div class="fields">
             <div class="full">

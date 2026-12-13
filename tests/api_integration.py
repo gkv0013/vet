@@ -1037,6 +1037,145 @@ class ApiIntegrationTests(unittest.TestCase):
         self.call("nurse", "GET", path, expected=403)
         self.call("other_admin", "GET", path, expected=404)
 
+    def hospital_master(self, kind):
+        code = "QA" + uuid.uuid4().hex[:10].upper()
+        return self.call("admin", "POST", "/api/masters/" + kind,
+                         {"name": kind + " " + code, "code": code, "active": True})["id"]
+
+    def test_089_owner_booking_reminder_and_revocation(self):
+        pet = self.animal()
+        path = f"/api/animals/{pet['id']}/booking-access"
+        start = (self.clock() + dt.timedelta(days=23)).replace(hour=4, minute=0, second=0, microsecond=0)
+        day = start.date().isoformat()
+        self.call("admin", "POST", "/api/work/shift", {"fields": {
+            "branch": self.clients["admin"].tenant["id"], "provider": self.clients["vet2"].user["id"],
+            "start": iso(start), "end": iso(start + dt.timedelta(hours=2)), "minutes": 30, "weeks": 1}})
+        self.call("billing", "POST", path, {"action": "issue"}, expected=403)
+        self.call("other_admin", "POST", path, {"action": "issue"}, expected=404)
+        key = str(uuid.uuid4())
+        code = self.call("reception", "POST", path, {"action": "issue"}, key=key)["code"]
+        self.assertNotIn("code", self.call("reception", "POST", path, {"action": "issue"}, key=key))
+        owner = ApiClient(self.base)
+        def request(action, expected=200, **fields):
+            reply = owner.request("POST", "/api/owner-booking", {"code": code, "action": action, **fields})
+            self.assertEqual(reply.status, expected, reply.diagnostic())
+            self.assertNotIn(code, str(reply.body))
+            return reply.body
+        request("slots", 400, day="2027-02-29")
+        choices = request("slots", day=day)
+        self.assertEqual(choices["patient"], pet["name"])
+        first = choices["slots"][0]
+        self.assertEqual(set(first), {"doctor","starts","minutes","shift"})
+        slot = dict(day=day, starts=first["starts"], shift=first["shift"])
+        booked = request("book", **slot)
+        self.assertEqual(booked["state"], "confirmed")
+        self.assertEqual(booked, request("book", **slot))
+        def appointment():
+            return next(v for v in self.call("vet", "GET", "/api/schedule/" + day)["items"]
+                        if v["data"]["patient_id"] == pet["id"])
+        visit = appointment()
+        ref = dict(visitId=visit["id"], version=visit["version"])
+        self.call("reception", "POST", path, dict(ref, action="remind", channel="Phone", consent="Test consent"))
+        code = self.call("vet", "POST", path, dict(ref, action="issue"))["code"]
+        last = request("slots", day=day)["slots"][-1]
+        request("book", day=day, starts=last["starts"], shift=last["shift"])
+        visit = appointment()
+        self.assertGreater(visit["version"], ref["version"])
+        ref["version"] = visit["version"]
+        code = self.call("vet", "POST", path, dict(ref, action="issue"))["code"]
+        self.assertEqual(request("cancel")["state"], "cancelled")
+        code = self.call("vet", "POST", path, {"action":"issue"})["code"]
+        self.call("vet", "POST", path, {"action":"revoke"})
+        request("slots", 404)
+
+    def test_089_linked_admission_measurements_and_signed_notes(self):
+        path = "/api/modules/appointments/records"
+        body = self.module_body(next(m for m in self.catalog if m["id"] == "appointments"))
+        body["data"]["starts_at"] = iso(self.clock() + dt.timedelta(days=11))
+        body["status"] = "confirmed"
+        v = self.call("admin", "POST", path, body)
+        data = body["data"]
+        draft = dict(animalId=data["patient_id"], visitId=v["id"], ward="Test", bed=self.new_name("bed"),
+                     reason="Synthetic visit", attending=self.clients["vet"].user["id"])
+        self.call("vet", "POST", "/api/admissions", draft, expected=409)
+        self.call("admin", "PUT", path + "/" + v["id"], dict(body,version=v["version"],status="arrived"))
+        stay = self.call("vet", "POST", "/api/admissions", draft)
+        self.assertEqual(stay["visitId"], v["id"])
+        api = "/api/admissions/" + stay["id"]
+        observations = api + "/observations"
+        payload = dict(version=stay["version"], pulse=70, temperatureC=38.1, note="Synthetic entry")
+        self.call("reception", "POST", observations, payload, expected=403)
+        self.call("nurse", "POST", observations, dict(payload,pulse=-5), expected=400)
+        key = str(uuid.uuid4())
+        reading = self.call("nurse", "POST", observations, payload, key=key)
+        self.assertEqual(reading, self.call("nurse", "POST", observations, payload, key=key))
+        self.call("vet", "POST", observations, payload, expected=409)
+        self.call("other_vet", "GET", observations, expected=404)
+        self.call("billing", "GET", observations, expected=403)
+        saved = self.call("vet", "GET", observations + "?page=0&size=1")["items"]
+        self.assertEqual([r["id"] for r in saved], [reading["id"]])
+        self.assertEqual(saved[0]["values"]["pulse"], 70)
+        fields = dict(patient=data["patient_id"], branch=data["branch_id"], provider=data["clinician_id"])
+        url = "/api/work/encounter"
+        entry = self.call("vet", "POST", url, {"visitId":v["id"], "fields":dict(fields,name="Consultation",body="Original")})
+        note = dict(body="History",objective="Exam",assessment="Review",plan="Follow up")
+        self.call("vet", "POST", url, dict(id=entry["id"],version=1,move="revise",reason="Updated",note=note))
+        self.call("nurse", "POST", url, dict(id=entry["id"],version=2,move="signed"), expected=403)
+        self.call("vet", "POST", api + "/discharge", dict(version=self.detail(stay)["version"],note="Open note"),expected=409)
+        self.call("vet", "POST", url, dict(id=entry["id"],version=2,move="signed"))
+        amendment = dict(id=entry["id"],version=3,move="addendum",reason="Additional information")
+        self.call("nurse","POST",url,amendment,expected=403)
+        self.call("vet","POST",url,amendment)
+        self.call("vet","POST",url,amendment,expected=409)
+        history = self.call("vet","GET","/api/work/"+entry["id"]+"/history?page=0&size=10")["items"]
+        self.assertEqual(history[0]["event"],"addendum")
+        self.assertEqual(history[0]["note"]["plan"],"Follow up")
+        self.assertTrue(history[0]["requestId"])
+        lab = self.call("vet","POST","/api/work/lab",dict(visitId=v["id"],fields=dict(fields,
+            name=self.new_name("lab"),test=self.hospital_master("tests"),specimen=self.hospital_master("specimens"))))
+        for version, step in enumerate(["collected","recollect","collected","processing"],1):
+            command = dict(id=lab["id"],version=version,move=step)
+            if step=="recollect":
+                command["reason"]="Specimen rejected"
+            self.call("vet","POST","/api/work/lab",command)
+        approved = self.checklist(self.detail(stay))
+        self.call("vet","POST",api+"/discharge",dict(version=approved["version"],note="Follow-up assigned"))
+        follow = self.call("vet","GET","/api/follow-ups")
+        self.assertIn(v["id"],[p.get("pendingVisit") for p in follow])
+        result = self.call("vet","POST","/api/work/result",dict(fields=dict(ref=lab["id"],name="Demo report",
+                      body="Fictional report",flag="Urgent")))
+        self.call("vet","POST","/api/work/result",dict(id=result["id"],version=1,move="signed"))
+        self.call("nurse","POST","/api/work/result",dict(id=result["id"],version=2,move="communicated",reason="Called owner"))
+        self.assertNotIn(stay["id"],[p["id"] for p in self.call("vet","GET","/api/follow-ups")])
+
+    def test_089_pharmacy_alerts_lots_and_partial_supply(self):
+        patient = self.animal()
+        branch = self.clients["admin"].tenant["id"]
+        product = self.hospital_master("products")
+        supplier = self.hospital_master("suppliers")
+        def save(kind, **fields):
+            return self.call("admin","POST","/api/work/"+kind, {"fields":fields})["id"]
+        order = save("purchase",branch=branch,product=product,supplier=supplier,quantity=8,price=10,name=self.new_name("po"))
+        self.call("admin","POST","/api/work/purchase",dict(id=order,version=1,move="approved"))
+        def day(days):
+            return (self.clock()+dt.timedelta(days=days)).date().isoformat()
+        later = save("lot",ref=order,name=self.new_name("lot"),quantity=4,through=day(30))
+        earlier = save("lot",ref=order,name=self.new_name("lot"),quantity=4,through=day(15))
+        rx = save("prescription",branch=branch,provider=self.clients["vet"].user["id"],patient=patient["id"],
+                  product=product,body="Fictional instructions",quantity=6,through=day(5),route="Test",frequency="Test")
+        path = "/api/work/prescription"
+        command = dict(id=rx,version=1,move="authorised")
+        self.call("vet","POST",path,command,expected=400)
+        self.call("vet","POST",path,dict(command,checked=True))
+        url = "/api/work/"+rx+"/supply?page=0&size=20"
+        self.call("other_vet","GET",url,expected=404)
+        rows = self.call("inventory","GET",url)
+        self.assertEqual([r["id"] for r in rows["items"]],[earlier,later])
+        save("dispense",ref=rx,lot=earlier,quantity=4,name=self.new_name("fill"))
+        self.assertEqual(self.call("inventory","GET",url)["order"]["remaining"],2)
+        self.call("vet","POST",path,dict(id=rx,version=3,move="stopped",reason="Course revised"))
+        self.call("inventory","GET",url,expected=404)
+
     def test_090_database_rls_with_restricted_connection(self) -> None:
         if os.environ.get("VET_COMPOSE_CHECK") == "1":
             from verify_stack import verify_rls

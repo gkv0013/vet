@@ -86,6 +86,7 @@ export class ApiService {
     const command =
       method === "POST" &&
       path !== "/owner-summary" &&
+      path !== "/owner-booking" &&
       path !== "/directory/search" &&
       !path.startsWith("/auth/")
         ? `${this.session()?.user.id}:${path}:${JSON.stringify(body)}`

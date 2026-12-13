@@ -26,6 +26,16 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/ready", get(ready))
         .route(
+            "/api/animals/{id}/booking-access",
+            post(crate::hospital::access),
+        )
+        .route("/api/owner-booking", post(crate::hospital::booking))
+        .route(
+            "/api/admissions/{id}/observations",
+            get(crate::hospital::observations).post(crate::hospital::observe),
+        )
+        .route("/api/work/{id}/supply", get(crate::hospital::supply))
+        .route(
             "/api/modules/{module_id}/records/{id}/revisions",
             get(revisions),
         )
@@ -112,7 +122,7 @@ pub(crate) fn fields(b: &Value, allowed: &[&str]) -> ApiResult<()> {
     }
     Ok(())
 }
-fn str_field(b: &Value, key: &str, required: bool, max: usize) -> ApiResult<String> {
+pub(crate) fn str_field(b: &Value, key: &str, required: bool, max: usize) -> ApiResult<String> {
     let s = match b.get(key) {
         None | Some(Value::Null) => "",
         Some(Value::String(s)) => s,
@@ -409,7 +419,15 @@ async fn create_admission(
     a.require(&["admin", "vet", "nurse", "reception"])?;
     fields(
         &b,
-        &["animalId", "ward", "bed", "reason", "attending", "nurse"],
+        &[
+            "animalId",
+            "ward",
+            "bed",
+            "reason",
+            "attending",
+            "nurse",
+            "visitId",
+        ],
     )?;
     let animal = uuid_field(&b, "animalId")?;
     let ward = str_field(&b, "ward", true, 100)?;
@@ -420,6 +438,25 @@ async fn create_admission(
     if let Some(v) = old {
         tx.commit().await?;
         return Ok(Json(v));
+    }
+    let visit = b
+        .get("visitId")
+        .map(|_| uuid_field(&b, "visitId"))
+        .transpose()?;
+    if let Some(v) = visit {
+        sqlx::query("SELECT clinic_lock($1)")
+            .bind(a.tenant.id)
+            .execute(&mut *tx)
+            .await?;
+        let valid:bool=sqlx::query_scalar("SELECT EXISTS(SELECT FROM module_records WHERE tenant_id=$1 AND module_id='appointments' AND id=$2 AND status='arrived' AND data->>'patient_id'=$3)")
+            .bind(a.tenant.id).bind(v).bind(animal.to_string()).fetch_one(&mut *tx).await?;
+        if !valid {
+            return Err(ApiError::collision(
+                "VISIT_PATIENT_MISMATCH",
+                "visitId",
+                "Choose the checked-in visit for this patient.",
+            ));
+        }
     }
     let attending = db::resolve_staff(
         &mut tx,
@@ -447,7 +484,7 @@ async fn create_admission(
         return Err(ApiError::missing());
     }
     let id = Uuid::new_v4();
-    sqlx::query("INSERT INTO admissions(id,tenant_id,animal_id,ward,bed,reason,attending,nurse) VALUES($1,$2,$3,$4,$5,$6,$7,$8)").bind(id).bind(a.tenant.id).bind(animal).bind(ward).bind(bed).bind(reason).bind(attending).bind(nurse).execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO admissions(id,tenant_id,animal_id,ward,bed,reason,attending,nurse,visit_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)").bind(id).bind(a.tenant.id).bind(animal).bind(ward).bind(bed).bind(reason).bind(attending).bind(nurse).bind(visit).execute(&mut *tx).await?;
     let v = db::admission(&mut tx, a.tenant.id, id).await?;
     db::record_change(
         &mut tx,
@@ -1064,6 +1101,13 @@ async fn discharge(
         db::active_admission(&mut tx, a.tenant.id, id).await?,
         expected,
     )?;
+    if routine {
+        sqlx::query("SELECT clinic_lock($1)")
+            .bind(a.tenant.id)
+            .execute(&mut *tx)
+            .await?;
+        crate::hospital::clear_departure(&mut tx, a.tenant.id, id).await?;
+    }
     let value = db::admission(&mut tx, a.tenant.id, id).await?;
     if routine
         && ![

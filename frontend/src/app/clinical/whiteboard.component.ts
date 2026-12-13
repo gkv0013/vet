@@ -15,7 +15,7 @@ import {
 import { RouterLink } from "@angular/router";
 import { ApiService } from "../api.service";
 import { ClinicalStore } from "../clinical-store";
-import { Admission, CareTask } from "../models";
+import { Admission, CareTask, ModuleRecord } from "../models";
 import {
   attentionReasons,
   dateText,
@@ -53,6 +53,8 @@ export class WhiteboardComponent {
   readonly condition = signal("");
   readonly careFilter = signal("");
   readonly selected = signal<string | null>(null);
+  readonly linkedVisit = signal("");
+  readonly linkedPatient = signal("");
   readonly admissionOpen = signal(false);
   readonly registering = signal(false);
   readonly kennels = signal(false);
@@ -74,7 +76,9 @@ export class WhiteboardComponent {
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       this.kennels.set(params.get("view") === "kennels");
       const id = params.get("admit");
-      if (this.canAdmit && isId(id)) void this.newAdmission(id);
+      const visit = params.get("visit");
+      if (this.canAdmit && isId(id))
+        void this.newAdmission(id, isId(visit) ? visit : "");
     });
   }
   closeAdmission() {
@@ -202,7 +206,9 @@ export class WhiteboardComponent {
   readiness(p: Admission): number {
     return Object.values(p.discharge).filter(Boolean).length;
   }
-  async newAdmission(animalId = ""): Promise<void> {
+  async newAdmission(animalId = "", visit = ""): Promise<void> {
+    this.linkedVisit.set(visit);
+    this.linkedPatient.set(visit ? animalId : "");
     this.admissionOpen.set(true);
     this.error.set("");
     this.formLoading.set(true);
@@ -220,6 +226,20 @@ export class WhiteboardComponent {
           "/staff",
         ),
       );
+      if (visit) {
+        const v = await this.api.get<ModuleRecord>(
+          "/modules/appointments/records/" + visit,
+        );
+        if (v.data["patient_id"] !== animalId || v.status !== "arrived")
+          throw new Error("Choose the patient's checked-in visit.");
+        if (this.linkedVisit() === visit)
+          this.admissionForm.patchValue({
+            reason: String(v.data["service"] || v.title),
+            attending:
+              this.staff().find((s) => s.id === v.data["clinician_id"])?.name ??
+              "",
+          });
+      }
     } catch (error) {
       this.error.set(
         error instanceof Error
@@ -235,9 +255,14 @@ export class WhiteboardComponent {
     this.saving.set(true);
     this.error.set("");
     try {
+      const draft = this.admissionForm.getRawValue();
+      if (this.linkedVisit() && draft.animalId !== this.linkedPatient())
+        throw new Error(
+          "Use the patient from this visit or start a separate admission.",
+        );
       const p = await this.api.post<Admission>(
         "/admissions",
-        this.admissionForm.getRawValue(),
+        this.linkedVisit() ? { ...draft, visitId: this.linkedVisit() } : draft,
       );
       await this.store.refresh();
       this.closeAdmission();

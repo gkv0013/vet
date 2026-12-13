@@ -1,3 +1,5 @@
+import { WardObservationsComponent } from "./ward-observations.component";
+import { RouterLink } from "@angular/router";
 import { MasterOptionsComponent } from "../master-options.component";
 import { PetComponent } from "../art.component";
 import {
@@ -31,7 +33,13 @@ import {
 @Component({
   selector: "vet-patient-drawer",
   standalone: true,
-  imports: [MasterOptionsComponent, ReactiveFormsModule, PetComponent],
+  imports: [
+    WardObservationsComponent,
+    RouterLink,
+    MasterOptionsComponent,
+    ReactiveFormsModule,
+    PetComponent,
+  ],
   templateUrl: "./patient-drawer.component.html",
 })
 export class PatientDrawerComponent
@@ -60,7 +68,19 @@ export class PatientDrawerComponent
   readonly staff = signal<
     { id: string; name: string; email: string; role: string }[]
   >([]);
-  readonly tabs = ["overview", "care", "diagnostics", "handover", "discharge"];
+  readonly clinicalAccess = ["vet", "nurse", "admin"].includes(this.role);
+  readonly tabs = [
+    "overview",
+    "care",
+    ...(this.clinicalAccess ? ["observations"] : []),
+    "diagnostics",
+    "handover",
+    "discharge",
+  ];
+  async recorded() {
+    await this.load();
+    await this.store.refresh();
+  }
   readonly label = label;
   readonly assignmentForm = this.fb.nonNullable.group({
     ward: ["", Validators.required],

@@ -24,6 +24,20 @@
           </p>
         </div>
         <div class="visit-tools">
+          @if (
+            ws.canRegister() && v.status === "arrived" && !v.patient.admissionId
+          ) {
+            <a
+              class="button primary"
+              routerLink="/whiteboard"
+              [queryParams]="{ admit: v.patient.id, visit: v.id }"
+              >Admit from visit</a
+            >
+          } @else if (v.patient.admissionId) {
+            <a class="button" [routerLink]="['/patient', v.patient.id]"
+              >Inpatient chart</a
+            >
+          }
           <a routerLink="/today" class="button">Today</a>
           <a [routerLink]="['/work', kind()]" class="button">All records</a>
         </div>
@@ -516,6 +530,42 @@
           <div class="notice danger" role="alert">{{ error() }}</div>
         }
         <div class="fields">
+          @if (findingLots()) {
+            <p role="status">Checking stock at this branch…</p>
+          }
+          @if (supply(); as s) {
+            <section class="notice quiet full">
+              <strong
+                >{{ s.order.patient }} · {{ s.order.product }} ·
+                {{ s.order.remaining }} units remaining</strong
+              >
+              <p>
+                {{ s.order.instructions }} {{ s.order.route }}
+                {{ s.order.frequency }}
+              </p>
+              @if (s.order.through) {
+                <p>Dispense by {{ s.order.through }}</p>
+              }
+              @if (s.order.alerts.length) {
+                <p class="visit-alert">{{ s.order.alerts.join(" · ") }}</p>
+              }
+              @if (!s.items.length) {
+                <p role="alert">
+                  No unexpired stock is available for this product at this
+                  branch.
+                </p>
+              } @else {
+                <label
+                  ><input
+                    type="checkbox"
+                    name="verified"
+                    [(ngModel)]="checked"
+                  />
+                  I verified the patient, prescription and selected lot.</label
+                >
+              }
+            </section>
+          }
           @for (field of f.fields; track field.key) {
             @if (
               visit() && (field.key === "patient" || field.key === "branch")
@@ -755,7 +805,53 @@
             >Open external record</a
           >
         }
+        @for (h of history(); track $index) {
+          @if (
+            h.event === "addendum" ||
+            h.event === "communicated" ||
+            h.event === "stopped" ||
+            h.event === "recollect"
+          ) {
+            <div class="notice quiet">
+              <strong
+                >{{ reasons[h.event] }} · {{ h.actor }} ·
+                {{ stamp(h.at) }}</strong
+              >
+              <p style="white-space: pre-wrap">{{ h.reason }}</p>
+            </div>
+          }
+        }
         @if (action(); as m) {
+          @if (m.to === "revise") {
+            @for (field of noteFields; track field[0]) {
+              <label
+                >{{ field[1]
+                }}<textarea
+                  rows="3"
+                  maxlength="8000"
+                  [(ngModel)]="amendment[field[0]]"
+                ></textarea>
+              </label>
+            }
+          }
+          @if (reasons[m.to]) {
+            <label
+              >{{ reasons[m.to]
+              }}<textarea
+                rows="3"
+                maxlength="1000"
+                required
+                [(ngModel)]="reason"
+              ></textarea>
+            </label>
+          }
+          @if (m.to === "authorised" && alerts(r).length) {
+            <p class="visit-alert">{{ alerts(r).join(" · ") }}</p>
+            <label
+              ><input type="checkbox" [(ngModel)]="checked" /> I reviewed these
+              alerts for this prescription.</label
+            >
+          }
           <div class="notice warning">
             Confirm “{{ m.label }}” for {{ r.label }}. This will be recorded in
             the history.
@@ -790,7 +886,26 @@
               (go)="historyList.load($event)"
             />
             @for (h of history(); track $index) {
-              <p>{{ stamp(h.at) }} · {{ h.actor }} · {{ h.state }}</p>
+              <p>
+                {{ stamp(h.at) }} · {{ h.actor }} · {{ h.state }} ·
+                {{ h.event }}
+                @if (h.version) {
+                  (v{{ h.version }})
+                }
+                {{ h.reason }}
+              </p>
+              @if (h.note; as note) {
+                <details>
+                  <summary>Note at this version</summary>
+                  @for (field of noteFields; track field[0]) {
+                    @if (note[field[0]]) {
+                      <p style="white-space: pre-wrap">
+                        <strong>{{ field[1] }}</strong> {{ note[field[0]] }}
+                      </p>
+                    }
+                  }
+                </details>
+              }
             }
           </details>
         }

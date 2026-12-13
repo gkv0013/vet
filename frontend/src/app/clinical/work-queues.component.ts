@@ -159,7 +159,7 @@ export class AttentionComponent {
 @Component({
   selector: "vet-follow-ups",
   standalone: true,
-  imports: [PetComponent, PatientDrawerComponent, PagerComponent],
+  imports: [RouterLink, PetComponent, PatientDrawerComponent, PagerComponent],
   template: `
     <div class="page-heading">
       <div>
@@ -209,6 +209,18 @@ export class AttentionComponent {
                 {{ p.ownerName }} · {{ p.attending || "Attending unassigned" }}
               </p>
               <div class="reason-list">
+                @if (p.pendingVisit) {
+                  @if (clinical) {
+                    <a
+                      class="pill amber"
+                      routerLink="/work/result"
+                      [queryParams]="{ visit: p.pendingVisit }"
+                      >Review visit diagnostics →</a
+                    >
+                  } @else {
+                    <span class="pill amber">Visit diagnostics pending</span>
+                  }
+                }
                 @for (t of p.tasks; track t.id) {
                   @if (t.status === "scheduled") {
                     <span class="pill amber"
@@ -270,6 +282,9 @@ export class AttentionComponent {
 })
 export class FollowUpsComponent {
   readonly api = inject(ApiService);
+  readonly clinical = ["vet", "nurse", "admin"].includes(
+    this.api.session()!.user.role,
+  );
   readonly list = new PagedList<Admission>();
   readonly patients = this.list.rows;
   readonly loading = this.list.busy;

@@ -1,3 +1,4 @@
+import { OwnerBookingComponent } from "./booking.component";
 import { ClinicSidebarComponent } from "./clinic-sidebar.component";
 import { ModulePathComponent } from "./module-path.component";
 import { Practice, Pet } from "./practice";
@@ -22,6 +23,7 @@ import { PreferencesService } from "./preferences.service";
     "(window:resize)": "checkWidth()",
   },
   imports: [
+    OwnerBookingComponent,
     FinderComponent,
     RegisterComponent,
     IconComponent,
@@ -57,7 +59,9 @@ import { PreferencesService } from "./preferences.service";
           </div>
         </section>
         <section class="login-panel">
-          @if (ownerView()) {
+          @if (bookingView()) {
+            <vet-owner-booking (back)="bookingView.set(false)" />
+          } @else if (ownerView()) {
             <form
               class="login-form"
               (submit)="$event.preventDefault(); readSummary(accessCode.value)"
@@ -153,6 +157,13 @@ import { PreferencesService } from "./preferences.service";
                 (click)="loginError.set(''); ownerView.set(true)"
               >
                 Owner access · View a shared summary
+              </button>
+              <button
+                type="button"
+                class="button block"
+                (click)="bookingView.set(true)"
+              >
+                Manage an appointment
               </button>
               <div class="notice quiet">
                 <strong>Evaluating the local demo?</strong>
@@ -329,6 +340,7 @@ export class AppComponent {
   private readonly fb = inject(FormBuilder);
   readonly sessionError = signal("");
   readonly signingOut = signal(false);
+  readonly bookingView = signal(false);
   readonly ownerView = signal(false);
   readonly summary = signal<{
     title: string;
