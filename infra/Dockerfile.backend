@@ -1,0 +1,20 @@
+FROM rust:1.100.1-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS build
+WORKDIR /build
+COPY backend/Cargo.toml backend/Cargo.lock ./backend/
+COPY backend/src ./backend/src
+COPY backend/migrations ./backend/migrations
+COPY docs/module-catalog.json ./docs/module-catalog.json
+WORKDIR /build/backend
+RUN cargo build --locked --release --bins
+
+FROM debian:bookworm-slim AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 10001 veterinary \
+    && useradd --uid 10001 --gid veterinary --no-create-home veterinary
+COPY --from=build /build/backend/target/release/api /usr/local/bin/api
+COPY --from=build /build/backend/target/release/worker /usr/local/bin/worker
+COPY --from=build /build/backend/target/release/migrate /usr/local/bin/migrate
+USER 10001:10001
+EXPOSE 8080
+CMD ["/usr/local/bin/api"]

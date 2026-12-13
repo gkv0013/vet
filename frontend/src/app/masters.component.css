@@ -1,0 +1,130 @@
+.master-title,
+.master-tools,
+.master-actions,
+.master-pages,
+.heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.master-title .module-emblem {
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.master-tools,
+.master-pages {
+  padding: 16px 20px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.master-tools .menu-search {
+  margin: 0;
+  flex: 1 1 240px;
+  max-width: 440px;
+}
+.master-filter {
+  display: flex;
+  gap: 3px;
+  background: var(--accent-soft);
+  border-radius: 12px;
+  padding: 4px;
+}
+.master-filter button {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  border: 0;
+  cursor: pointer;
+  border-radius: 9px;
+  background: transparent;
+  padding: 8px 14px;
+  text-transform: capitalize;
+}
+.master-filter button[aria-pressed="true"] {
+  background: var(--accent);
+  color: white;
+  box-shadow: 0 2px 6px #38329725;
+}
+.master-panel {
+  padding: 0;
+  overflow: hidden;
+}
+.master-panel .table-scroll {
+  overflow: auto;
+}
+.master-panel th {
+  text-transform: capitalize;
+}
+.master-panel td {
+  overflow-wrap: anywhere;
+}
+.master-panel td:nth-child(2) {
+  min-width: 150px;
+  width: 42%;
+}
+.master-panel .sub-value {
+  white-space: pre-line;
+}
+.master-code {
+  display: inline-block;
+  font:
+    600 12px ui-monospace,
+    monospace;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  max-width: 16ch;
+}
+.master-actions a {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.master-pages {
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
+.master-pages span {
+  margin-right: auto;
+}
+.master-parent::first-letter {
+  text-transform: uppercase;
+}
+@media (max-width: 680px) {
+  .master-tools,
+  .master-pages {
+    padding: 12px;
+  }
+  .master-filter,
+  .master-tools .menu-search {
+    width: 100%;
+    max-width: none;
+  }
+  .master-filter button {
+    flex: 1;
+    padding-inline: 6px;
+  }
+  .heading-actions {
+    flex-wrap: wrap;
+  }
+}
+
+.master-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.master-name v-pet {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  color: var(--accent);
+}

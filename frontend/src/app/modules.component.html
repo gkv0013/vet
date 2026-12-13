@@ -1,0 +1,478 @@
+@if (!current()) {
+  @if (error()) {
+    <div class="notice danger" role="alert">
+      {{ error() }}
+      <button class="link-button" (click)="load()">Reload catalog</button>
+      <a routerLink="/modules">All modules</a>
+    </div>
+  }
+  @if (loading()) {
+    <div class="loading">Loading modules…</div>
+  } @else if (!error()) {
+    <v-module-directory />
+  }
+} @else if (current(); as module) {
+  <div
+    class="page-heading register-title"
+    [attr.data-module]="navigation.selected().area?.id"
+  >
+    <div class="register-lead">
+      <span class="module-emblem"
+        ><v-icon [name]="navigation.selected().area?.icon ?? 'file'"
+      /></span>
+      <div>
+        <h1>{{ module.name }}</h1>
+        <p>{{ module.description }}</p>
+      </div>
+    </div>
+    <div class="heading-actions">
+      @if (canWrite) {
+        <button class="button primary" (click)="startRecord()">
+          + {{ module.primaryAction }}
+        </button>
+      }
+    </div>
+  </div>
+  <div class="scope-note register-info">
+    <span
+      ><v-icon name="file" />
+      {{
+        !canWrite
+          ? "View only"
+          : booking
+            ? "Appointment booking"
+            : "Documentation only"
+      }}
+      · {{ module.fields.length }} fields</span
+    >
+    @if (coreRoute(module); as route) {
+      <a [routerLink]="route">{{ coreLabel(module) }} →</a>
+    }
+    @for (page of actions(); track page.id) {
+      <a [routerLink]="page.path" [queryParams]="page.params"
+        >{{ page.title }} →</a
+      >
+    }
+    <details>
+      <summary>About this register</summary>
+      <p>
+        @if (booking) {
+          Appointments appear on the daily schedule. Times are shown in the
+          clinic time zone ({{ zone }}).
+        } @else {
+          {{ coverage(module) }}. Saving a record documents the workflow. Use
+          the separate clinical, stock or billing action to complete a
+          transaction.
+        }
+      </p>
+      @if (!canWrite) {
+        <p>
+          Your role can review records here. Authorised staff can add and update
+          them.
+        </p>
+      }
+    </details>
+  </div>
+  @if (error()) {
+    <div class="notice danger" role="alert" style="margin-bottom: 18px">
+      {{ error() }}
+    </div>
+  }
+  @if (success()) {
+    <div class="notice success" role="status" style="margin-bottom: 18px">
+      {{ success() }}
+    </div>
+  }
+  <section class="panel">
+    <div class="toolbar">
+      <label class="search menu-search"
+        ><v-icon name="search" /><span class="sr-only">Find a record</span
+        ><input
+          type="search"
+          [ngModel]="recordSearch()"
+          (ngModelChange)="recordSearch.set($event)"
+          placeholder="Title, state or record details" /></label
+      ><span class="filter-summary"
+        >{{ filteredRecords().length }}
+        {{ filteredRecords().length === 1 ? "record" : "records" }}</span
+      ><button
+        class="button small"
+        (click)="loadRecords()"
+        [disabled]="recordsLoading()"
+      >
+        Refresh
+      </button>
+    </div>
+    @if (recordsLoading()) {
+      <div class="loading">Loading saved records…</div>
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table register-table">
+          <thead>
+            <tr>
+              <th scope="col">Record</th>
+              <th scope="col">Documented state</th>
+              <th scope="col">Updated</th>
+              <th scope="col">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (record of filteredRecords(); track record.id) {
+              <tr>
+                <td data-column="Record">
+                  <button class="link-button" (click)="showRecord(record)">
+                    {{ record.title }}</button
+                  ><span class="sub-value">Version {{ record.version }}</span>
+                </td>
+                <td data-column="Status">
+                  <span
+                    class="pill record-state"
+                    [attr.data-status]="record.status"
+                    >{{ label(record.status) }}</span
+                  >
+                </td>
+                <td data-column="Updated">{{ fmt(record.updatedAt) }}</td>
+                <td data-column="Action">
+                  <button class="button small" (click)="showRecord(record)">
+                    View record
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="4">
+                  <div class="empty-state">
+                    <div class="file-empty"><v-icon name="file" /></div>
+                    <h3>
+                      {{
+                        recordSearch()
+                          ? "No matching records"
+                          : "No records yet"
+                      }}
+                    </h3>
+                    <p>
+                      {{
+                        canWrite
+                          ? recordSearch()
+                            ? "Try a different title or status."
+                            : "Select “" +
+                              module.primaryAction +
+                              "” to get started."
+                          : "Records saved by authorized staff appear here."
+                      }}
+                    </p>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+  @if (detail(); as record) {
+    <vet-modal (closed)="detail.set(null)"
+      ><section class="panel module-editor">
+        <div class="panel-header">
+          <div>
+            <h2>{{ record.title }}</h2>
+            <span class="muted small"
+              >{{ label(record.status) }} · Version {{ record.version }}</span
+            >
+          </div>
+          <div class="row">
+            @if (
+              canWrite &&
+              canSetState(record.status) &&
+              !(booking && record.status === "completed")
+            ) {
+              <button class="button small" (click)="startRecord(record)">
+                Edit record
+              </button>
+            }
+            <button
+              class="button small subtle"
+              (click)="detail.set(null)"
+              aria-label="Close record detail"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="record-meta">
+            <span>Created {{ fmt(record.createdAt) }}</span
+            ><span>Updated {{ fmt(record.updatedAt) }}</span
+            ><a routerLink="/audit" [queryParams]="{ entity: record.id }"
+              >View audit trail →</a
+            >
+          </div>
+          <div class="record-data">
+            @for (field of module.fields; track field.key) {
+              <div>
+                <span class="info-label">{{ field.label }}</span
+                ><span class="info-value" style="white-space: pre-wrap">{{
+                  display(record.data[field.key], field)
+                }}</span>
+              </div>
+            }
+          </div>
+        </div>
+      </section></vet-modal
+    >
+  }
+  @if (editor()) {
+    <vet-modal (closed)="!saving() && closeEditor()"
+      ><div class="dialog-header">
+        <div>
+          <h2>{{ heading }}</h2>
+          @if (booking) {
+            <p>
+              Clinic time · {{ zone }}. Check availability before confirming.
+            </p>
+          } @else if (consultation) {
+            <p>
+              Clinical documentation only. Signing requires a separate
+              authorized action.
+            </p>
+          } @else {
+            <p>{{ module.name }} · Documentation only</p>
+          }
+        </div>
+        <button
+          class="close"
+          [disabled]="saving()"
+          (click)="closeEditor()"
+          aria-label="Close module record form"
+        >
+          ×
+        </button>
+      </div>
+      <div class="dialog-body">
+        <form [apiIssues]="fieldError()" [formGroup]="form" (ngSubmit)="save()">
+          <div class="fields" formGroupName="data" [class.soap]="consultation">
+            @for (field of module.fields; track field.key) {
+              @if (lookup(field.key); as kind) {
+                <div [class.full]="field.key === 'patient_id'">
+                  <v-lookup
+                    [attr.data-field]="field.key"
+                    [attr.data-id]="stringValue(field.key)"
+                    [kind]="kind"
+                    [staffRole]="
+                      field.key === 'clinician_id' ||
+                      field.key === 'preferred_clinician_id'
+                        ? 'vet'
+                        : ''
+                    "
+                    [caption]="caption(field.label)"
+                    [required]="!!field.required"
+                    [value]="stringValue(field.key)"
+                    (chosen)="choose(field.key, $event)"
+                  />
+                  @if (field.key === "patient_id") {
+                    @if (!stringValue(field.key) && ws.canRegister()) {
+                      <button
+                        type="button"
+                        class="link-button"
+                        (click)="adding.set(true)"
+                      >
+                        + Register a new patient
+                      </button>
+                    }
+                    @if (patient(); as p) {
+                      <div class="patient-context">
+                        {{ p.breed || p.species }} ·
+                        {{ p.sex || "Unknown sex" }} ·
+                        {{ p.weightKg ? p.weightKg + " kg" : "Weight unknown" }}
+                        @for (alert of p.alerts; track $index) {
+                          <strong>{{ alert }}</strong>
+                        }
+                      </div>
+                    }
+                  }
+                </div>
+              } @else if (field.key === "branch_id" && booking) {
+                <label
+                  >Branch<select
+                    data-field="branch_id"
+                    [formControlName]="field.key"
+                  >
+                    <option [value]="api.session()?.tenant?.id">
+                      {{ api.session()?.tenant?.name }}
+                    </option>
+                    @for (b of branches(); track b.id) {
+                      <option [value]="b.id">{{ b.name }}</option>
+                    }
+                  </select></label
+                >
+              } @else if (
+                field.key === "branch_id" &&
+                stringValue(field.key) === api.session()?.tenant?.id
+              ) {
+                <label
+                  >Branch<input
+                    type="text"
+                    data-field="branch_id"
+                    [value]="api.session()?.tenant?.name"
+                    readonly
+                /></label>
+              } @else if (field.type === "checkbox") {
+                <label class="check-label full"
+                  ><input
+                    type="checkbox"
+                    [attr.data-field]="field.key"
+                    [formControlName]="field.key"
+                  /><span>{{ field.label }}</span></label
+                >
+              } @else {
+                <label
+                  [class.full]="
+                    field.type === 'textarea' &&
+                    (!consultation || field.key === 'addendum_reason')
+                  "
+                  ><span
+                    >{{ field.label }}
+                    @if (field.required) {
+                      <span aria-label="required">*</span>
+                    }
+                    @if (field.type === "datetime") {
+                      <span class="muted">({{ zone }})</span>
+                    }
+                  </span>
+                  @switch (field.type) {
+                    @case ("textarea") {
+                      <textarea
+                        [attr.data-field]="field.key"
+                        [formControlName]="field.key"
+                        rows="3"
+                        [required]="!!field.required"
+                      ></textarea>
+                    }
+                    @case ("select") {
+                      <select
+                        [attr.aria-label]="field.label"
+                        [attr.data-field]="field.key"
+                        [formControlName]="field.key"
+                        [required]="!!field.required"
+                      >
+                        <option value="">Choose an option</option>
+                        @for (option of field.options; track option) {
+                          <option [value]="option">{{ option }}</option>
+                        }
+                      </select>
+                    }
+                    @case ("number") {
+                      <input
+                        type="number"
+                        step="any"
+                        [attr.data-field]="field.key"
+                        [formControlName]="field.key"
+                        [required]="!!field.required"
+                      />
+                    }
+                    @case ("date") {
+                      <input
+                        type="date"
+                        [attr.data-field]="field.key"
+                        [formControlName]="field.key"
+                        [required]="!!field.required"
+                      />
+                    }
+                    @case ("datetime") {
+                      <input
+                        type="datetime-local"
+                        [attr.data-field]="field.key"
+                        [formControlName]="field.key"
+                        [required]="!!field.required"
+                      />
+                    }
+                    @default {
+                      <input
+                        type="text"
+                        [attr.list]="
+                          masterFields[field.key] ? 'master-' + field.key : null
+                        "
+                        [attr.data-field]="field.key"
+                        [formControlName]="field.key"
+                        [required]="!!field.required"
+                      />
+                    }
+                  }
+                </label>
+              }
+            }
+          </div>
+          @for (field of module.fields; track field.key) {
+            @if (field.type === "text" && masterFields[field.key]; as source) {
+              <datalist
+                [id]="'master-' + field.key"
+                [vMaster]="source"
+                [parentName]="source === 'breeds' ? stringValue('species') : ''"
+              ></datalist>
+            }
+          }
+          <div class="fields end-fields">
+            <label
+              >Record title
+              <input
+                formControlName="title"
+                maxlength="200"
+                placeholder="Generated automatically if blank"
+            /></label>
+            <label
+              >Documented workflow state<select
+                aria-label="Documented workflow state"
+                formControlName="status"
+                required
+              >
+                @for (state of module.states; track state) {
+                  @if (canSetState(state)) {
+                    <option [value]="state">{{ label(state) }}</option>
+                  }
+                }
+              </select></label
+            >
+          </div>
+          @if (formError()) {
+            <div class="notice danger" role="alert">{{ formError() }}</div>
+          }
+          <div class="form-actions">
+            @if (sessionDraft()) {
+              <span class="draft-hint"
+                >Draft kept until reload or sign out</span
+              >
+            }
+            <button
+              class="button"
+              type="button"
+              [disabled]="saving()"
+              (click)="closeEditor()"
+            >
+              Cancel</button
+            ><button class="button primary" type="submit" [disabled]="saving()">
+              {{
+                saving()
+                  ? "Saving…"
+                  : editing()
+                    ? "Save record"
+                    : booking
+                      ? walk
+                        ? "Save walk-in"
+                        : "Save appointment"
+                      : consultation
+                        ? "Save consultation"
+                        : "Save record"
+              }}
+            </button>
+          </div>
+        </form>
+      </div></vet-modal
+    >
+  }
+}
+@if (adding()) {
+  <v-register
+    (finished)="choose('patient_id', $event)"
+    (closed)="adding.set(false)"
+  />
+}

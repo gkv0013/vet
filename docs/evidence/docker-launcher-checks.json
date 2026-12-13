@@ -1,0 +1,14 @@
+{
+  "scope": "Launcher verification on the current Linux workspace. These are not Docker container tests or Windows execution results.",
+  "launcher_tests": {
+    "passed": 6,
+    "failed": 0,
+    "output": "test_existing_configuration_is_preserved_and_resolved_values_are_used (test_docker_launcher.LauncherTests.test_existing_configuration_is_preserved_and_resolved_values_are_used) ... ok\ntest_http_readiness_origin_cookie_whiteboard_and_logout (test_docker_launcher.LauncherTests.test_http_readiness_origin_cookie_whiteboard_and_logout) ... ok\ntest_missing_docker_stops_before_creating_configuration (test_docker_launcher.LauncherTests.test_missing_docker_stops_before_creating_configuration) ... ok\ntest_modern_compose_is_accepted_and_v1_is_rejected (test_docker_launcher.LauncherTests.test_modern_compose_is_accepted_and_v1_is_rejected) ... ok\ntest_readiness_stops_at_deadline (test_docker_launcher.LauncherTests.test_readiness_stops_at_deadline) ... ok\ntest_unreachable_engine_does_not_echo_sensitive_diagnostics (test_docker_launcher.LauncherTests.test_unreachable_engine_does_not_echo_sensitive_diagnostics) ... ok\n\n----------------------------------------------------------------------\nRan 6 tests in 0.528s\n\nOK\n"
+  },
+  "cli_help_exit": 0,
+  "real_preflight": {
+    "exit_code": 1,
+    "output": "Checking Docker and Compose...\nError: Docker CLI was not found. Install and start Docker Desktop (Windows/macOS), or Docker Engine with the Compose plugin (Linux), then rerun.\n"
+  },
+  "windows_wrapper_executed": false
+}

@@ -1,0 +1,117 @@
+<vet-modal (closed)="closed.emit()">
+  <div
+    class="finder"
+    (keydown.arrowdown)="move($event, 1)"
+    (keydown.arrowup)="move($event, -1)"
+  >
+    <h2 class="sr-only">Find patients, owners and actions</h2>
+    <div class="finder-head">
+      <v-icon name="search" /><input
+        type="search"
+        autofocus
+        autocomplete="off"
+        aria-label="Search clinic"
+        placeholder="Pet, owner, phone, chip or action"
+        (input)="find($any($event.target).value)"
+        (keydown.enter)="first($event)"
+      />
+      <button class="button small" (click)="closed.emit()">Esc</button>
+    </div>
+    <div class="finder-list">
+      @if (patients.error() || owners.error()) {
+        <p class="notice danger">{{ patients.error() || owners.error() }}</p>
+      }
+      @if (patients.query() && patients.rows().length) {
+        <div class="eyebrow">Patients</div>
+        @for (p of patients.rows().slice(0, 6); track p.id) {
+          <button class="v-option" (click)="pick.emit(p)">
+            <v-pet [species]="p.species" /><span
+              ><b>{{ p.name }}</b
+              ><small
+                >{{ p.species }} · {{ p.ownerName }} · {{ p.phone }} · #{{
+                  p.id.slice(0, 8)
+                }}</small
+              ></span
+            ><span>{{ p.ward || "Chart" }} →</span>
+          </button>
+        }
+      }
+      @if (patients.query() && owners.rows().length) {
+        <div class="eyebrow">Owners</div>
+        @for (o of owners.rows().slice(0, 4); track o.id) {
+          <a
+            class="v-option"
+            routerLink="/registry"
+            [queryParams]="{ owner: o.id }"
+            (click)="closed.emit()"
+            ><span>{{ o.name }} · {{ o.phone }}</span
+            ><small>{{ o.petCount }} pets</small></a
+          >
+        }
+      }
+      @if (patients.busy() && patients.query()) {
+        <p class="muted">Searching…</p>
+      }
+      @if (actions().length) {
+        <div class="eyebrow">Actions</div>
+      }
+      @for (a of actions(); track a[0]) {
+        <a
+          class="v-option"
+          [routerLink]="a[1]"
+          [queryParams]="
+            a[2]
+              ? { module: a[2], create: 1, patient: practice.selected()?.id }
+              : {}
+          "
+          (click)="closed.emit()"
+          >{{ a[0] }}<v-icon name="arrow"
+        /></a>
+      }
+      @for (area of matches(); track area.id) {
+        <a
+          class="v-option finder-module"
+          [routerLink]="nav.hub(area).path"
+          [queryParams]="nav.hub(area).params"
+          (click)="closed.emit()"
+          ><b>{{ area.title }}</b
+          ><small>Open module →</small></a
+        >
+        @for (section of area.sections; track section.title) {
+          @for (page of section.pages; track page.id) {
+            <a
+              class="v-option"
+              [attr.data-page]="page.id"
+              [routerLink]="page.path"
+              [queryParams]="page.params"
+              (click)="closed.emit()"
+              >{{ page.title }}
+              <small
+                >{{ section.title
+                }}{{ page.readOnly ? " · View only" : "" }}</small
+              ></a
+            >
+          }
+        }
+      }
+      @if (
+        !patients.busy() &&
+        !owners.busy() &&
+        !patients.rows().length &&
+        !owners.rows().length &&
+        !actions().length &&
+        !matches().length
+      ) {
+        <p class="empty-state">No matches. Try a shorter search.</p>
+      }
+    </div>
+    <div class="v-foot">
+      <small>↑ ↓ Navigate · Enter Open</small>
+      @if (practice.canRegister()) {
+        <button class="link-button" (click)="add.emit()">
+          + Register patient
+        </button>
+      }
+    </div>
+  </div>
+</vet-modal>

@@ -1,0 +1,4701 @@
+[
+  {
+    "id": "clients",
+    "name": "Clients and authority",
+    "group": "Access and identity",
+    "description": "People and organizations with separately verified ownership, care, consent, collection and payer relationships.",
+    "fields": [
+      {
+        "key": "display_name",
+        "label": "Person / organization name",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "party_type",
+        "label": "Party type",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Person",
+          "Organization",
+          "Farm",
+          "Shelter",
+          "Insurer"
+        ]
+      },
+      {
+        "key": "phone",
+        "label": "Contact phone",
+        "type": "text"
+      },
+      {
+        "key": "email",
+        "label": "Email",
+        "type": "text"
+      },
+      {
+        "key": "preferred_language",
+        "label": "Preferred language",
+        "type": "select",
+        "options": [
+          "English",
+          "Arabic",
+          "Hindi",
+          "Malayalam",
+          "Tamil",
+          "Other"
+        ]
+      },
+      {
+        "key": "address",
+        "label": "Address",
+        "type": "textarea"
+      },
+      {
+        "key": "relationship_authority",
+        "label": "Animal relationships, authority scope and verification evidence",
+        "type": "textarea"
+      },
+      {
+        "key": "contact_preferences",
+        "label": "Contact preferences and consent",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "draft",
+      "verification_pending",
+      "active",
+      "restricted",
+      "archived"
+    ],
+    "primaryAction": "Add client record"
+  },
+  {
+    "id": "patients",
+    "name": "Animal registry",
+    "group": "Access and identity",
+    "description": "Individual animal identity and longitudinal record, including provisional identity, identifier provenance and ownership links.",
+    "fields": [
+      {
+        "key": "name",
+        "label": "Animal name / temporary identifier",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "species",
+        "label": "Species",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Dog",
+          "Cat",
+          "Horse",
+          "Cattle",
+          "Buffalo",
+          "Sheep",
+          "Goat",
+          "Pig",
+          "Poultry",
+          "Rabbit",
+          "Bird",
+          "Reptile",
+          "Aquatic",
+          "Wildlife",
+          "Other"
+        ]
+      },
+      {
+        "key": "breed",
+        "label": "Breed / taxonomy",
+        "type": "text"
+      },
+      {
+        "key": "sex",
+        "label": "Sex",
+        "type": "select",
+        "options": [
+          "Female",
+          "Male",
+          "Unknown"
+        ]
+      },
+      {
+        "key": "reproductive_status",
+        "label": "Reproductive status",
+        "type": "select",
+        "options": [
+          "Intact",
+          "Neutered",
+          "Unknown"
+        ]
+      },
+      {
+        "key": "birth_date",
+        "label": "Birth date",
+        "type": "date"
+      },
+      {
+        "key": "birth_date_estimated",
+        "label": "Birth date is estimated",
+        "type": "checkbox"
+      },
+      {
+        "key": "owner_id",
+        "label": "Owner / custodian client ID",
+        "type": "text"
+      },
+      {
+        "key": "external_identifier",
+        "label": "Microchip / tag / passport",
+        "type": "text"
+      },
+      {
+        "key": "alerts",
+        "label": "Recorded reactions, handling and identity alerts",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "provisional",
+      "active",
+      "inactive",
+      "deceased",
+      "merged"
+    ],
+    "primaryAction": "Add animal record"
+  },
+  {
+    "id": "animal_groups",
+    "name": "Animal groups and premises",
+    "group": "Access and identity",
+    "description": "Herd, flock, colony and managed group identity with premises and time-bound membership; preserve treatment-era membership snapshots.",
+    "fields": [
+      {
+        "key": "group_name",
+        "label": "Group name",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "premises_id",
+        "label": "Farm / premises identifier",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "keeper_client_id",
+        "label": "Responsible keeper client ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "species",
+        "label": "Species",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "head_count",
+        "label": "Reported group count",
+        "type": "number"
+      },
+      {
+        "key": "membership_effective_at",
+        "label": "Membership effective time",
+        "type": "datetime"
+      },
+      {
+        "key": "membership",
+        "label": "Member patient IDs and exceptions",
+        "type": "textarea"
+      },
+      {
+        "key": "identification_method",
+        "label": "Identification method and count provenance",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "draft",
+      "active",
+      "movement_pending",
+      "closed"
+    ],
+    "primaryAction": "Add animal group record"
+  },
+  {
+    "id": "appointments",
+    "name": "Appointments and resources",
+    "group": "Access and identity",
+    "description": "Bookings that reserve the necessary people, rooms and equipment; planned attendance remains distinct from completed clinical work.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "service",
+        "label": "Service / visit reason",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "starts_at",
+        "label": "Start time",
+        "type": "datetime",
+        "required": true
+      },
+      {
+        "key": "duration_minutes",
+        "label": "Duration in minutes",
+        "type": "number",
+        "required": true
+      },
+      {
+        "key": "branch_id",
+        "label": "Branch ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "clinician_id",
+        "label": "Booked clinician ID",
+        "type": "text"
+      },
+      {
+        "key": "resource_ids",
+        "label": "Required room, equipment and staff IDs",
+        "type": "textarea"
+      },
+      {
+        "key": "booking_channel",
+        "label": "Booking channel",
+        "type": "select",
+        "options": [
+          "Reception",
+          "Owner portal",
+          "Referral",
+          "Phone",
+          "Messaging"
+        ]
+      },
+      {
+        "key": "preparation",
+        "label": "Reviewed preparation instructions",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "requested",
+      "confirmed",
+      "arrived",
+      "cancelled",
+      "no_show"
+    ],
+    "primaryAction": "Add appointment record"
+  },
+  {
+    "id": "waitlist",
+    "name": "Waitlist and cancellation recovery",
+    "group": "Access and identity",
+    "description": "Client availability and service constraints for offered slots; an offer is not a reservation until accepted and checked atomically.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "service",
+        "label": "Requested service",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "earliest_date",
+        "label": "Earliest suitable date",
+        "type": "date"
+      },
+      {
+        "key": "latest_date",
+        "label": "Latest suitable date",
+        "type": "date"
+      },
+      {
+        "key": "availability",
+        "label": "Client availability and accessibility needs",
+        "type": "textarea"
+      },
+      {
+        "key": "preferred_clinician_id",
+        "label": "Preferred clinician",
+        "type": "text"
+      },
+      {
+        "key": "offer_expires_at",
+        "label": "Offer expiry",
+        "type": "datetime"
+      },
+      {
+        "key": "offer_history",
+        "label": "Offer and response history",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "waiting",
+      "offered",
+      "accepted",
+      "expired",
+      "withdrawn"
+    ],
+    "primaryAction": "Add waitlist record"
+  },
+  {
+    "id": "intake",
+    "name": "Previsit intake",
+    "group": "Access and identity",
+    "description": "Owner-reported history, attachments and priorities with review status and provenance; no questionnaire answer becomes a verified finding automatically.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "appointment_id",
+        "label": "Appointment ID",
+        "type": "text"
+      },
+      {
+        "key": "reported_by_client_id",
+        "label": "Reported by client ID",
+        "type": "text"
+      },
+      {
+        "key": "presenting_concern",
+        "label": "Owner's main concerns",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "reported_medications",
+        "label": "Reported medicines and supplements",
+        "type": "textarea"
+      },
+      {
+        "key": "reported_history",
+        "label": "Relevant reported history",
+        "type": "textarea"
+      },
+      {
+        "key": "attachments",
+        "label": "Attachment references",
+        "type": "textarea"
+      },
+      {
+        "key": "responsible_staff_id",
+        "label": "Responsible clinician / staff ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "review_notes",
+        "label": "Review notes and unanswered questions",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "requested",
+      "received",
+      "review_required",
+      "reviewed",
+      "closed"
+    ],
+    "primaryAction": "Add intake record"
+  },
+  {
+    "id": "triage",
+    "name": "Emergency and clinical triage",
+    "group": "Clinical care",
+    "description": "Clinician-recorded acuity, reassessment and escalation for arriving or deteriorating animals; emergency registration supports provisional identity.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "arrived_at",
+        "label": "Arrival time",
+        "type": "datetime",
+        "required": true
+      },
+      {
+        "key": "recorded_priority",
+        "label": "Clinician-assigned priority",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Immediate assessment",
+          "Urgent assessment",
+          "Routine assessment",
+          "Not yet assessed"
+        ]
+      },
+      {
+        "key": "responsible_staff_id",
+        "label": "Responsible clinician / staff ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "presenting_signs",
+        "label": "Presenting signs and reported concerns",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "assessment",
+        "label": "Assessment and rationale",
+        "type": "textarea"
+      },
+      {
+        "key": "reassessment_due_at",
+        "label": "Reassessment due",
+        "type": "datetime"
+      },
+      {
+        "key": "precautions",
+        "label": "Handling / infection precautions",
+        "type": "textarea"
+      },
+      {
+        "key": "handover_target",
+        "label": "Receiving team and acceptance",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "awaiting_assessment",
+      "assessed",
+      "reassessment_due",
+      "escalated",
+      "handed_over"
+    ],
+    "primaryAction": "Add triage record"
+  },
+  {
+    "id": "consultations",
+    "name": "Consultations and clinical notes",
+    "group": "Clinical care",
+    "description": "Outpatient and follow-up encounters with draft notes, signing and attributable addenda; signing requires an authorized clinical action.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "responsible_staff_id",
+        "label": "Responsible clinician / staff ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "encounter_at",
+        "label": "Encounter time",
+        "type": "datetime",
+        "required": true
+      },
+      {
+        "key": "chief_complaint",
+        "label": "Presenting concern",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "subjective",
+        "label": "History / subjective",
+        "type": "textarea"
+      },
+      {
+        "key": "objective",
+        "label": "Observed findings",
+        "type": "textarea"
+      },
+      {
+        "key": "assessment",
+        "label": "Assessment and diagnostic certainty",
+        "type": "textarea"
+      },
+      {
+        "key": "plan",
+        "label": "Clinical plan",
+        "type": "textarea"
+      },
+      {
+        "key": "addendum_reason",
+        "label": "Reason for linked amendment",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "draft",
+      "in_progress",
+      "ready_for_review",
+      "signed",
+      "amended",
+      "closed"
+    ],
+    "primaryAction": "Add consultation record"
+  },
+  {
+    "id": "problems",
+    "name": "Problem list and diagnoses",
+    "group": "Clinical care",
+    "description": "Longitudinal problems with diagnostic certainty, onset, resolution and source encounters; historical information is not silently made current.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "problem",
+        "label": "Problem / diagnosis",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "terminology_code",
+        "label": "Terminology code and system",
+        "type": "text"
+      },
+      {
+        "key": "onset_date",
+        "label": "Onset date",
+        "type": "date"
+      },
+      {
+        "key": "source_encounter_id",
+        "label": "Source encounter ID",
+        "type": "text"
+      },
+      {
+        "key": "responsible_staff_id",
+        "label": "Responsible clinician / staff ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "evidence",
+        "label": "Evidence and uncertainty",
+        "type": "textarea"
+      },
+      {
+        "key": "resolved_at",
+        "label": "Resolution date",
+        "type": "date"
+      },
+      {
+        "key": "correction_reason",
+        "label": "Correction / status change rationale",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "suspected",
+      "confirmed",
+      "active_monitoring",
+      "resolved",
+      "ruled_out",
+      "entered_in_error"
+    ],
+    "primaryAction": "Add problem record"
+  },
+  {
+    "id": "observations",
+    "name": "Vitals and nursing observations",
+    "group": "Clinical care",
+    "description": "Timestamped measurements and observations with units, method and provenance; no default normal findings or universal thresholds.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "admission_or_encounter_id",
+        "label": "Admission / encounter ID",
+        "type": "text"
+      },
+      {
+        "key": "observation_name",
+        "label": "Measurement / observation",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "value",
+        "label": "Value or observation text",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "unit",
+        "label": "Unit where applicable",
+        "type": "text"
+      },
+      {
+        "key": "observed_at",
+        "label": "Actual observation time",
+        "type": "datetime",
+        "required": true
+      },
+      {
+        "key": "performed_by_staff_id",
+        "label": "Observer staff ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "source",
+        "label": "Source",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Direct observation",
+          "Owner reported",
+          "Imported device",
+          "External record"
+        ]
+      },
+      {
+        "key": "method_and_context",
+        "label": "Method, site and relevant context",
+        "type": "textarea"
+      },
+      {
+        "key": "correction_reason",
+        "label": "Linked correction reason",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "draft",
+      "recorded",
+      "review_required",
+      "reviewed",
+      "corrected"
+    ],
+    "primaryAction": "Add observation record"
+  },
+  {
+    "id": "care_plans",
+    "name": "Care plans and order sets",
+    "group": "Clinical care",
+    "description": "Versioned clinician-authorized goals, orders, monitoring and review responsibilities; changing a plan affects future work without rewriting past care.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "episode_id",
+        "label": "Care episode / admission ID",
+        "type": "text"
+      },
+      {
+        "key": "plan_title",
+        "label": "Plan title",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "responsible_staff_id",
+        "label": "Responsible clinician / staff ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "goals",
+        "label": "Clinical goals",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "proposed_orders",
+        "label": "Proposed orders with responsible roles",
+        "type": "textarea"
+      },
+      {
+        "key": "monitoring",
+        "label": "Monitoring and escalation instructions",
+        "type": "textarea"
+      },
+      {
+        "key": "review_due_at",
+        "label": "Clinical review due",
+        "type": "datetime"
+      },
+      {
+        "key": "consent_id",
+        "label": "Applicable consent reference",
+        "type": "text"
+      },
+      {
+        "key": "change_reason",
+        "label": "Version change rationale",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "draft",
+      "review_required",
+      "authorized",
+      "active",
+      "superseded",
+      "completed",
+      "cancelled"
+    ],
+    "primaryAction": "Add care plan record"
+  },
+  {
+    "id": "consents",
+    "name": "Consent and informed decisions",
+    "group": "Clinical care",
+    "description": "Treatment authorization with verified decision authority, scope, alternatives, language and version; financial approval is tracked separately.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "decision_maker_client_id",
+        "label": "Authorized decision-maker ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "authority_evidence",
+        "label": "Authority verification reference",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "scope",
+        "label": "Procedure / treatment scope",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "discussion",
+        "label": "Options, material risks and questions",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "decisions",
+        "label": "Agreed, declined and deferred items",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "estimate_id",
+        "label": "Estimate version reference",
+        "type": "text"
+      },
+      {
+        "key": "language",
+        "label": "Discussion language",
+        "type": "text"
+      },
+      {
+        "key": "decided_at",
+        "label": "Decision time",
+        "type": "datetime"
+      },
+      {
+        "key": "signature_evidence",
+        "label": "Signature / witnessed verbal consent evidence",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "draft",
+      "discussion_pending",
+      "partially_authorized",
+      "authorized",
+      "declined",
+      "withdrawn",
+      "superseded"
+    ],
+    "primaryAction": "Add consent record"
+  },
+  {
+    "id": "inpatient_admissions",
+    "name": "Inpatient census and whiteboard",
+    "group": "Hospital care",
+    "description": "Every active admission, location and responsible team, including patients with no plan; clinical condition, task timing and stay stage remain separate.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "branch_id",
+        "label": "Branch ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "ward",
+        "label": "Ward",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "location_id",
+        "label": "Cage / kennel / bed ID",
+        "type": "text"
+      },
+      {
+        "key": "admitted_at",
+        "label": "Admission time",
+        "type": "datetime",
+        "required": true
+      },
+      {
+        "key": "attending_staff_id",
+        "label": "Attending clinician ID",
+        "type": "text"
+      },
+      {
+        "key": "nursing_staff_id",
+        "label": "Assigned nursing staff ID",
+        "type": "text"
+      },
+      {
+        "key": "admission_reason",
+        "label": "Reason for admission",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "clinical_condition",
+        "label": "Clinician-recorded condition",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Not assessed",
+          "Stable",
+          "Monitoring",
+          "Priority review"
+        ]
+      },
+      {
+        "key": "condition_assessed_at",
+        "label": "Condition assessment time",
+        "type": "datetime"
+      },
+      {
+        "key": "precautions",
+        "label": "Current handling / isolation precautions",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "admission_requested",
+      "admitted",
+      "in_procedure",
+      "recovery",
+      "discharge_preparation",
+      "departed",
+      "transferred"
+    ],
+    "primaryAction": "Add inpatient admission record"
+  },
+  {
+    "id": "inpatient_care",
+    "name": "Timed treatment sheet",
+    "group": "Hospital care",
+    "description": "Scheduled care occurrences, actual outcomes and missed-care exceptions linked to orders; PRN orders are not made overdue merely by elapsed time.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "admission_id",
+        "label": "Admission ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "order_id",
+        "label": "Authorized order ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "care_action",
+        "label": "Care action",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "timing_type",
+        "label": "Timing type",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Scheduled",
+          "As needed",
+          "Immediate"
+        ]
+      },
+      {
+        "key": "scheduled_at",
+        "label": "Scheduled time",
+        "type": "datetime"
+      },
+      {
+        "key": "assigned_staff_id",
+        "label": "Assigned staff ID",
+        "type": "text"
+      },
+      {
+        "key": "performed_at",
+        "label": "Actual performed time",
+        "type": "datetime"
+      },
+      {
+        "key": "performed_by_staff_id",
+        "label": "Performer staff ID",
+        "type": "text"
+      },
+      {
+        "key": "outcome_details",
+        "label": "Observed / performed details",
+        "type": "textarea"
+      },
+      {
+        "key": "exception_reason",
+        "label": "Reason for held, missed or cancelled care",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "scheduled",
+      "in_progress",
+      "completed",
+      "held",
+      "not_performed",
+      "cancelled"
+    ],
+    "primaryAction": "Add timed care record"
+  },
+  {
+    "id": "handovers",
+    "name": "Rounds and shift handover",
+    "group": "Hospital care",
+    "description": "A dated care snapshot and explicit transfer of responsibility to an accepting team, including pending results and future tasks.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "admission_or_episode_id",
+        "label": "Admission / episode ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "outgoing_staff_id",
+        "label": "Outgoing responsible staff ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "incoming_staff_id",
+        "label": "Incoming responsible staff ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "clinical_summary",
+        "label": "Current problems and recent changes",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "outstanding_work",
+        "label": "Orders, results, tasks and owner commitments",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "escalation_plan",
+        "label": "Clinician-approved escalation instructions",
+        "type": "textarea"
+      },
+      {
+        "key": "handover_at",
+        "label": "Handover time",
+        "type": "datetime",
+        "required": true
+      },
+      {
+        "key": "accepted_at",
+        "label": "Acceptance time",
+        "type": "datetime"
+      },
+      {
+        "key": "acceptance_notes",
+        "label": "Receiving-team acknowledgment",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "draft",
+      "offered",
+      "accepted",
+      "rejected",
+      "superseded"
+    ],
+    "primaryAction": "Add handover record"
+  },
+  {
+    "id": "discharges",
+    "name": "Discharge and continuity",
+    "group": "Hospital care",
+    "description": "Medical readiness, instructions, medication reconciliation and actual departure, while pending results and follow-up remain owned.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "admission_or_encounter_id",
+        "label": "Admission / encounter ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "responsible_staff_id",
+        "label": "Responsible clinician / staff ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "clinical_summary",
+        "label": "Clinical summary",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "medicine_reconciliation",
+        "label": "Take-home medicines and reconciliation",
+        "type": "textarea"
+      },
+      {
+        "key": "home_instructions",
+        "label": "Reviewed home-care instructions",
+        "type": "textarea"
+      },
+      {
+        "key": "return_precautions",
+        "label": "Return precautions and contact route",
+        "type": "textarea"
+      },
+      {
+        "key": "pending_work_owner",
+        "label": "Pending results and responsible reviewer",
+        "type": "textarea"
+      },
+      {
+        "key": "recheck_at",
+        "label": "Planned review time",
+        "type": "datetime"
+      },
+      {
+        "key": "collection_authority",
+        "label": "Authorized collection party",
+        "type": "text"
+      },
+      {
+        "key": "departed_at",
+        "label": "Actual departure time",
+        "type": "datetime"
+      }
+    ],
+    "states": [
+      "draft",
+      "medical_review",
+      "medically_ready",
+      "instructions_ready",
+      "awaiting_collection",
+      "departed",
+      "transfer_pending"
+    ],
+    "primaryAction": "Add discharge record"
+  },
+  {
+    "id": "surgery",
+    "name": "Surgery and procedures",
+    "group": "Hospital care",
+    "description": "Procedure planning, resource reservation, consent boundaries, actual operative record, implants and recovery handoff.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "procedure",
+        "label": "Planned procedure / site",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "surgeon_staff_id",
+        "label": "Surgeon / operator ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "planned_at",
+        "label": "Planned start",
+        "type": "datetime",
+        "required": true
+      },
+      {
+        "key": "consent_id",
+        "label": "Consent version",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "resource_id",
+        "label": "Theatre / procedure room",
+        "type": "text"
+      },
+      {
+        "key": "safety_checks",
+        "label": "Identity, site and preparation checks",
+        "type": "textarea"
+      },
+      {
+        "key": "performed_record",
+        "label": "Actual operative findings and procedures",
+        "type": "textarea"
+      },
+      {
+        "key": "implants_batches",
+        "label": "Implant and product lot references",
+        "type": "textarea"
+      },
+      {
+        "key": "recovery_handover",
+        "label": "Recovery responsibility and open tasks",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "planned",
+      "consent_pending",
+      "scheduled",
+      "preparation",
+      "in_progress",
+      "recovery",
+      "completed",
+      "cancelled"
+    ],
+    "primaryAction": "Add procedure record"
+  },
+  {
+    "id": "anesthesia",
+    "name": "Anesthesia and recovery monitoring",
+    "group": "Hospital care",
+    "description": "Clinician-approved assessment and anesthetic plan with actual monitoring and recovery records; no unvalidated dosing or automated clearance.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "procedure_id",
+        "label": "Linked procedure ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "anesthetic_lead_id",
+        "label": "Anesthetic lead ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "preassessment",
+        "label": "Preanesthetic assessment and risks",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "approved_plan",
+        "label": "Approved plan and monitoring requirements",
+        "type": "textarea"
+      },
+      {
+        "key": "consent_id",
+        "label": "Consent reference",
+        "type": "text"
+      },
+      {
+        "key": "started_at",
+        "label": "Actual anesthesia start",
+        "type": "datetime"
+      },
+      {
+        "key": "ended_at",
+        "label": "Actual anesthesia end",
+        "type": "datetime"
+      },
+      {
+        "key": "monitoring_record",
+        "label": "Timestamped monitoring / administration references",
+        "type": "textarea"
+      },
+      {
+        "key": "events",
+        "label": "Events and interventions",
+        "type": "textarea"
+      },
+      {
+        "key": "recovery_acceptance",
+        "label": "Recovery assessment and receiving team",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "assessment",
+      "plan_review",
+      "ready",
+      "induction",
+      "maintenance",
+      "recovery",
+      "handed_over",
+      "cancelled"
+    ],
+    "primaryAction": "Add anesthesia record"
+  },
+  {
+    "id": "dentistry",
+    "name": "Dentistry and dental charting",
+    "group": "Hospital care",
+    "description": "Species-appropriate tooth findings and imaging, proposed and actual procedures, additional consent and recovery follow-up.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "responsible_staff_id",
+        "label": "Responsible clinician / staff ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "encounter_id",
+        "label": "Encounter ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "chart_system",
+        "label": "Dental chart / numbering system",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "tooth_findings",
+        "label": "Tooth-level findings and diagnostic certainty",
+        "type": "textarea"
+      },
+      {
+        "key": "imaging_references",
+        "label": "Dental imaging references",
+        "type": "textarea"
+      },
+      {
+        "key": "proposed_procedures",
+        "label": "Recommended procedures",
+        "type": "textarea"
+      },
+      {
+        "key": "performed_procedures",
+        "label": "Actually performed procedures",
+        "type": "textarea"
+      },
+      {
+        "key": "consent_id",
+        "label": "Consent and contingency limits",
+        "type": "text"
+      },
+      {
+        "key": "declined_deferred",
+        "label": "Declined / deferred items",
+        "type": "textarea"
+      },
+      {
+        "key": "review_due_at",
+        "label": "Review due",
+        "type": "datetime"
+      }
+    ],
+    "states": [
+      "assessment",
+      "plan_pending",
+      "authorized",
+      "in_procedure",
+      "recovery",
+      "completed",
+      "cancelled"
+    ],
+    "primaryAction": "Add dental record"
+  },
+  {
+    "id": "laboratory",
+    "name": "Laboratory orders and specimens",
+    "group": "Diagnostics",
+    "description": "Diagnostic requests, patient/sample identification, collection, dispatch and rejection/recollection tracking.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "encounter_id",
+        "label": "Encounter ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "test_name",
+        "label": "Test / panel",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "responsible_staff_id",
+        "label": "Responsible clinician / staff ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "clinical_question",
+        "label": "Clinical question",
+        "type": "textarea"
+      },
+      {
+        "key": "specimen_type",
+        "label": "Specimen type",
+        "type": "text"
+      },
+      {
+        "key": "specimen_id",
+        "label": "Specimen / accession ID",
+        "type": "text"
+      },
+      {
+        "key": "collected_at",
+        "label": "Actual collection time",
+        "type": "datetime"
+      },
+      {
+        "key": "collector_staff_id",
+        "label": "Collector ID",
+        "type": "text"
+      },
+      {
+        "key": "laboratory",
+        "label": "Performing laboratory",
+        "type": "text"
+      },
+      {
+        "key": "expected_at",
+        "label": "Expected result time",
+        "type": "datetime"
+      },
+      {
+        "key": "exception_reason",
+        "label": "Rejection / recollection / cancellation reason",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "ordered",
+      "collection_due",
+      "collected",
+      "dispatched",
+      "processing",
+      "resulted",
+      "recollection_required",
+      "cancelled"
+    ],
+    "primaryAction": "Add laboratory record"
+  },
+  {
+    "id": "result_reviews",
+    "name": "Results review and communication",
+    "group": "Diagnostics",
+    "description": "Result versions, matching exceptions, clinical interpretation, client communication and accepted follow-up responsibility.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "order_id",
+        "label": "Diagnostic order ID",
+        "type": "text"
+      },
+      {
+        "key": "source_result_id",
+        "label": "Source result / report identifier",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "report_version",
+        "label": "Report version",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "reviewer_staff_id",
+        "label": "Responsible reviewer ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "received_at",
+        "label": "Received time",
+        "type": "datetime",
+        "required": true
+      },
+      {
+        "key": "report_reference",
+        "label": "Original report reference and source units",
+        "type": "textarea"
+      },
+      {
+        "key": "interpretation",
+        "label": "Clinician interpretation",
+        "type": "textarea"
+      },
+      {
+        "key": "communication",
+        "label": "Client explanation and contact attempts",
+        "type": "textarea"
+      },
+      {
+        "key": "follow_up_owner",
+        "label": "Next actions and accepting owner",
+        "type": "textarea"
+      },
+      {
+        "key": "supersedes_result_id",
+        "label": "Corrected report linkage",
+        "type": "text"
+      }
+    ],
+    "states": [
+      "unmatched",
+      "awaiting_review",
+      "in_review",
+      "communication_due",
+      "follow_up_assigned",
+      "closed",
+      "corrected_report"
+    ],
+    "primaryAction": "Add result review record"
+  },
+  {
+    "id": "imaging",
+    "name": "Imaging and interpretation",
+    "group": "Diagnostics",
+    "description": "Imaging requests and study identifiers, acquisition, report matching and clinically reviewed interpretation; PACS adapters require separate validation.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "encounter_id",
+        "label": "Encounter ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "modality",
+        "label": "Modality",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Radiography",
+          "Ultrasound",
+          "CT",
+          "MRI",
+          "Endoscopy",
+          "Other"
+        ]
+      },
+      {
+        "key": "body_region",
+        "label": "Body region / laterality",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "responsible_staff_id",
+        "label": "Responsible clinician / staff ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "clinical_question",
+        "label": "Clinical question",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "study_uid",
+        "label": "Study / accession identifier",
+        "type": "text"
+      },
+      {
+        "key": "acquired_at",
+        "label": "Actual acquisition time",
+        "type": "datetime"
+      },
+      {
+        "key": "image_references",
+        "label": "Original image / PACS references",
+        "type": "textarea"
+      },
+      {
+        "key": "report",
+        "label": "Interpretation report and author",
+        "type": "textarea"
+      },
+      {
+        "key": "result_review_id",
+        "label": "Result review reference",
+        "type": "text"
+      }
+    ],
+    "states": [
+      "ordered",
+      "scheduled",
+      "acquired",
+      "report_pending",
+      "review_required",
+      "reviewed",
+      "cancelled"
+    ],
+    "primaryAction": "Add imaging record"
+  },
+  {
+    "id": "referrals",
+    "name": "Referral and external care",
+    "group": "Clinical care",
+    "description": "Referral requests, authorized record packages, receiving-team acceptance, specialist response and return-care responsibilities.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "referring_staff_id",
+        "label": "Referring clinician ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "receiving_service",
+        "label": "Receiving service / clinician",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "urgency",
+        "label": "Clinician-assigned urgency",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Routine",
+          "Urgent",
+          "Emergency"
+        ]
+      },
+      {
+        "key": "clinical_question",
+        "label": "Referral question",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "sharing_authority_id",
+        "label": "Record-sharing authority reference",
+        "type": "text"
+      },
+      {
+        "key": "record_package",
+        "label": "Shared record package references",
+        "type": "textarea"
+      },
+      {
+        "key": "accepted_at",
+        "label": "Receiving-service acceptance time",
+        "type": "datetime"
+      },
+      {
+        "key": "specialist_response",
+        "label": "Specialist findings / recommendations",
+        "type": "textarea"
+      },
+      {
+        "key": "return_care_owner",
+        "label": "Return care responsibilities",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "draft",
+      "consent_pending",
+      "sent",
+      "accepted",
+      "appointment_pending",
+      "report_received",
+      "return_care_assigned",
+      "closed",
+      "declined"
+    ],
+    "primaryAction": "Add referral record"
+  },
+  {
+    "id": "prescriptions",
+    "name": "Prescriptions and repeat requests",
+    "group": "Medicines",
+    "description": "Prescriber-authorized instructions with product, formulation, dose basis, local permission and repeat-review context; no automatic clinical dosing.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "responsible_staff_id",
+        "label": "Responsible clinician / staff ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "medicine",
+        "label": "Medicine / local product",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "formulation",
+        "label": "Formulation and concentration",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "dose_basis",
+        "label": "Clinician-entered dose basis, weight date, units and directions",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "route",
+        "label": "Route",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "frequency",
+        "label": "Frequency / conditions",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "duration",
+        "label": "Duration",
+        "type": "text"
+      },
+      {
+        "key": "quantity_authorized",
+        "label": "Authorized quantity",
+        "type": "number"
+      },
+      {
+        "key": "quantity_unit",
+        "label": "Quantity unit",
+        "type": "text"
+      },
+      {
+        "key": "valid_until",
+        "label": "Prescription validity end",
+        "type": "datetime"
+      },
+      {
+        "key": "eligibility_review",
+        "label": "Jurisdiction, relationship and repeat-review evidence",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "requested",
+      "draft",
+      "review_required",
+      "authorized",
+      "partially_fulfilled",
+      "fulfilled",
+      "expired",
+      "cancelled"
+    ],
+    "primaryAction": "Add prescription record"
+  },
+  {
+    "id": "dispensing",
+    "name": "Dispensing and medicine pickup",
+    "group": "Medicines",
+    "description": "Actual authorized supply with batch, quantities, partial fulfillment, counseling and collection authority.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "prescription_id",
+        "label": "Authorized prescription ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "product_id",
+        "label": "Product / formulation ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "batch_id",
+        "label": "Actual batch ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "stock_location_id",
+        "label": "Stock location ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "quantity",
+        "label": "Actual supplied quantity",
+        "type": "number",
+        "required": true
+      },
+      {
+        "key": "quantity_unit",
+        "label": "Quantity unit",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "dispensing_staff_id",
+        "label": "Authorized dispenser ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "supplied_at",
+        "label": "Actual supply time",
+        "type": "datetime"
+      },
+      {
+        "key": "collector_client_id",
+        "label": "Collector client ID",
+        "type": "text"
+      },
+      {
+        "key": "counseling",
+        "label": "Reviewed label, instructions and counseling",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "requested",
+      "verification_required",
+      "prepared",
+      "partially_supplied",
+      "supplied",
+      "cancelled"
+    ],
+    "primaryAction": "Add dispensing record"
+  },
+  {
+    "id": "medication_administrations",
+    "name": "Medication administration",
+    "group": "Medicines",
+    "description": "Factual medicine administrations linked to orders and scheduled occurrences; retain actual time, formulation, performer and correction provenance.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "order_id",
+        "label": "Authorized medicine order ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "occurrence_id",
+        "label": "Scheduled occurrence / unique event ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "product_id",
+        "label": "Actual product / formulation ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "batch_id",
+        "label": "Actual batch ID",
+        "type": "text"
+      },
+      {
+        "key": "actual_quantity",
+        "label": "Actual administered quantity",
+        "type": "number",
+        "required": true
+      },
+      {
+        "key": "quantity_unit",
+        "label": "Administered unit",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "route",
+        "label": "Actual route",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "administered_at",
+        "label": "Actual administration time",
+        "type": "datetime",
+        "required": true
+      },
+      {
+        "key": "performed_by_staff_id",
+        "label": "Performer ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "variance_reason",
+        "label": "Variance / late-entry / amendment reason",
+        "type": "textarea"
+      },
+      {
+        "key": "reconciliation",
+        "label": "Stock / charge reconciliation reference",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "draft",
+      "recorded",
+      "reconciliation_required",
+      "amended"
+    ],
+    "primaryAction": "Add administration record"
+  },
+  {
+    "id": "controlled_drugs",
+    "name": "Controlled medicine register",
+    "group": "Medicines",
+    "description": "Jurisdiction-governed receipts, supply, administration, wastage and witnessed adjustments; register entries are append-only ledger effects.",
+    "fields": [
+      {
+        "key": "product_id",
+        "label": "Controlled medicine product ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "batch_id",
+        "label": "Batch ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "stock_location_id",
+        "label": "Register / stock location",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "event_type",
+        "label": "Event type",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Receipt",
+          "Supply",
+          "Administration",
+          "Wastage",
+          "Return",
+          "Authorized adjustment"
+        ]
+      },
+      {
+        "key": "quantity",
+        "label": "Quantity",
+        "type": "number",
+        "required": true
+      },
+      {
+        "key": "quantity_unit",
+        "label": "Unit",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "source_event_id",
+        "label": "Clinical / supply source event ID",
+        "type": "text"
+      },
+      {
+        "key": "occurred_at",
+        "label": "Actual event time",
+        "type": "datetime",
+        "required": true
+      },
+      {
+        "key": "authorized_staff_id",
+        "label": "Authorized staff ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "witness_staff_id",
+        "label": "Witness ID when required",
+        "type": "text"
+      },
+      {
+        "key": "reason",
+        "label": "Reason and discrepancy evidence",
+        "type": "textarea"
+      },
+      {
+        "key": "policy_version",
+        "label": "Applicable policy version",
+        "type": "text"
+      }
+    ],
+    "states": [
+      "draft",
+      "authorization_required",
+      "posted",
+      "reconciliation_required",
+      "corrected"
+    ],
+    "primaryAction": "Add controlled medicine record"
+  },
+  {
+    "id": "preventive_care",
+    "name": "Vaccination and prevention",
+    "group": "Clinical care",
+    "description": "Clinician-selected preventive plans and actual administrations, batch traceability, exemptions and reviewable recall dates.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "prevention_type",
+        "label": "Care category",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Vaccination",
+          "Parasite prevention",
+          "Health screening",
+          "Other"
+        ]
+      },
+      {
+        "key": "care_item",
+        "label": "Vaccine / preventive service",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "responsible_staff_id",
+        "label": "Responsible clinician / staff ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "due_at",
+        "label": "Planned due time",
+        "type": "datetime"
+      },
+      {
+        "key": "performed_at",
+        "label": "Actual performed time",
+        "type": "datetime"
+      },
+      {
+        "key": "product_batch",
+        "label": "Product and batch reference",
+        "type": "text"
+      },
+      {
+        "key": "administration_event_id",
+        "label": "Actual administration event",
+        "type": "text"
+      },
+      {
+        "key": "rationale",
+        "label": "Risk assessment, exemption or deferral rationale",
+        "type": "textarea"
+      },
+      {
+        "key": "next_review_at",
+        "label": "Clinician-selected next review",
+        "type": "datetime"
+      }
+    ],
+    "states": [
+      "planned",
+      "due",
+      "completed",
+      "deferred",
+      "contraindicated",
+      "cancelled"
+    ],
+    "primaryAction": "Add preventive care record"
+  },
+  {
+    "id": "chronic_specialty_care",
+    "name": "Chronic and specialty episodes",
+    "group": "Specialty care",
+    "description": "Longitudinal specialty plans for cardiology, dermatology, neurology, oncology, orthopedics, ophthalmology, internal medicine and other enabled services.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "specialty",
+        "label": "Specialty",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Internal medicine",
+          "Cardiology",
+          "Dermatology",
+          "Neurology",
+          "Oncology",
+          "Orthopedics",
+          "Ophthalmology",
+          "Emergency / critical care",
+          "Other"
+        ]
+      },
+      {
+        "key": "episode_title",
+        "label": "Episode title",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "responsible_staff_id",
+        "label": "Responsible clinician / staff ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "baseline",
+        "label": "Baseline findings and source records",
+        "type": "textarea"
+      },
+      {
+        "key": "goals",
+        "label": "Clinical goals",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "care_plan_id",
+        "label": "Approved care plan reference",
+        "type": "text"
+      },
+      {
+        "key": "review_due_at",
+        "label": "Review due",
+        "type": "datetime"
+      },
+      {
+        "key": "outcomes",
+        "label": "Observed outcomes and uncertainty",
+        "type": "textarea"
+      },
+      {
+        "key": "coverage_plan",
+        "label": "Coverage and deterioration route",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "assessment",
+      "plan_review",
+      "active",
+      "review_due",
+      "paused",
+      "completed",
+      "transferred"
+    ],
+    "primaryAction": "Add specialty episode record"
+  },
+  {
+    "id": "telehealth",
+    "name": "Teletriage and remote follow-up",
+    "group": "Access and identity",
+    "description": "Classified remote services with patient location, professional authority, relationship evidence, consent, suitability and an in-person fallback.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "service_class",
+        "label": "Service class",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Teletriage",
+          "Remote follow-up",
+          "Teleconsultation",
+          "Professional advice"
+        ]
+      },
+      {
+        "key": "animal_location",
+        "label": "Current animal jurisdiction / location",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "responsible_staff_id",
+        "label": "Responsible clinician / staff ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "relationship_evidence",
+        "label": "Existing relationship and examination evidence",
+        "type": "textarea"
+      },
+      {
+        "key": "policy_version",
+        "label": "Applicable policy version",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "suitability",
+        "label": "Clinical suitability and limitations",
+        "type": "textarea"
+      },
+      {
+        "key": "consent_id",
+        "label": "Remote-care consent reference",
+        "type": "text"
+      },
+      {
+        "key": "scheduled_at",
+        "label": "Appointment time",
+        "type": "datetime"
+      },
+      {
+        "key": "fallback",
+        "label": "Local escalation and connection-failure plan",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "requested",
+      "eligibility_review",
+      "scheduled",
+      "in_progress",
+      "in_person_required",
+      "completed",
+      "cancelled"
+    ],
+    "primaryAction": "Add remote care record"
+  },
+  {
+    "id": "travel_certificates",
+    "name": "Travel and health certification",
+    "group": "Regional services",
+    "description": "Route-specific animal travel requirements and official certification status with verified identity, dates, signatory authority and endorsement.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "origin",
+        "label": "Origin jurisdiction",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "destination",
+        "label": "Destination jurisdiction",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "transit_route",
+        "label": "Transit locations",
+        "type": "textarea"
+      },
+      {
+        "key": "travel_at",
+        "label": "Planned travel time",
+        "type": "datetime",
+        "required": true
+      },
+      {
+        "key": "verified_identifier",
+        "label": "Verified microchip / passport",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "official_requirements",
+        "label": "Official requirement source, version and review date",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "completed_evidence",
+        "label": "Tests, vaccination and treatment evidence",
+        "type": "textarea"
+      },
+      {
+        "key": "authorized_issuer_id",
+        "label": "Authorized issuer ID",
+        "type": "text"
+      },
+      {
+        "key": "endorsement",
+        "label": "Official endorsement / acceptance evidence",
+        "type": "textarea"
+      },
+      {
+        "key": "change_reason",
+        "label": "Route/date change requiring revalidation",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "requirements_review",
+      "preparation",
+      "testing_pending",
+      "ready_for_signature",
+      "signed",
+      "endorsement_pending",
+      "issued",
+      "revalidation_required",
+      "cancelled"
+    ],
+    "primaryAction": "Add travel case record"
+  },
+  {
+    "id": "end_of_life",
+    "name": "Palliative care and aftercare",
+    "group": "Clinical care",
+    "description": "Goals of care, authority, consent, factual death verification and aftercare custody; communication suppression is patient-specific.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "responsible_staff_id",
+        "label": "Responsible clinician / staff ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "goals",
+        "label": "Client goals and clinician care plan",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "decision_authority_id",
+        "label": "Authorized decision-maker ID",
+        "type": "text"
+      },
+      {
+        "key": "consent_id",
+        "label": "Applicable consent reference",
+        "type": "text"
+      },
+      {
+        "key": "event_at",
+        "label": "Care / reported death time",
+        "type": "datetime"
+      },
+      {
+        "key": "verification",
+        "label": "Death verification source and clinician",
+        "type": "textarea"
+      },
+      {
+        "key": "aftercare_choice",
+        "label": "Aftercare choice",
+        "type": "select",
+        "options": [
+          "Undecided",
+          "Owner arranged",
+          "Individual cremation",
+          "Communal cremation",
+          "Burial subject to rules",
+          "Other"
+        ]
+      },
+      {
+        "key": "custody_chain",
+        "label": "Identity, custody transfers and collection",
+        "type": "textarea"
+      },
+      {
+        "key": "contact_preferences",
+        "label": "Sensitive contact and reminder suppression preferences",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "discussion",
+      "palliative_plan",
+      "consent_review",
+      "care_scheduled",
+      "death_reported",
+      "death_confirmed",
+      "aftercare",
+      "closed"
+    ],
+    "primaryAction": "Add end-of-life care record"
+  },
+  {
+    "id": "infection_control",
+    "name": "Infection control and isolation",
+    "group": "Hospital care",
+    "description": "Recorded suspected or confirmed risks, precautions, exposure and cleaning tasks, authorized release and reporting assessment.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "responsible_staff_id",
+        "label": "Responsible clinician / staff ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "certainty",
+        "label": "Risk certainty",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Suspected",
+          "Confirmed",
+          "Exposure only",
+          "Undetermined"
+        ]
+      },
+      {
+        "key": "risk_summary",
+        "label": "Risk and source evidence",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "isolation_location_id",
+        "label": "Isolation location ID",
+        "type": "text"
+      },
+      {
+        "key": "approved_precautions",
+        "label": "Approved precautions",
+        "type": "textarea"
+      },
+      {
+        "key": "exposures",
+        "label": "Relevant contacts / equipment / locations",
+        "type": "textarea"
+      },
+      {
+        "key": "cleaning_tasks",
+        "label": "Cleaning and readiness tasks",
+        "type": "textarea"
+      },
+      {
+        "key": "reporting_assessment",
+        "label": "Jurisdiction-specific reporting review",
+        "type": "textarea"
+      },
+      {
+        "key": "review_due_at",
+        "label": "Review due",
+        "type": "datetime"
+      }
+    ],
+    "states": [
+      "risk_reported",
+      "assessment",
+      "precautions_active",
+      "testing_pending",
+      "release_review",
+      "cleared",
+      "closed"
+    ],
+    "primaryAction": "Add infection-control record"
+  },
+  {
+    "id": "farm_health",
+    "name": "Farm and production health",
+    "group": "Specialty care",
+    "description": "Premises visits and herd/flock care plans with individual exceptions, authorized group treatment and farmer responsibilities.",
+    "fields": [
+      {
+        "key": "premises_id",
+        "label": "Farm / premises ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "group_id",
+        "label": "Animal group ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "keeper_client_id",
+        "label": "Responsible keeper ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "responsible_staff_id",
+        "label": "Responsible clinician / staff ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "visit_at",
+        "label": "Visit time",
+        "type": "datetime",
+        "required": true
+      },
+      {
+        "key": "assessment",
+        "label": "Population and individual assessment",
+        "type": "textarea"
+      },
+      {
+        "key": "care_plan_id",
+        "label": "Approved group-care plan",
+        "type": "text"
+      },
+      {
+        "key": "membership_snapshot",
+        "label": "Membership/count at the actual event",
+        "type": "textarea"
+      },
+      {
+        "key": "treatment_events",
+        "label": "Actual treatment event references",
+        "type": "textarea"
+      },
+      {
+        "key": "farmer_instructions",
+        "label": "Reviewed farmer instructions",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "requested",
+      "visit_planned",
+      "assessment",
+      "plan_active",
+      "review_due",
+      "completed"
+    ],
+    "primaryAction": "Add farm visit record"
+  },
+  {
+    "id": "food_chain_restrictions",
+    "name": "Food-chain and withdrawal tracking",
+    "group": "Specialty care",
+    "description": "Clinician-reviewed restrictions linked to actual treatment and affected animals/products; no guessed universal withdrawal interval.",
+    "fields": [
+      {
+        "key": "patient_or_group_id",
+        "label": "Patient / group ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "treatment_event_id",
+        "label": "Actual treatment event ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "product_scope",
+        "label": "Affected product",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Meat",
+          "Milk",
+          "Eggs",
+          "Honey",
+          "Aquatic harvest",
+          "Other"
+        ]
+      },
+      {
+        "key": "responsible_staff_id",
+        "label": "Responsible clinician / staff ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "restriction_basis",
+        "label": "Approved restriction basis and authoritative source",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "starts_at",
+        "label": "Restriction start",
+        "type": "datetime",
+        "required": true
+      },
+      {
+        "key": "earliest_release_at",
+        "label": "Earliest assessed release time",
+        "type": "datetime"
+      },
+      {
+        "key": "permanent",
+        "label": "Permanent restriction",
+        "type": "checkbox"
+      },
+      {
+        "key": "membership_snapshot",
+        "label": "Affected animals at treatment",
+        "type": "textarea"
+      },
+      {
+        "key": "release_evidence",
+        "label": "Authorized release assessment",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "assessment_required",
+      "restriction_active",
+      "release_review",
+      "released",
+      "permanent_restriction",
+      "superseded"
+    ],
+    "primaryAction": "Add food-chain restriction record"
+  },
+  {
+    "id": "equine_field_care",
+    "name": "Equine and mobile field care",
+    "group": "Specialty care",
+    "description": "Stable or field visits with horse identity, trainer/owner/payer authority, passport and food-chain status, vehicle stock and synchronization.",
+    "fields": [
+      {
+        "key": "patient_or_visit_group",
+        "label": "Horse IDs / visit group",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "stable_location",
+        "label": "Stable / visit location",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "responsible_staff_id",
+        "label": "Responsible clinician / staff ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "visit_at",
+        "label": "Visit time",
+        "type": "datetime",
+        "required": true
+      },
+      {
+        "key": "authority",
+        "label": "Owner, trainer and payer authority",
+        "type": "textarea"
+      },
+      {
+        "key": "passport_food_chain",
+        "label": "Passport verification and food-chain status",
+        "type": "textarea"
+      },
+      {
+        "key": "vehicle_stock_location_id",
+        "label": "Vehicle stock location",
+        "type": "text"
+      },
+      {
+        "key": "actual_care",
+        "label": "Actual care and medicine event references",
+        "type": "textarea"
+      },
+      {
+        "key": "competition_context",
+        "label": "Competition context requiring specialist review",
+        "type": "textarea"
+      },
+      {
+        "key": "sync_exceptions",
+        "label": "Offline synchronization exceptions",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "requested",
+      "route_planned",
+      "in_field",
+      "recorded",
+      "sync_review",
+      "follow_up",
+      "completed"
+    ],
+    "primaryAction": "Add equine field visit record"
+  },
+  {
+    "id": "shelters",
+    "name": "Shelter, rescue and foster care",
+    "group": "Specialty care",
+    "description": "Intake, legal custody, quarantine, housing/foster movements and adoption/reclaim outcomes with controlled transfer of record access.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "shelter_client_id",
+        "label": "Shelter / rescue ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "intake_at",
+        "label": "Intake time",
+        "type": "datetime",
+        "required": true
+      },
+      {
+        "key": "origin_custody",
+        "label": "Origin and legal custody evidence",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "housing_or_foster",
+        "label": "Current housing / foster location",
+        "type": "text"
+      },
+      {
+        "key": "clinical_plan",
+        "label": "Individual and population care plan",
+        "type": "textarea"
+      },
+      {
+        "key": "holds",
+        "label": "Reclaim, quarantine or other holds",
+        "type": "textarea"
+      },
+      {
+        "key": "receiving_party_id",
+        "label": "Adopter / receiving custodian ID",
+        "type": "text"
+      },
+      {
+        "key": "outcome_at",
+        "label": "Outcome time",
+        "type": "datetime"
+      },
+      {
+        "key": "record_transfer",
+        "label": "Approved record-sharing scope",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "intake",
+      "custody_review",
+      "quarantine",
+      "in_care",
+      "fostered",
+      "adoption_ready",
+      "adopted",
+      "reclaimed",
+      "transferred"
+    ],
+    "primaryAction": "Add shelter intake record"
+  },
+  {
+    "id": "exotic_wildlife_aquatic",
+    "name": "Exotic, wildlife, zoo and aquatic care",
+    "group": "Specialty care",
+    "description": "Specialist-maintained records for taxonomy, husbandry, environment and legal custody; each species pathway requires validation.",
+    "fields": [
+      {
+        "key": "patient_or_group_id",
+        "label": "Individual / population ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "taxonomy",
+        "label": "Species / taxonomy",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "setting",
+        "label": "Setting",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Exotic companion",
+          "Wildlife rehabilitation",
+          "Zoo",
+          "Aquatic",
+          "Conservation",
+          "Other"
+        ]
+      },
+      {
+        "key": "custodian_client_id",
+        "label": "Authorized custodian ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "responsible_staff_id",
+        "label": "Responsible clinician / staff ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "husbandry",
+        "label": "Diet, housing and husbandry history",
+        "type": "textarea"
+      },
+      {
+        "key": "environment",
+        "label": "Environmental observations and units",
+        "type": "textarea"
+      },
+      {
+        "key": "permits",
+        "label": "Relevant permit / custody evidence",
+        "type": "textarea"
+      },
+      {
+        "key": "validated_template_version",
+        "label": "Specialist template version",
+        "type": "text"
+      },
+      {
+        "key": "release_transfer",
+        "label": "Release / transfer / reporting review",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "intake_review",
+      "assessment",
+      "care_plan_active",
+      "review_due",
+      "transfer_release_review",
+      "closed"
+    ],
+    "primaryAction": "Add specialist species record"
+  },
+  {
+    "id": "reproduction",
+    "name": "Reproduction and neonatal care",
+    "group": "Specialty care",
+    "description": "Reproductive episodes, clinician-selected event schedules, pregnancy/birth outcomes and linked maternal/neonatal records.",
+    "fields": [
+      {
+        "key": "dam_patient_id",
+        "label": "Dam / primary patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "sire_patient_id",
+        "label": "Sire ID when known",
+        "type": "text"
+      },
+      {
+        "key": "responsible_staff_id",
+        "label": "Responsible clinician / staff ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "history_goals",
+        "label": "Reproductive history and goals",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "care_plan_id",
+        "label": "Approved care plan",
+        "type": "text"
+      },
+      {
+        "key": "events",
+        "label": "Clinician-selected events and actual observations",
+        "type": "textarea"
+      },
+      {
+        "key": "birth_date",
+        "label": "Birth date",
+        "type": "date"
+      },
+      {
+        "key": "offspring_ids",
+        "label": "Linked offspring patient IDs",
+        "type": "textarea"
+      },
+      {
+        "key": "outcome",
+        "label": "Outcome, uncertainty and complications",
+        "type": "textarea"
+      },
+      {
+        "key": "review_due_at",
+        "label": "Maternal / neonatal review due",
+        "type": "datetime"
+      }
+    ],
+    "states": [
+      "assessment",
+      "plan_active",
+      "monitoring",
+      "birth_recorded",
+      "neonatal_follow_up",
+      "completed",
+      "cancelled"
+    ],
+    "primaryAction": "Add reproduction record"
+  },
+  {
+    "id": "rehabilitation_behavior_nutrition",
+    "name": "Rehabilitation, behavior and nutrition",
+    "group": "Specialty care",
+    "description": "Clinician-led goals, baseline measures, sessions and reviewed home activities, with reassessment when symptoms or tolerance change.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "service",
+        "label": "Service",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Rehabilitation",
+          "Physiotherapy",
+          "Behavior",
+          "Nutrition",
+          "Weight management",
+          "Other"
+        ]
+      },
+      {
+        "key": "responsible_staff_id",
+        "label": "Responsible clinician / staff ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "baseline",
+        "label": "Baseline measures and source",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "goals",
+        "label": "Agreed goals",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "approved_interventions",
+        "label": "Approved interventions and home activities",
+        "type": "textarea"
+      },
+      {
+        "key": "session_record",
+        "label": "Actual session notes",
+        "type": "textarea"
+      },
+      {
+        "key": "owner_feedback",
+        "label": "Owner-reported feedback",
+        "type": "textarea"
+      },
+      {
+        "key": "review_due_at",
+        "label": "Clinical review due",
+        "type": "datetime"
+      },
+      {
+        "key": "outcomes",
+        "label": "Measured outcomes and reassessment",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "assessment",
+      "plan_review",
+      "active",
+      "review_due",
+      "paused",
+      "completed"
+    ],
+    "primaryAction": "Add supportive care record"
+  },
+  {
+    "id": "inventory",
+    "name": "Product catalog and stock batches",
+    "group": "Stock and procurement",
+    "description": "Local products, formulations, pack units, batches, expiry and storage status; balances derive from the movement ledger.",
+    "fields": [
+      {
+        "key": "product_name",
+        "label": "Product name",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "product_code",
+        "label": "Local product / barcode",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "category",
+        "label": "Category",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Medicine",
+          "Vaccine",
+          "Consumable",
+          "Implant",
+          "Food",
+          "Retail",
+          "Equipment"
+        ]
+      },
+      {
+        "key": "formulation",
+        "label": "Formulation / concentration",
+        "type": "text"
+      },
+      {
+        "key": "stock_unit",
+        "label": "Stock unit",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "pack_conversion",
+        "label": "Pack-to-stock unit conversion",
+        "type": "text"
+      },
+      {
+        "key": "batch_number",
+        "label": "Batch / lot",
+        "type": "text"
+      },
+      {
+        "key": "expiry_date",
+        "label": "Expiry date",
+        "type": "date"
+      },
+      {
+        "key": "storage_location_id",
+        "label": "Stock location",
+        "type": "text"
+      },
+      {
+        "key": "storage_requirements",
+        "label": "Storage / cold-chain requirements",
+        "type": "textarea"
+      },
+      {
+        "key": "authorization",
+        "label": "Local product authorization references",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "catalog_draft",
+      "available",
+      "quarantined",
+      "recalled",
+      "expired",
+      "inactive"
+    ],
+    "primaryAction": "Add stock catalog record"
+  },
+  {
+    "id": "purchasing",
+    "name": "Purchasing, receipts and suppliers",
+    "group": "Stock and procurement",
+    "description": "Supplier orders, approvals, actual goods receipts, partial deliveries, batch evidence and supplier invoice matching.",
+    "fields": [
+      {
+        "key": "supplier_client_id",
+        "label": "Supplier ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "branch_id",
+        "label": "Receiving branch ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "purchase_reference",
+        "label": "Purchase reference",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "needed_by",
+        "label": "Required by",
+        "type": "datetime"
+      },
+      {
+        "key": "order_lines",
+        "label": "Products, quantities, units and agreed prices",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "receipt_lines",
+        "label": "Actual received quantities, batches and expiry",
+        "type": "textarea"
+      },
+      {
+        "key": "discrepancies",
+        "label": "Backorders, damage and price/quantity differences",
+        "type": "textarea"
+      },
+      {
+        "key": "supplier_invoice_reference",
+        "label": "Supplier invoice reference",
+        "type": "text"
+      },
+      {
+        "key": "approver_staff_id",
+        "label": "Approver ID",
+        "type": "text"
+      }
+    ],
+    "states": [
+      "draft",
+      "approval_pending",
+      "ordered",
+      "partially_received",
+      "received",
+      "discrepancy",
+      "invoice_matched",
+      "closed",
+      "cancelled"
+    ],
+    "primaryAction": "Add purchase record"
+  },
+  {
+    "id": "stock_movements",
+    "name": "Stock movement and reconciliation",
+    "group": "Stock and procurement",
+    "description": "Append-only receipts, dispensing, administration, transfer, waste, returns and authorized adjustments linked to actual events.",
+    "fields": [
+      {
+        "key": "product_id",
+        "label": "Product ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "batch_id",
+        "label": "Batch ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "movement_type",
+        "label": "Movement type",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Receipt",
+          "Dispense",
+          "Administration",
+          "Transfer",
+          "Waste",
+          "Return",
+          "Adjustment"
+        ]
+      },
+      {
+        "key": "quantity",
+        "label": "Quantity",
+        "type": "number",
+        "required": true
+      },
+      {
+        "key": "unit",
+        "label": "Unit",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "source_location_id",
+        "label": "Source location",
+        "type": "text"
+      },
+      {
+        "key": "destination_location_id",
+        "label": "Destination location",
+        "type": "text"
+      },
+      {
+        "key": "source_event_id",
+        "label": "Unique source event ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "occurred_at",
+        "label": "Actual event time",
+        "type": "datetime",
+        "required": true
+      },
+      {
+        "key": "reason",
+        "label": "Reason, conversion and approval evidence",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "draft",
+      "approval_required",
+      "posted",
+      "in_transit",
+      "received",
+      "reconciliation_required",
+      "corrected"
+    ],
+    "primaryAction": "Add stock movement record"
+  },
+  {
+    "id": "stock_recalls",
+    "name": "Expiry, recalls and cold chain",
+    "group": "Stock and procurement",
+    "description": "Quarantine affected batches, trace patient usage, assign contact actions and reconcile approved returns/disposal.",
+    "fields": [
+      {
+        "key": "case_type",
+        "label": "Case type",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Recall",
+          "Expiry",
+          "Cold-chain excursion",
+          "Damaged stock",
+          "Other"
+        ]
+      },
+      {
+        "key": "product_id",
+        "label": "Affected product ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "batch_ids",
+        "label": "Affected batches",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "identified_at",
+        "label": "Identified time",
+        "type": "datetime",
+        "required": true
+      },
+      {
+        "key": "source_evidence",
+        "label": "Recall / excursion evidence",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "responsible_staff_id",
+        "label": "Responsible clinician / staff ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "affected_events",
+        "label": "Linked supply and administration events",
+        "type": "textarea"
+      },
+      {
+        "key": "patient_actions",
+        "label": "Assigned clinical / owner contact actions",
+        "type": "textarea"
+      },
+      {
+        "key": "disposal_return",
+        "label": "Approved disposal / return evidence",
+        "type": "textarea"
+      },
+      {
+        "key": "reconciliation",
+        "label": "Quantity reconciliation",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "reported",
+      "quarantined",
+      "impact_review",
+      "patient_actions",
+      "disposal_return",
+      "reconciled",
+      "closed"
+    ],
+    "primaryAction": "Add stock safety record"
+  },
+  {
+    "id": "estimates",
+    "name": "Estimates and financial approval",
+    "group": "Finance",
+    "description": "Versioned options and cost expectations with partial approval and spending limits; approval does not prove treatment was performed.",
+    "fields": [
+      {
+        "key": "patient_or_household_id",
+        "label": "Patient / household reference",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "payer_client_id",
+        "label": "Payer ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "currency",
+        "label": "Currency code",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "estimate_lines",
+        "label": "Proposed services, quantities and prices",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "estimated_total",
+        "label": "Estimated total",
+        "type": "number"
+      },
+      {
+        "key": "approved_limit",
+        "label": "Approved spending limit",
+        "type": "number"
+      },
+      {
+        "key": "valid_until",
+        "label": "Estimate validity",
+        "type": "datetime"
+      },
+      {
+        "key": "decision",
+        "label": "Approved, declined and deferred line decisions",
+        "type": "textarea"
+      },
+      {
+        "key": "consent_id",
+        "label": "Separate clinical consent reference",
+        "type": "text"
+      },
+      {
+        "key": "version_reason",
+        "label": "Version / price change rationale",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "draft",
+      "presented",
+      "partially_approved",
+      "approved",
+      "declined",
+      "expired",
+      "superseded"
+    ],
+    "primaryAction": "Add estimate record"
+  },
+  {
+    "id": "invoices",
+    "name": "Invoices, credits and fiscal documents",
+    "group": "Finance",
+    "description": "Review charge proposals from actual services, issue immutable numbered documents and trace credits; fiscal submission is separately verified.",
+    "fields": [
+      {
+        "key": "legal_entity_id",
+        "label": "Issuing legal entity",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "payer_client_id",
+        "label": "Payer ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "currency",
+        "label": "Currency code",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "charge_lines",
+        "label": "Actual service/supply event references and charge lines",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "tax_mapping",
+        "label": "Reviewed line tax classification and rounding",
+        "type": "textarea"
+      },
+      {
+        "key": "estimate_id",
+        "label": "Approved estimate reference",
+        "type": "text"
+      },
+      {
+        "key": "document_number",
+        "label": "Issued document number",
+        "type": "text"
+      },
+      {
+        "key": "external_fiscal_reference",
+        "label": "Fiscal submission / acceptance reference",
+        "type": "text"
+      },
+      {
+        "key": "original_invoice_id",
+        "label": "Original document for credit",
+        "type": "text"
+      },
+      {
+        "key": "adjustment_reason",
+        "label": "Authorized adjustment / rejection reason",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "draft",
+      "review_required",
+      "issued",
+      "submission_pending",
+      "accepted",
+      "rejected",
+      "partially_credited",
+      "credited"
+    ],
+    "primaryAction": "Add invoice record"
+  },
+  {
+    "id": "payments",
+    "name": "Payments, deposits and daily close",
+    "group": "Finance",
+    "description": "Payment intents, verified receipts, allocations, settlement, refunds and cash reconciliation; payment and invoice states are independent.",
+    "fields": [
+      {
+        "key": "payer_client_id",
+        "label": "Payer ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "event_type",
+        "label": "Financial event",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Payment",
+          "Deposit",
+          "Refund",
+          "Cash close",
+          "Receivable follow-up"
+        ]
+      },
+      {
+        "key": "amount",
+        "label": "Amount",
+        "type": "number",
+        "required": true
+      },
+      {
+        "key": "currency",
+        "label": "Currency",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "method",
+        "label": "Method",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Cash",
+          "Bank transfer",
+          "Card provider",
+          "UPI provider",
+          "Insurance",
+          "Other"
+        ]
+      },
+      {
+        "key": "provider_reference",
+        "label": "Unique provider / receipt reference",
+        "type": "text"
+      },
+      {
+        "key": "confirmed_at",
+        "label": "Verified receipt time",
+        "type": "datetime"
+      },
+      {
+        "key": "allocations",
+        "label": "Invoice allocations",
+        "type": "textarea"
+      },
+      {
+        "key": "settlement",
+        "label": "Settlement / cash reconciliation evidence",
+        "type": "textarea"
+      },
+      {
+        "key": "reason",
+        "label": "Refund or discrepancy approval",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "created",
+      "confirmation_pending",
+      "confirmed",
+      "partially_allocated",
+      "allocated",
+      "settled",
+      "reconciliation_required",
+      "refunded",
+      "failed"
+    ],
+    "primaryAction": "Add payment record"
+  },
+  {
+    "id": "insurance",
+    "name": "Insurance and sponsored care",
+    "group": "Finance",
+    "description": "Claim preparation, owner authority, submission, adjudication and financial responsibility without altering clinical facts.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "payer_client_id",
+        "label": "Insurer / sponsor ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "policy_number",
+        "label": "Policy / sponsorship reference",
+        "type": "text"
+      },
+      {
+        "key": "invoice_id",
+        "label": "Invoice ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "sharing_authority",
+        "label": "Claim and record-sharing authority",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "claim_package",
+        "label": "Relevant clinical and financial references",
+        "type": "textarea"
+      },
+      {
+        "key": "external_claim_reference",
+        "label": "External claim reference",
+        "type": "text"
+      },
+      {
+        "key": "claimed_amount",
+        "label": "Claimed amount",
+        "type": "number"
+      },
+      {
+        "key": "approved_amount",
+        "label": "Approved amount",
+        "type": "number"
+      },
+      {
+        "key": "currency",
+        "label": "Currency",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "decision",
+        "label": "Adjudication, exclusions and next payer responsibility",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "draft",
+      "information_required",
+      "ready",
+      "submitted",
+      "adjudication",
+      "partially_approved",
+      "approved",
+      "rejected",
+      "settled",
+      "appeal"
+    ],
+    "primaryAction": "Add claim record"
+  },
+  {
+    "id": "wellness_plans",
+    "name": "Wellness plans and entitlements",
+    "group": "Finance",
+    "description": "Contractual benefits, recurring billing references, eligibility and one-time redemptions; clinical suitability remains independently assessed.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "client_id",
+        "label": "Contracting client ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "plan_name",
+        "label": "Plan name",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "starts_at",
+        "label": "Start date",
+        "type": "date",
+        "required": true
+      },
+      {
+        "key": "ends_at",
+        "label": "End date",
+        "type": "date"
+      },
+      {
+        "key": "benefits",
+        "label": "Benefits, limits and eligibility",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "billing_reference",
+        "label": "Recurring billing reference",
+        "type": "text"
+      },
+      {
+        "key": "redemption_references",
+        "label": "Unique benefit redemption events",
+        "type": "textarea"
+      },
+      {
+        "key": "terms_version",
+        "label": "Accepted terms version",
+        "type": "textarea"
+      },
+      {
+        "key": "change_reason",
+        "label": "Pause / cancellation / exception reason",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "draft",
+      "offered",
+      "active",
+      "payment_review",
+      "paused",
+      "cancelled",
+      "expired"
+    ],
+    "primaryAction": "Add wellness enrollment record"
+  },
+  {
+    "id": "communications",
+    "name": "Messages, recalls and callbacks",
+    "group": "Client services",
+    "description": "Accountable communication tasks, recipient consent, channel attempts and replies; current authority and patient status are rechecked before sending.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text"
+      },
+      {
+        "key": "recipient_client_id",
+        "label": "Recipient client ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "purpose",
+        "label": "Purpose",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Care instructions",
+          "Result communication",
+          "Appointment reminder",
+          "Preventive recall",
+          "Callback",
+          "Billing",
+          "Bereavement",
+          "Other"
+        ]
+      },
+      {
+        "key": "channel",
+        "label": "Channel",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Phone",
+          "SMS",
+          "Email",
+          "WhatsApp",
+          "Portal",
+          "Printed"
+        ]
+      },
+      {
+        "key": "language",
+        "label": "Recipient language",
+        "type": "text"
+      },
+      {
+        "key": "message",
+        "label": "Reviewed message / discussion summary",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "responsible_staff_id",
+        "label": "Responsible staff ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "scheduled_at",
+        "label": "Planned send / contact time",
+        "type": "datetime"
+      },
+      {
+        "key": "consent_scope",
+        "label": "Current contact permission",
+        "type": "textarea"
+      },
+      {
+        "key": "delivery_response",
+        "label": "Delivery attempts, response and next action",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "draft",
+      "approval_required",
+      "queued",
+      "sent",
+      "delivered",
+      "response_due",
+      "resolved",
+      "failed",
+      "suppressed"
+    ],
+    "primaryAction": "Add communication record"
+  },
+  {
+    "id": "owner_portal",
+    "name": "Owner portal and shared access",
+    "group": "Client services",
+    "description": "Verified portal invitations, scoped animal relationships, documents, booking/payment requests and revocation; no global animal search.",
+    "fields": [
+      {
+        "key": "client_id",
+        "label": "Client ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "patient_scope",
+        "label": "Patient IDs and permitted relationship scope",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "verified_contact",
+        "label": "Verified invitation contact",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "preferred_language",
+        "label": "Preferred language",
+        "type": "text"
+      },
+      {
+        "key": "access_scope",
+        "label": "Access scope",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Own animal care",
+          "Authorized carer",
+          "Financial only",
+          "Document-specific"
+        ]
+      },
+      {
+        "key": "expires_at",
+        "label": "Grant expiry",
+        "type": "datetime"
+      },
+      {
+        "key": "authority_evidence",
+        "label": "Verified authority evidence",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "shared_documents",
+        "label": "Approved document references",
+        "type": "textarea"
+      },
+      {
+        "key": "revocation_reason",
+        "label": "Restriction / revocation reason",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "invitation_draft",
+      "invited",
+      "verification_pending",
+      "active",
+      "restricted",
+      "revoked",
+      "expired"
+    ],
+    "primaryAction": "Add portal access record"
+  },
+  {
+    "id": "boarding_grooming_retail",
+    "name": "Boarding, grooming and retail",
+    "group": "Client services",
+    "description": "Nonclinical services with resource booking, care instructions, belongings, authorized collection and clinical escalation.",
+    "fields": [
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "service_type",
+        "label": "Service type",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Boarding",
+          "Day care",
+          "Grooming",
+          "Retail collection",
+          "Other"
+        ]
+      },
+      {
+        "key": "starts_at",
+        "label": "Start time",
+        "type": "datetime",
+        "required": true
+      },
+      {
+        "key": "ends_at",
+        "label": "Expected end",
+        "type": "datetime"
+      },
+      {
+        "key": "resource_id",
+        "label": "Kennel / station / service resource",
+        "type": "text"
+      },
+      {
+        "key": "care_instructions",
+        "label": "Approved care and handling instructions",
+        "type": "textarea"
+      },
+      {
+        "key": "belongings",
+        "label": "Belongings and condition",
+        "type": "textarea"
+      },
+      {
+        "key": "collection_client_id",
+        "label": "Authorized collector ID",
+        "type": "text"
+      },
+      {
+        "key": "actual_service",
+        "label": "Actual services / products supplied",
+        "type": "textarea"
+      },
+      {
+        "key": "clinical_escalation",
+        "label": "Clinical concern and accepted handoff",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "requested",
+      "confirmed",
+      "checked_in",
+      "in_service",
+      "ready_for_collection",
+      "collected",
+      "cancelled"
+    ],
+    "primaryAction": "Add nonclinical service record"
+  },
+  {
+    "id": "resources_staffing",
+    "name": "Staffing, facilities and equipment",
+    "group": "Practice operations",
+    "description": "Availability, qualifications, room/bed readiness, cleaning, maintenance and absence coverage for safe scheduling.",
+    "fields": [
+      {
+        "key": "resource_type",
+        "label": "Resource type",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Staff shift",
+          "Room",
+          "Cage / kennel / bed",
+          "Theatre",
+          "Equipment",
+          "Vehicle",
+          "Other"
+        ]
+      },
+      {
+        "key": "resource_name",
+        "label": "Resource / roster name",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "branch_id",
+        "label": "Branch ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "staff_id",
+        "label": "Staff ID when relevant",
+        "type": "text"
+      },
+      {
+        "key": "available_from",
+        "label": "Available from",
+        "type": "datetime"
+      },
+      {
+        "key": "available_until",
+        "label": "Available until",
+        "type": "datetime"
+      },
+      {
+        "key": "capabilities",
+        "label": "Qualifications, species and service capabilities",
+        "type": "textarea"
+      },
+      {
+        "key": "readiness",
+        "label": "Cleaning, calibration and readiness evidence",
+        "type": "textarea"
+      },
+      {
+        "key": "maintenance",
+        "label": "Maintenance due and service history",
+        "type": "textarea"
+      },
+      {
+        "key": "backup_staff_id",
+        "label": "Absence coverage ID",
+        "type": "text"
+      }
+    ],
+    "states": [
+      "draft",
+      "available",
+      "reserved",
+      "in_use",
+      "cleaning",
+      "maintenance",
+      "unavailable"
+    ],
+    "primaryAction": "Add resource / roster record"
+  },
+  {
+    "id": "quality_incidents",
+    "name": "Incidents, complaints and welfare",
+    "group": "Practice operations",
+    "description": "Adverse events, complaints, near misses and welfare concerns with protected original records, assigned action and review.",
+    "fields": [
+      {
+        "key": "incident_type",
+        "label": "Concern type",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Adverse event",
+          "Near miss",
+          "Complaint",
+          "Medication discrepancy",
+          "Welfare concern",
+          "Equipment failure",
+          "Security / privacy",
+          "Other"
+        ]
+      },
+      {
+        "key": "patient_id",
+        "label": "Affected patient ID",
+        "type": "text"
+      },
+      {
+        "key": "occurred_at",
+        "label": "Actual event time",
+        "type": "datetime"
+      },
+      {
+        "key": "reported_at",
+        "label": "Report time",
+        "type": "datetime",
+        "required": true
+      },
+      {
+        "key": "facts",
+        "label": "Observed facts and source evidence",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "responsible_staff_id",
+        "label": "Responsible reviewer ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "immediate_actions",
+        "label": "Immediate care / containment actions",
+        "type": "textarea"
+      },
+      {
+        "key": "investigation",
+        "label": "Investigation and contributory factors",
+        "type": "textarea"
+      },
+      {
+        "key": "actions",
+        "label": "Assigned corrective actions",
+        "type": "textarea"
+      },
+      {
+        "key": "review_due_at",
+        "label": "Review due",
+        "type": "datetime"
+      }
+    ],
+    "states": [
+      "reported",
+      "triaged",
+      "investigation",
+      "action_plan",
+      "follow_up",
+      "closed",
+      "reopened"
+    ],
+    "primaryAction": "Add incident record"
+  },
+  {
+    "id": "reports_quality",
+    "name": "Reporting, workload and outcomes",
+    "group": "Practice operations",
+    "description": "Reproducible operational and clinical-quality reports with denominators, period, access scope and linked improvement actions.",
+    "fields": [
+      {
+        "key": "report_name",
+        "label": "Report name",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "report_area",
+        "label": "Report area",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Clinical quality",
+          "Inpatient workload",
+          "Finance / daily close",
+          "Inventory",
+          "Client experience",
+          "Operations",
+          "Audit",
+          "Other"
+        ]
+      },
+      {
+        "key": "period_from",
+        "label": "Period start",
+        "type": "date",
+        "required": true
+      },
+      {
+        "key": "period_to",
+        "label": "Period end",
+        "type": "date",
+        "required": true
+      },
+      {
+        "key": "branch_scope",
+        "label": "Permitted branch scope",
+        "type": "text"
+      },
+      {
+        "key": "definition",
+        "label": "Metric definition, denominator and exclusions",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "responsible_staff_id",
+        "label": "Report owner ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "findings",
+        "label": "Reviewed findings and limitations",
+        "type": "textarea"
+      },
+      {
+        "key": "actions",
+        "label": "Improvement actions and owners",
+        "type": "textarea"
+      },
+      {
+        "key": "export_reference",
+        "label": "Authorized export reference",
+        "type": "text"
+      }
+    ],
+    "states": [
+      "draft",
+      "definition_review",
+      "scheduled",
+      "generated",
+      "reviewed",
+      "action_assigned",
+      "archived"
+    ],
+    "primaryAction": "Add report definition record"
+  },
+  {
+    "id": "configuration_jurisdictions",
+    "name": "Practice and country configuration",
+    "group": "Platform and governance",
+    "description": "Tenant legal entities, branches, effective-dated jurisdiction policies, language, time zone, currency and reviewed templates.",
+    "fields": [
+      {
+        "key": "config_type",
+        "label": "Configuration type",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Practice",
+          "Legal entity",
+          "Branch",
+          "Country / state policy",
+          "Species template",
+          "Price / tax mapping",
+          "Document template"
+        ]
+      },
+      {
+        "key": "name",
+        "label": "Configuration name",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "jurisdiction",
+        "label": "Applicable country / state",
+        "type": "text"
+      },
+      {
+        "key": "branch_or_entity_id",
+        "label": "Branch / legal entity scope",
+        "type": "text"
+      },
+      {
+        "key": "version",
+        "label": "Version",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "effective_from",
+        "label": "Effective from",
+        "type": "date",
+        "required": true
+      },
+      {
+        "key": "effective_until",
+        "label": "Effective until",
+        "type": "date"
+      },
+      {
+        "key": "reviewer_staff_id",
+        "label": "Qualified reviewer ID",
+        "type": "text"
+      },
+      {
+        "key": "settings",
+        "label": "Configuration and evidence requirements",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "source_authority",
+        "label": "Authoritative sources and verification",
+        "type": "textarea"
+      },
+      {
+        "key": "validation_scope",
+        "label": "Approved scope and exclusions",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "draft",
+      "review_required",
+      "validated_for_scope",
+      "active",
+      "superseded",
+      "disabled"
+    ],
+    "primaryAction": "Add configuration record"
+  },
+  {
+    "id": "users_permissions",
+    "name": "Users, roles and credentials",
+    "group": "Platform and governance",
+    "description": "Tenant membership, branch permissions, role scopes, professional credentials, supervision and access lifecycle.",
+    "fields": [
+      {
+        "key": "display_name",
+        "label": "Staff name",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "email",
+        "label": "Account email",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "role",
+        "label": "Role",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Veterinarian",
+          "Nurse / technician",
+          "Reception",
+          "Pharmacy",
+          "Billing",
+          "Manager",
+          "Administrator",
+          "Auditor"
+        ]
+      },
+      {
+        "key": "branch_scope",
+        "label": "Authorized branch scope",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "permissions",
+        "label": "Approved permission scope",
+        "type": "textarea"
+      },
+      {
+        "key": "credential_id",
+        "label": "Professional registration / credential",
+        "type": "text"
+      },
+      {
+        "key": "credential_jurisdiction",
+        "label": "Credential jurisdiction",
+        "type": "text"
+      },
+      {
+        "key": "credential_expires_at",
+        "label": "Credential expiry",
+        "type": "date"
+      },
+      {
+        "key": "supervisor_staff_id",
+        "label": "Supervisor where required",
+        "type": "text"
+      },
+      {
+        "key": "access_review",
+        "label": "Access review evidence and restrictions",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "invited",
+      "verification_pending",
+      "active",
+      "restricted",
+      "suspended",
+      "revoked"
+    ],
+    "primaryAction": "Add staff access record"
+  },
+  {
+    "id": "integrations_sync",
+    "name": "Integrations, jobs and field sync",
+    "group": "Platform and governance",
+    "description": "Configured adapters, external identity mappings, durable outbox/inbox work, offline capture boundaries and conflict reconciliation.",
+    "fields": [
+      {
+        "key": "integration_type",
+        "label": "Integration type",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Laboratory",
+          "Imaging / PACS",
+          "Payment",
+          "Fiscal / e-invoice",
+          "Messaging",
+          "Accounting / Odoo",
+          "Supplier",
+          "Insurer",
+          "Registry",
+          "Telehealth media",
+          "AI service",
+          "Field sync",
+          "Printer / scanner"
+        ]
+      },
+      {
+        "key": "provider",
+        "label": "Provider / adapter name",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "branch_scope",
+        "label": "Branch / region scope",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "credential_reference",
+        "label": "Secret-manager reference",
+        "type": "text"
+      },
+      {
+        "key": "mapping",
+        "label": "External identifier and version mappings",
+        "type": "textarea"
+      },
+      {
+        "key": "supported_operations",
+        "label": "Validated operations",
+        "type": "textarea"
+      },
+      {
+        "key": "retry_reconciliation",
+        "label": "Idempotency, retry and reconciliation policy",
+        "type": "textarea"
+      },
+      {
+        "key": "responsible_staff_id",
+        "label": "Operational owner",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "verification_evidence",
+        "label": "Provider test and acceptance evidence",
+        "type": "textarea"
+      },
+      {
+        "key": "data_location",
+        "label": "Processing and storage location",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "not_configured",
+      "configuration_review",
+      "test_mode",
+      "enabled",
+      "degraded",
+      "paused",
+      "reconciliation_required",
+      "disabled"
+    ],
+    "primaryAction": "Add integration record"
+  },
+  {
+    "id": "records_privacy_documents",
+    "name": "Documents, privacy and record sharing",
+    "group": "Platform and governance",
+    "description": "Versioned records and templates, scoped exports, authority checks, retention, ownership changes, amendments and privacy requests.",
+    "fields": [
+      {
+        "key": "request_type",
+        "label": "Request type",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Clinical document",
+          "Certificate draft",
+          "Record export",
+          "Record sharing",
+          "Ownership change",
+          "Access correction",
+          "Privacy request",
+          "Retention review",
+          "Clinical addendum"
+        ]
+      },
+      {
+        "key": "patient_id",
+        "label": "Patient ID",
+        "type": "text"
+      },
+      {
+        "key": "requester_client_id",
+        "label": "Requester / recipient ID",
+        "type": "text"
+      },
+      {
+        "key": "responsible_staff_id",
+        "label": "Responsible reviewer ID",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "scope",
+        "label": "Records, period and purpose",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "authority",
+        "label": "Authority and applicable rights evidence",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "template_version",
+        "label": "Template version",
+        "type": "text"
+      },
+      {
+        "key": "source_document_id",
+        "label": "Original record / document ID",
+        "type": "text"
+      },
+      {
+        "key": "retention_basis",
+        "label": "Record-class retention and legal holds",
+        "type": "textarea"
+      },
+      {
+        "key": "delivery_evidence",
+        "label": "Recipient, permitted channel and delivery evidence",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "requested",
+      "authority_review",
+      "prepared",
+      "approved",
+      "delivered",
+      "restricted",
+      "completed",
+      "rejected"
+    ],
+    "primaryAction": "Add document / access record"
+  },
+  {
+    "id": "platform_operations",
+    "name": "Onboarding, audit and recovery",
+    "group": "Platform and governance",
+    "description": "Controlled migration, support access, audit review, backup verification, restore exercises and operational change management.",
+    "fields": [
+      {
+        "key": "operation_type",
+        "label": "Operation type",
+        "type": "select",
+        "required": true,
+        "options": [
+          "Clinic onboarding",
+          "Data migration",
+          "Duplicate review",
+          "Support access",
+          "Audit review",
+          "Backup verification",
+          "Restore exercise",
+          "Outage response",
+          "Tenant migration",
+          "Release / upgrade"
+        ]
+      },
+      {
+        "key": "operation_name",
+        "label": "Operation / case name",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "responsible_staff_id",
+        "label": "Responsible owner",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "tenant_branch_scope",
+        "label": "Authorized tenant / branch scope",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "scheduled_at",
+        "label": "Scheduled time",
+        "type": "datetime"
+      },
+      {
+        "key": "scope_and_authority",
+        "label": "Scope and authorization",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "key": "plan",
+        "label": "Execution and rollback plan",
+        "type": "textarea"
+      },
+      {
+        "key": "reconciliation",
+        "label": "Clinical, stock, finance and integration reconciliation",
+        "type": "textarea"
+      },
+      {
+        "key": "verification_evidence",
+        "label": "Observed verification evidence",
+        "type": "textarea"
+      },
+      {
+        "key": "exceptions",
+        "label": "Outstanding exceptions and owners",
+        "type": "textarea"
+      }
+    ],
+    "states": [
+      "requested",
+      "assessment",
+      "approved",
+      "in_progress",
+      "verification",
+      "completed",
+      "failed",
+      "rolled_back"
+    ],
+    "primaryAction": "Add operational case record"
+  }
+]
+

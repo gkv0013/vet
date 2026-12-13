@@ -1,0 +1,17 @@
+node_modules/
+target/
+dist/
+.angular/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+coverage/
+test-results/
+playwright-report/
+__pycache__/
+*.pyc
+.local/
+backups/
+

@@ -1,0 +1,800 @@
+<dialog
+  #dialog
+  class="patient-dialog"
+  (cancel)="requestClose($event)"
+  aria-label="Inpatient record"
+>
+  <div class="dialog-header">
+    <div class="patient-identity">
+      <v-pet [species]="patient()?.species ?? null" />
+      <div>
+        <h2>{{ patient()?.animalName || "Patient record" }}</h2>
+        <p>
+          {{ patient()?.species }} · {{ patient()?.ward }} {{ patient()?.bed
+          }}<br />{{ patient()?.ownerName }}
+        </p>
+      </div>
+    </div>
+    <button
+      type="button"
+      class="close"
+      (click)="requestClose()"
+      [disabled]="busy()"
+      aria-label="Close patient record"
+    >
+      ×
+    </button>
+  </div>
+  @if (loading()) {
+    <div class="loading">Loading the current clinical record…</div>
+  } @else if (patient(); as p) {
+    <div class="patient-tabs" role="group" aria-label="Patient sections">
+      @for (tab of tabs; track tab) {
+        <button
+          type="button"
+          [class.active]="activeTab() === tab"
+          [attr.aria-pressed]="activeTab() === tab"
+          (click)="setTab(tab)"
+        >
+          {{ label(tab) }}
+        </button>
+      }
+    </div>
+    <div class="dialog-body">
+      @if (error()) {
+        <div class="notice danger" role="alert" style="margin-bottom: 18px">
+          {{ error() }}
+        </div>
+      }
+      @if (success()) {
+        <div class="notice success" role="status" style="margin-bottom: 18px">
+          {{ success() }}
+        </div>
+      }
+      @if (isDischarged()) {
+        <div class="notice quiet" style="margin-bottom: 18px">
+          Departure recorded {{ fmt(p.dischargedAt, true) }}.
+          {{
+            p.disposition && p.disposition !== "routine"
+              ? "Disposition: " + label(p.disposition) + ". "
+              : ""
+          }}Pending care, diagnostics and continuing-care responsibility remain
+          available.
+        </div>
+      }
+      @switch (activeTab()) {
+        @case ("overview") {
+          <section class="detail-section">
+            <div class="row space-between">
+              <h3>Current clinical condition</h3>
+              <span class="pill" [class]="'pill ' + tone(p.condition)">{{
+                label(p.condition)
+              }}</span>
+            </div>
+            <p class="muted small" style="margin-top: 9px">
+              {{
+                p.conditionAssessedAt
+                  ? "Assessed " +
+                    fmt(p.conditionAssessedAt, true) +
+                    " by " +
+                    (p.conditionAssessedBy || "the attending clinician")
+                  : "No clinical assessment recorded. Missing information is not treated as stable."
+              }}
+            </p>
+          </section>
+          <section class="detail-section">
+            <div class="info-grid">
+              <div>
+                <span class="info-label">Admission reason</span
+                ><span class="info-value">{{
+                  p.reason || "Not recorded"
+                }}</span>
+              </div>
+              <div>
+                <span class="info-label">Admitted</span
+                ><span class="info-value">{{ fmt(p.admittedAt, true) }}</span>
+              </div>
+              <div>
+                <span class="info-label">Attending veterinarian</span
+                ><span class="info-value">{{
+                  p.attending || "Unassigned"
+                }}</span>
+              </div>
+              <div>
+                <span class="info-label">Nurse / technician</span
+                ><span class="info-value">{{ p.nurse || "Unassigned" }}</span>
+              </div>
+              <div>
+                <span class="info-label">Stay stage</span
+                ><span class="info-value">{{ label(p.stage) }}</span>
+              </div>
+              <div>
+                <span class="info-label">Animal identifier</span
+                ><span class="info-value">{{ p.animalId }}</span>
+              </div>
+            </div>
+            @if (p.alerts.length) {
+              <div class="row" style="margin-top: 18px">
+                @for (alert of p.alerts; track alert) {
+                  <span class="pill amber">{{ alert }}</span>
+                }
+              </div>
+            }
+          </section>
+          @if (role === "vet" && !isDischarged()) {
+            <form
+              [formGroup]="conditionForm"
+              (ngSubmit)="saveCondition()"
+              class="task-form"
+            >
+              <h3>Record a clinical assessment</h3>
+              <div class="fields">
+                <label
+                  >Condition<select
+                    aria-label="Condition"
+                    formControlName="condition"
+                  >
+                    <option value="not_assessed">Not assessed</option>
+                    <option value="stable">Stable</option>
+                    <option value="monitoring">Monitoring</option>
+                    <option value="priority_review">Priority review</option>
+                  </select></label
+                ><label
+                  >Assessment note<input
+                    formControlName="note"
+                    placeholder="Reason and relevant context"
+                    required
+                /></label>
+              </div>
+              <div class="form-actions">
+                <button
+                  class="button primary"
+                  type="submit"
+                  [disabled]="busy() || conditionForm.invalid"
+                >
+                  Record assessment
+                </button>
+              </div>
+            </form>
+          }
+          @if (canAssign && !isDischarged()) {
+            <datalist id="assignment-wards" vMaster="wards"></datalist>
+            <datalist
+              id="assignment-kennels"
+              vMaster="kennels"
+              [parentName]="assignmentForm.controls.ward.value"
+            ></datalist>
+            <form [formGroup]="assignmentForm" (ngSubmit)="saveAssignment()">
+              <h3 style="margin-bottom: 15px">Location & responsibility</h3>
+              <div class="fields">
+                <label
+                  >Ward<input
+                    formControlName="ward"
+                    list="assignment-wards"
+                    required /></label
+                ><label
+                  >Cage / bed<input
+                    formControlName="bed"
+                    list="assignment-kennels"
+                    placeholder="Blank means assignment pending" /></label
+                ><label
+                  >Attending<select
+                    aria-label="Attending"
+                    formControlName="attending"
+                  >
+                    <option value="">Unassigned</option>
+                    @for (s of staff(); track s.id) {
+                      @if (s.role === "vet") {
+                        <option [value]="s.name">{{ s.name }}</option>
+                      }
+                    }
+                  </select></label
+                ><label
+                  >Nurse / technician<select
+                    aria-label="Nurse / technician"
+                    formControlName="nurse"
+                  >
+                    <option value="">Unassigned</option>
+                    @for (s of staff(); track s.id) {
+                      @if (s.role === "nurse" || s.role === "vet") {
+                        <option [value]="s.name">{{ s.name }}</option>
+                      }
+                    }
+                  </select></label
+                ><label class="full"
+                  >Stay stage<select
+                    aria-label="Stay stage"
+                    formControlName="stage"
+                  >
+                    <option value="admitted">Admitted</option>
+                    <option value="active_care">Active care</option>
+                    <option value="procedure">In procedure</option>
+                    <option value="recovery">Recovery</option>
+                    <option value="discharge_preparation">
+                      Discharge preparation
+                    </option>
+                  </select></label
+                >
+              </div>
+              <div class="form-actions">
+                <button
+                  class="button"
+                  type="submit"
+                  [disabled]="busy() || assignmentForm.invalid"
+                >
+                  Save assignment
+                </button>
+              </div>
+            </form>
+          }
+        }
+        @case ("care") {
+          <div class="row space-between" style="margin-bottom: 16px">
+            <div>
+              <h3>Care schedule</h3>
+              <p class="muted small" style="margin-top: 5px">
+                {{ zone }} · {{ lateCount() }} overdue occurrence(s)
+              </p>
+            </div>
+            @if (clinician && !isDischarged()) {
+              <button
+                class="button primary"
+                type="button"
+                (click)="showTaskForm.set(!showTaskForm())"
+              >
+                {{ showTaskForm() ? "Close form" : "Schedule care" }}
+              </button>
+            }
+          </div>
+          @if (isDischarged()) {
+            <div class="notice quiet" style="margin-bottom: 18px">
+              Reconcile outstanding care explicitly. Late documentation of
+              inpatient care must use the actual time before departure;
+              completed communication or other follow-up work can use a later
+              time.
+            </div>
+          }
+          @if (showTaskForm() && !isDischarged()) {
+            <form
+              [formGroup]="taskForm"
+              (ngSubmit)="scheduleTasks()"
+              class="task-form"
+            >
+              <h3>Schedule ordered care</h3>
+              <div class="fields">
+                <label class="full"
+                  >Care task<input
+                    formControlName="name"
+                    placeholder="Name of the ordered task"
+                    required /></label
+                ><label
+                  >Kind<select aria-label="Kind" formControlName="kind">
+                    <option value="observation">Observation</option>
+                    @if (role === "vet") {
+                      <option value="medication">Medication</option>
+                      <option value="procedure">Procedure</option>
+                    }
+                    <option value="feeding">Feeding</option>
+                    <option value="communication">Communication</option>
+                    <option value="other">Other</option>
+                  </select></label
+                ><label
+                  >First due time ({{ zone }})<input
+                    type="datetime-local"
+                    formControlName="dueAt"
+                    required /></label
+                ><label
+                  >Number of occurrences<input
+                    type="number"
+                    formControlName="repeatCount"
+                    min="1"
+                    max="48"
+                    step="1" /></label
+                ><label
+                  >Interval in minutes<input
+                    type="number"
+                    formControlName="intervalMinutes"
+                    min="1"
+                    step="1"
+                /></label>
+              </div>
+              <p class="field-hint" style="margin-top: 10px">
+                Care tasks document an explicit order. Medication task
+                scheduling does not calculate or authorize a dose.
+              </p>
+              <div class="form-actions">
+                <button
+                  class="button primary"
+                  type="submit"
+                  [disabled]="busy() || taskForm.invalid"
+                >
+                  Save care schedule
+                </button>
+              </div>
+            </form>
+          }
+          @if (editingTask(); as task) {
+            <form
+              [formGroup]="outcomeForm"
+              (ngSubmit)="saveOutcome()"
+              class="task-form"
+            >
+              <h3>{{ task.name }} — record outcome</h3>
+              <p class="muted small" style="margin-bottom: 14px">
+                Scheduled {{ fmt(task.dueAt, true) }} · Recording as
+                {{ api.session()!.user.name }}
+              </p>
+              <div class="fields">
+                <label
+                  >Outcome<select aria-label="Outcome" formControlName="status">
+                    <option value="completed">Completed</option>
+                    <option value="held">Held</option>
+                    <option value="not_performed">Not performed</option>
+                    @if (role === "vet") {
+                      <option value="cancelled">Cancelled</option>
+                    }
+                  </select></label
+                ><label
+                  >Actual time ({{ zone }})<input
+                    type="datetime-local"
+                    formControlName="actualAt"
+                    step="any"
+                    required /></label
+                ><label class="full"
+                  >Notes / exception reason<textarea
+                    formControlName="note"
+                    rows="2"
+                    placeholder="A reason is required for held, not performed or cancelled care"
+                  ></textarea>
+                </label>
+              </div>
+              <div class="form-actions">
+                <button
+                  class="button"
+                  type="button"
+                  (click)="editingTask.set(null)"
+                >
+                  Cancel</button
+                ><button
+                  class="button primary"
+                  type="submit"
+                  [disabled]="busy() || outcomeForm.invalid"
+                >
+                  Save outcome
+                </button>
+              </div>
+            </form>
+          }
+          @if (!p.tasks.length) {
+            <div class="empty-state">
+              <h3>No scheduled care entered</h3>
+              <p>
+                This inpatient remains visible. Assign responsibility and
+                document the care plan.
+              </p>
+            </div>
+          }
+          @for (task of orderedTasks(); track task.id) {
+            <article class="care-item" [class.overdue]="overdue(task)">
+              <div class="row space-between">
+                <span class="item-title">{{ task.name }}</span
+                ><span
+                  [class]="
+                    'pill ' +
+                    (overdue(task)
+                      ? 'amber'
+                      : task.status === 'completed'
+                        ? 'green'
+                        : '')
+                  "
+                  >{{ due(task) }}</span
+                >
+              </div>
+              <div class="item-meta">
+                {{ label(task.kind) }} · Due {{ fmt(task.dueAt, true) }}
+              </div>
+              @if (task.actualAt) {
+                <div class="item-meta">
+                  Actual {{ fmt(task.actualAt, true) }} · Recorded by
+                  {{ task.performedBy || "staff" }} at
+                  {{ fmt(task.recordedAt, true) }}
+                </div>
+              }
+              @if (task.note) {
+                <p class="item-note">{{ task.note }}</p>
+              }
+              @if (task.status === "scheduled" && clinician) {
+                <div class="item-actions">
+                  <button
+                    class="button small"
+                    type="button"
+                    (click)="editOutcome(task)"
+                  >
+                    Record outcome
+                  </button>
+                </div>
+              }
+            </article>
+          }
+        }
+        @case ("diagnostics") {
+          <div class="notice quiet" style="margin-bottom: 18px">
+            Manual diagnostic workflow. External laboratory and imaging
+            connections require configuration and validation.
+          </div>
+          @if (clinician && !isDischarged()) {
+            <form
+              [formGroup]="resultOrderForm"
+              (ngSubmit)="orderResult()"
+              class="task-form"
+            >
+              <h3>Record a diagnostic order</h3>
+              <datalist id="drawer-tests" vMaster="tests"></datalist>
+              <label
+                >Test / investigation name<input
+                  formControlName="name"
+                  list="drawer-tests"
+                  placeholder="Investigation ordered by the clinician"
+                  required
+              /></label>
+              <div class="form-actions">
+                <button
+                  class="button primary"
+                  type="submit"
+                  [disabled]="busy() || resultOrderForm.invalid"
+                >
+                  Add diagnostic order
+                </button>
+              </div>
+            </form>
+          }
+          @if (editingResult(); as result) {
+            <form
+              [formGroup]="resultForm"
+              (ngSubmit)="saveResult()"
+              class="task-form"
+            >
+              <h3>
+                {{ result.name }} —
+                {{ label(resultForm.controls.status.value) }}
+              </h3>
+              <label
+                >Report / review summary<textarea
+                  formControlName="summary"
+                  rows="4"
+                  required
+                ></textarea>
+              </label>
+              <div class="form-actions">
+                <button
+                  class="button"
+                  type="button"
+                  (click)="editingResult.set(null)"
+                >
+                  Cancel</button
+                ><button
+                  class="button primary"
+                  type="submit"
+                  [disabled]="busy() || resultForm.invalid"
+                >
+                  Save result action
+                </button>
+              </div>
+            </form>
+          }
+          @if (!p.results.length) {
+            <div class="empty-state">
+              <h3>No diagnostic orders</h3>
+              <p>Orders and their review responsibility appear here.</p>
+            </div>
+          }
+          @for (result of p.results; track result.id) {
+            <article class="care-item">
+              <div class="row space-between">
+                <span class="item-title">{{ result.name }}</span
+                ><span
+                  [class]="
+                    'pill ' +
+                    (result.status === 'resulted'
+                      ? 'amber'
+                      : ['reviewed', 'communicated'].includes(result.status)
+                        ? 'green'
+                        : '')
+                  "
+                  >{{ label(result.status) }}</span
+                >
+              </div>
+              @if (result.summary) {
+                <p class="item-note">{{ result.summary }}</p>
+              }
+              @if (result.reviewedAt) {
+                <p class="item-meta">
+                  Reviewed {{ fmt(result.reviewedAt, true) }} by
+                  {{ result.reviewedBy }}
+                </p>
+              }
+              @if (result.history?.length) {
+                <details class="result-history">
+                  <summary>
+                    Report & review history ({{ result.history!.length }})
+                  </summary>
+                  @for (entry of result.history; track $index) {
+                    <div class="history-entry">
+                      <strong>{{ label(entry.toStatus) }}</strong
+                      ><span class="item-meta"
+                        >{{ entry.actor }} · {{ fmt(entry.at, true) }}</span
+                      >
+                      @if (entry.summary) {
+                        <p class="item-note">{{ entry.summary }}</p>
+                      }
+                    </div>
+                  }
+                </details>
+              }
+              <div class="item-actions">
+                @if (clinician) {
+                  @if (result.status === "ordered") {
+                    <button
+                      class="button small"
+                      type="button"
+                      [disabled]="busy()"
+                      (click)="transitionResult(result, 'collected')"
+                    >
+                      Record collection</button
+                    ><button
+                      class="button small"
+                      type="button"
+                      (click)="editResult(result, 'resulted')"
+                    >
+                      Enter report
+                    </button>
+                  }
+                  @if (result.status === "collected") {
+                    <button
+                      class="button small"
+                      type="button"
+                      (click)="editResult(result, 'resulted')"
+                    >
+                      Enter report
+                    </button>
+                  }
+                  @if (result.status === "resulted" && role === "vet") {
+                    <button
+                      class="button small primary"
+                      type="button"
+                      (click)="editResult(result, 'reviewed')"
+                    >
+                      Record clinical review
+                    </button>
+                  }
+                  @if (result.status === "reviewed") {
+                    <button
+                      class="button small"
+                      type="button"
+                      (click)="editResult(result, 'communicated')"
+                    >
+                      Record communication
+                    </button>
+                  }
+                }
+              </div>
+            </article>
+          }
+        }
+        @case ("handover") {
+          <section class="detail-section">
+            <h3>Responsibility across shifts</h3>
+            <p class="muted small">
+              @if (isDischarged()) {
+                This is the recorded handover history. New handovers and
+                acceptance close when actual departure is recorded.
+              } @else {
+                Saving a handover records the intended recipient. Responsibility
+                is accepted separately by that staff member.
+              }
+            </p>
+          </section>
+          @if (p.handover; as handover) {
+            <article class="care-item">
+              <div class="row space-between">
+                <span class="item-title"
+                  >{{ handover.fromStaff }} → {{ handover.toStaff }}</span
+                ><span
+                  [class]="'pill ' + (handover.acceptedAt ? 'green' : 'amber')"
+                  >{{
+                    handover.acceptedAt
+                      ? "Accepted"
+                      : isDischarged()
+                        ? "Not accepted before departure"
+                        : "Awaiting acceptance"
+                  }}</span
+                >
+              </div>
+              <p class="item-note">{{ handover.note }}</p>
+              @if (handover.acceptedAt) {
+                <p class="item-meta">
+                  {{ handover.acceptedBy }} ·
+                  {{ fmt(handover.acceptedAt, true) }}
+                </p>
+              } @else if (acceptedByMe() && !isDischarged()) {
+                <div class="item-actions">
+                  <button
+                    class="button primary"
+                    (click)="acceptHandover()"
+                    [disabled]="busy()"
+                  >
+                    Accept handover
+                  </button>
+                </div>
+              }
+            </article>
+          }
+          @if (clinician && !isDischarged()) {
+            <form
+              [formGroup]="handoverForm"
+              (ngSubmit)="saveHandover()"
+              class="stack"
+              style="margin-top: 22px"
+            >
+              <label
+                >Receiving staff<select
+                  aria-label="Receiving staff"
+                  formControlName="toStaff"
+                  required
+                >
+                  <option value="">Choose a colleague</option>
+                  @for (s of staff(); track s.id) {
+                    @if (s.role === "vet" || s.role === "nurse") {
+                      <option [value]="s.id">
+                        {{ s.name }} · {{ s.role }}
+                      </option>
+                    }
+                  }
+                </select></label
+              ><label
+                >Handover note<textarea
+                  formControlName="note"
+                  rows="5"
+                  placeholder="Current situation, outstanding work and next decisions"
+                  required
+                ></textarea>
+              </label>
+              <div class="form-actions">
+                <button
+                  class="button primary"
+                  [disabled]="busy() || handoverForm.invalid"
+                  type="submit"
+                >
+                  Save handover
+                </button>
+              </div>
+            </form>
+          }
+        }
+        @case ("discharge") {
+          <section class="detail-section">
+            <h3>Discharge preparation</h3>
+            <p class="muted small">
+              Checklist completion does not remove the animal from the ward.
+              Record actual departure when the patient leaves.
+            </p>
+            <div class="readiness" aria-label="Discharge preparation progress">
+              @for (i of [0, 1, 2, 3, 4]; track i) {
+                <span [class.done]="i < checkCount()"></span>
+              }
+            </div>
+            <span class="pill">{{ checkCount() }} / 5 preparation items</span>
+          </section>
+          <form [formGroup]="dischargeForm" (ngSubmit)="saveDischarge()">
+            <div class="checklist">
+              <label class="check-label checklist-row"
+                ><input
+                  type="checkbox"
+                  formControlName="medicalApproved"
+                /><span
+                  >Medical discharge approved<small
+                    class="muted"
+                    style="display: block"
+                    >Veterinarian approval required</small
+                  ></span
+                ></label
+              ><label class="check-label checklist-row"
+                ><input
+                  type="checkbox"
+                  formControlName="instructionsReady"
+                />Owner instructions prepared</label
+              ><label class="check-label checklist-row"
+                ><input
+                  type="checkbox"
+                  formControlName="medicinesReady"
+                />Take-home medicines reconciled / not required</label
+              ><label class="check-label checklist-row"
+                ><input
+                  type="checkbox"
+                  formControlName="followUpAssigned"
+                />Follow-up and pending-result responsibility assigned</label
+              ><label class="check-label checklist-row"
+                ><input type="checkbox" formControlName="ownerInformed" />Owner
+                informed and collection arranged</label
+              >
+            </div>
+            @if (!isDischarged() && canPrepare) {
+              <div class="form-actions">
+                <button class="button" type="submit" [disabled]="busy()">
+                  Save preparation
+                </button>
+              </div>
+            }
+          </form>
+          @if (lateCount()) {
+            <div class="notice warning" style="margin-top: 20px">
+              {{ lateCount() }} overdue care occurrence(s) need an explicit
+              outcome before departure.
+            </div>
+          }
+          @if (!isDischarged() && canPrepare) {
+            <form
+              [formGroup]="departureForm"
+              (ngSubmit)="discharge()"
+              class="task-form"
+              style="margin-top: 24px"
+            >
+              <h3>Record actual departure</h3>
+              @if (role === "vet") {
+                <label style="margin-bottom: 14px"
+                  >Departure disposition<select
+                    aria-label="Departure disposition"
+                    formControlName="disposition"
+                  >
+                    <option value="routine">Routine discharge</option>
+                    <option value="transfer">
+                      Transfer to another facility
+                    </option>
+                    <option value="against_advice">
+                      Owner departure against advice
+                    </option>
+                    <option value="deceased">Deceased</option>
+                  </select></label
+                >
+              }
+              @if (departureForm.controls.disposition.value !== "routine") {
+                <div class="notice warning" style="margin-bottom: 14px">
+                  This records actual departure without claiming that care was
+                  completed. Unresolved tasks and results stay in continuing
+                  care. A veterinarian must record the reason.
+                </div>
+              }
+              <label
+                >Departure / handover note<textarea
+                  formControlName="note"
+                  rows="2"
+                  required
+                ></textarea>
+              </label>
+              <div class="form-actions">
+                <button
+                  class="button primary"
+                  type="submit"
+                  [disabled]="
+                    busy() ||
+                    departureForm.invalid ||
+                    (departureForm.controls.disposition.value === 'routine' &&
+                      checkCount() !== 5)
+                  "
+                >
+                  Record patient departure
+                </button>
+              </div>
+            </form>
+          }
+        }
+      }
+    </div>
+  } @else {
+    <div class="dialog-body">
+      <div class="notice danger" role="alert">
+        {{ error() || "Patient record unavailable." }}
+      </div>
+    </div>
+  }
+</dialog>

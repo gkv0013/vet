@@ -1,0 +1,815 @@
+import { ApiError, ApiIssuesDirective } from "./api-contract";
+import { Component, computed, inject, signal } from "@angular/core";
+import { FormsModule } from "@angular/forms";
+import { ActivatedRoute, RouterLink } from "@angular/router";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { ApiService } from "./api.service";
+import { Practice, message, isId, Pet } from "./practice";
+import { ModuleRecord } from "./models";
+import { combineLatest } from "rxjs";
+import { dateText, localInput, zonedIso } from "./clinical";
+import { LookupComponent } from "./lookup.component";
+import { ModalComponent } from "./shared/modal.component";
+import { IconComponent } from "./art.component";
+import { ClinicNavigation } from "./clinic-menu";
+import { decimals } from "./work-menu";
+
+type Field = { key: string; label: string; type: string; required: boolean };
+type Move = { label: string; to: string; from: string[]; roles: string[] };
+type Form = {
+  title: string;
+  hint: string;
+  write: string[];
+  fields: Field[];
+  moves: Move[];
+};
+type Line = {
+  tariff: string;
+  qty: number;
+  name?: string;
+  price?: number;
+  discount?: number;
+  tax?: number;
+  total?: number;
+  commission?: number;
+};
+type VisitContext = {
+  id: string;
+  patient: Pet;
+  branch: string;
+  clinician: string;
+  service: string;
+  starts: string;
+  status: string;
+};
+const visitSteps: Record<string, string> = {
+  queue: "Queue",
+  encounter: "Consultation",
+  lab: "Lab",
+  imaging: "Imaging",
+  result: "Results",
+  prescription: "Prescription",
+  dispense: "Dispensing",
+  treatment: "Charges",
+  invoice: "Invoices",
+  payment: "Receipts",
+};
+const visitCreated = new Set([
+  "encounter",
+  "lab",
+  "imaging",
+  "prescription",
+  "treatment",
+  "invoice",
+  "surgery",
+  "prevention",
+  "message",
+  "share",
+]);
+type Entry = {
+  visitId?: string | null;
+  id: string;
+  kind: string;
+  label: string;
+  state: string;
+  version: number;
+  branch: string;
+  patient: string;
+  patientName: string;
+  provider: string;
+  providerName: string;
+  currency: string;
+  ref: string;
+  quantity: number | null;
+  amount: string | null;
+  created: string;
+  starts: string;
+  ends: string;
+  detail: Record<string, unknown>;
+};
+type Slot = {
+  branch: string;
+  provider: string;
+  starts: string;
+  resource: string;
+  minutes: string;
+};
+type Posting = {
+  id: number;
+  sourceId: string;
+  created: string;
+  branch: string;
+  currency: string;
+  debit: string;
+  credit: string;
+  amount: string;
+};
+type Store = {
+  forms: Record<string, Form>;
+  rows: Entry[];
+  masters: { kind: string; name: string; id: string; amount: number | null }[];
+  history: { id: string; actor: string; at: string; state: string }[];
+  slots: Slot[];
+  stock: { branch: string; lot: string; available: number }[];
+  journal: Posting[];
+};
+type Item = { id: string; name: string };
+const related: Record<string, string[]> = {
+  shift: ["block", "slots", "queue"],
+  slots: ["shift", "block", "offer"],
+  block: ["shift", "slots"],
+  queue: ["slots", "encounter"],
+  offer: ["slots", "queue"],
+  branch: ["policy", "rate"],
+  policy: ["branch", "rate"],
+  rate: ["invoice", "rule", "policy"],
+  invoice: ["rate", "payment", "claim", "deposit"],
+  payment: ["invoice", "deposit", "refund", "journal"],
+  refund: ["payment", "journal"],
+  deposit: ["payment", "invoice"],
+  claim: ["invoice", "payment"],
+  rule: ["earning", "rate"],
+  earning: ["rule", "journal"],
+  journal: ["report", "expense"],
+  report: ["journal", "invoice", "payment"],
+  expense: ["journal"],
+  timecard: ["payroll", "shift"],
+  payroll: ["timecard", "journal"],
+  purchase: ["lot", "balance"],
+  lot: ["purchase", "balance", "movement"],
+  balance: ["lot", "movement", "dispense"],
+  movement: ["balance", "lot"],
+  dispense: ["prescription", "balance", "return"],
+  return: ["dispense", "balance"],
+  encounter: ["template", "prescription", "lab", "treatment"],
+  prescription: ["encounter", "dispense"],
+  template: ["encounter"],
+  treatment: ["invoice", "encounter"],
+  surgery: ["anaesthesia", "treatment"],
+  anaesthesia: ["surgery"],
+  lab: ["result", "imaging"],
+  result: ["lab", "imaging"],
+  imaging: ["result"],
+  prevention: ["message", "planCare"],
+  blood: ["transfusion"],
+  transfusion: ["blood"],
+  herd: ["campaign", "field"],
+  campaign: ["herd"],
+  equine: ["invoice"],
+  plan: ["redeem"],
+  redeem: ["plan"],
+  share: ["message"],
+  video: ["message", "slots"],
+  message: ["share", "video"],
+};
+@Component({
+  selector: "vet-work",
+  standalone: true,
+  imports: [
+    ApiIssuesDirective,
+    FormsModule,
+    RouterLink,
+    LookupComponent,
+    ModalComponent,
+    IconComponent,
+  ],
+  templateUrl: "./work.component.html",
+  styleUrl: "./work.component.css",
+})
+export class WorkComponent {
+  readonly api = inject(ApiService);
+  readonly ws = inject(Practice);
+  private route = inject(ActivatedRoute);
+  readonly tenant = this.api.session()!.tenant;
+  readonly zone = this.tenant.timeZone;
+  readonly navigation = inject(ClinicNavigation);
+  readonly role = this.api.session()!.user.role;
+  readonly viewOnly = computed(
+    () => !!this.navigation.selected().page?.readOnly,
+  );
+  readonly description = computed(() => {
+    const f = this.form();
+    if (!f) return "";
+    if (!this.viewOnly() || !f.write.length) return f.hint;
+    if (this.kind() === "shift")
+      return "Review published hours and open slots. Reception or an administrator can publish or withdraw a shift.";
+    if (this.kind() === "block")
+      return "Review leave and closures. Reception or an administrator can update availability.";
+    return (
+      "You can review these records. To add an entry, contact " +
+      f.write
+        .map((r) =>
+          r === "admin"
+            ? "an administrator"
+            : r === "vet"
+              ? "a veterinarian"
+              : r + " staff",
+        )
+        .join(" or ") +
+      "."
+    );
+  });
+  readonly actionTitle = computed(
+    () =>
+      (
+        ({
+          invoice: "New quote",
+          shift: "Publish shift",
+          payment: "Record payment",
+          queue: "Issue token",
+          block: "Block time",
+          offer: "Offer a slot",
+          branch: "Add branch",
+          policy: "Add policy",
+          rate: "Add price rule",
+          rule: "Add commission rule",
+          deposit: "Record deposit",
+          refund: "Record refund",
+          plan: "Add plan",
+          claim: "New claim",
+          timecard: "Add attendance",
+          payroll: "Calculate pay",
+          purchase: "New order",
+          lot: "Receive stock",
+          movement: "Move stock",
+          dispense: "Dispense item",
+          return: "Record return",
+          prescription: "New prescription",
+          encounter: "New encounter",
+          treatment: "Add charge",
+          lab: "Order test",
+          imaging: "Request study",
+          surgery: "Plan surgery",
+          message: "Prepare message",
+          share: "Share summary",
+          video: "Schedule visit",
+          template: "New template",
+          result: "Add result",
+        }) as Record<string, string>
+      )[this.kind()] ?? "Add record",
+  );
+  readonly today = localInput(new Date().toISOString(), this.zone).slice(0, 10);
+  readonly kind = signal("");
+  readonly store = signal<Store | null>(null);
+  readonly form = computed(() => this.store()?.forms[this.kind()]);
+  readonly hasLists = computed(() =>
+    this.form()?.fields.some(
+      (f) =>
+        f.type.startsWith("#") ||
+        f.type.startsWith("@") ||
+        f.type === "lines" ||
+        f.type === "branch",
+    ),
+  );
+  readonly sites = computed(() => [
+    {
+      id: this.tenant.id,
+      name: this.tenant.name,
+      currency: this.tenant.currency,
+    },
+    ...this.all()
+      .filter((x) => x.kind === "branch")
+      .map((x) => ({ id: x.id, name: x.label, currency: x.currency })),
+  ]);
+  readonly links = computed(() => {
+    const tabs = new Set(
+      this.navigation.selected().section?.pages.map((p) => p.id),
+    );
+    return (related[this.kind()] ?? []).filter(
+      (k) => this.store()?.forms[k] && !tabs.has("op_" + k),
+    );
+  });
+  readonly all = computed(() => this.store()?.rows ?? []);
+  readonly entries = computed(() => new Map(this.all().map((r) => [r.id, r])));
+  readonly names = computed(
+    () =>
+      new Map(
+        [
+          ...this.all().map((r) => ({ id: r.id, name: r.label })),
+          ...this.sites(),
+          ...(this.store()?.masters ?? []),
+          ...this.ws.team(),
+        ].map((x) => [x.id, x.name]),
+      ),
+  );
+  readonly day = signal(this.today);
+  readonly branch = signal("");
+  readonly query = signal("");
+  readonly status = signal("");
+  readonly busy = signal(false);
+  readonly saving = signal(false);
+  readonly error = signal("");
+  readonly success = signal("");
+  readonly fieldError = signal<ApiError | null>(null);
+  readonly editorError = signal("");
+  readonly selected = signal<Entry | null>(null);
+  readonly action = signal<Move | null>(null);
+  readonly editing = signal(false);
+  readonly code = signal("");
+  readonly visit = signal<VisitContext | null>(null);
+  readonly visitSteps = computed(() => {
+    if (!this.visit()) return [];
+    const available = this.store()?.forms;
+    const counts = new Map<string, number>();
+    for (const row of this.all()) {
+      if (this.inVisit(row))
+        counts.set(row.kind, (counts.get(row.kind) ?? 0) + 1);
+    }
+    return Object.entries(visitSteps)
+      .filter(([key]) => available?.[key])
+      .map(([key, label]) => ({ key, label, count: counts.get(key) ?? 0 }));
+  });
+  visitId(row: Entry) {
+    return (
+      row.visitId ||
+      (row.kind === "queue" ? String(row.detail["visit"] ?? "") : "")
+    );
+  }
+  inVisit(row: Entry) {
+    const visit = this.visit();
+    return !visit || this.visitId(row) === visit.id;
+  }
+  readonly encounter = computed(() =>
+    this.rows().find((r) => r.kind === "encounter" && r.state !== "cancelled"),
+  );
+  readonly canAdd = computed(() => {
+    if (!this.form()?.write.includes(this.role)) return false;
+    if (!this.visit()) return true;
+    if (this.kind() === "queue") return false;
+    if (this.kind() === "encounter")
+      return !this.encounter() && this.visit()?.status === "arrived";
+    return true;
+  });
+  private async loadVisit(id: string): Promise<VisitContext> {
+    if (!isId(id)) throw Error("Invalid visit reference.");
+    const record = await this.api.get<ModuleRecord>(
+      "/modules/appointments/records/" + id,
+    );
+    const d = record?.data;
+    if (
+      record?.id !== id ||
+      !isId(d?.["patient_id"]) ||
+      !isId(d["branch_id"]) ||
+      !["arrived", "completed"].includes(record.status)
+    )
+      throw Error("Choose an arrived or completed visit from Today.");
+    const animal = await this.ws.search<Pet>(
+      "",
+      0,
+      false,
+      undefined,
+      d["patient_id"],
+    );
+    const patient = animal.items.find((p) => p.id === d["patient_id"]);
+    if (!patient)
+      throw Error(
+        "Patient unavailable. Return to Today and check the booking.",
+      );
+    return {
+      id,
+      patient,
+      branch: d["branch_id"],
+      clinician: String(d["clinician_id"] || ""),
+      service: String(d["service"] || record.title),
+      starts: String(d["starts_at"]),
+      status: record.status,
+    };
+  }
+  readonly rows = computed(() =>
+    this.all().filter(
+      (x) => x.kind === this.kind() && this.atSite(x) && this.inVisit(x),
+    ),
+  );
+  readonly states = computed(() => [
+    ...new Set(this.rows().map((r) => r.state)),
+  ]);
+  readonly list = computed(() =>
+    this.rows()
+      .filter(
+        (x) =>
+          (!this.status() || x.state === this.status()) &&
+          this.matches([
+            x.label,
+            x.patientName,
+            x.providerName,
+            x.state,
+            this.name(x.branch),
+            this.name(x.ref),
+            JSON.stringify(x.detail),
+          ]),
+      )
+      .sort((a, b) =>
+        this.kind() === "queue"
+          ? this.rank(a) - this.rank(b) || a.created.localeCompare(b.created)
+          : this.kind() === "shift"
+            ? a.starts.localeCompare(b.starts)
+            : 0,
+      ),
+  );
+  readonly history = computed(
+    () =>
+      this.store()?.history.filter((h) => h.id === this.selected()?.id) ?? [],
+  );
+  readonly openings = computed(() =>
+    (this.store()?.slots ?? []).filter(
+      (x) =>
+        this.atSite(x) && this.matches([this.name(x.provider), x.resource]),
+    ),
+  );
+  readonly stock = computed(() =>
+    (this.store()?.stock ?? [])
+      .filter((x) => this.atSite(x))
+      .map((x) => ({ ...x, row: this.entries().get(x.lot)! }))
+      .filter(
+        (x) =>
+          x.row &&
+          this.matches([x.row.label, this.name(x.row.detail["product"])]),
+      ),
+  );
+  readonly invoices = computed(() =>
+    this.all().filter(
+      (r) =>
+        this.atSite(r) &&
+        r.kind === "invoice" &&
+        ["issued", "partial"].includes(r.state),
+    ),
+  );
+  readonly journal = computed(() =>
+    (this.store()?.journal ?? []).filter(
+      (j) =>
+        this.atSite(j) &&
+        (!this.day() ||
+          localInput(j.created, this.zone).slice(0, 10) === this.day()) &&
+        this.matches([j.debit, j.credit, this.name(j.sourceId)]),
+    ),
+  );
+  readonly report = computed(() => {
+    const groups = new Map<
+      string,
+      {
+        currency: string;
+        billed: number;
+        received: number;
+        due: number;
+        refund: number;
+      }
+    >();
+    const group = (c: string) => {
+      if (!groups.has(c))
+        groups.set(c, {
+          currency: c,
+          billed: 0,
+          received: 0,
+          due: 0,
+          refund: 0,
+        });
+      return groups.get(c)!;
+    };
+    for (const x of this.journal()) {
+      const g = group(x.currency);
+      if (x.debit === "Receivables") g.billed += Number(x.amount);
+      if (x.credit === "Receivables") g.received += Number(x.amount);
+      if (
+        x.credit === "Cash" &&
+        ["Service revenue", "Tax payable"].includes(x.debit)
+      )
+        g.refund += Number(x.amount);
+    }
+    for (const r of this.invoices()) group(r.currency).due += this.remaining(r);
+    return Array.from(groups.values());
+  });
+  draft: Record<string, string> = {};
+  lines: Line[] = [];
+  private request = 0;
+  constructor() {
+    combineLatest([this.route.paramMap, this.route.queryParamMap])
+      .pipe(takeUntilDestroyed())
+      .subscribe(([p, params]) => {
+        this.visit.set(null);
+        this.kind.set(p.get("kind") ?? "");
+        this.branch.set("");
+        this.store.set(null);
+        this.day.set(
+          this.kind() === "slots"
+            ? this.route.snapshot.queryParamMap.get("day") || this.today
+            : "",
+        );
+        this.query.set("");
+        this.status.set("");
+        this.success.set("");
+        this.code.set("");
+        this.close();
+        void this.load(params.get("record"));
+      });
+  }
+  async load(recordId: string | null = null) {
+    const id = ++this.request;
+    this.busy.set(true);
+    this.error.set("");
+    try {
+      const visitId = this.route.snapshot.queryParamMap.get("visit");
+      const [store, visit] = await Promise.all([
+        this.api.get<Store>(
+          "/work" + (this.kind() === "slots" ? "?day=" + this.day() : ""),
+        ),
+        visitId ? this.loadVisit(visitId) : Promise.resolve(null),
+      ]);
+      if (id === this.request) {
+        this.visit.set(visit);
+        this.store.set(store);
+        if (recordId) {
+          const row = this.rows().find((r) => r.id === recordId);
+          if (row) this.review(row);
+          else
+            this.error.set(
+              "This record is not available for this visit or role.",
+            );
+        }
+        if (!this.states().includes(this.status())) this.status.set("");
+        if (!store.forms[this.kind()])
+          this.error.set("This page is unavailable for your role.");
+      }
+    } catch (err) {
+      if (id === this.request) this.error.set(message(err));
+    } finally {
+      if (id === this.request) this.busy.set(false);
+    }
+  }
+  atSite(x: { branch: string }) {
+    return !this.branch() || this.branch() === x.branch;
+  }
+  rank(x: Entry) {
+    return x.state === "waiting"
+      ? x.detail["priority"] === "Priority"
+        ? 0
+        : 1
+      : x.state === "called"
+        ? 2
+        : 3;
+  }
+  matches(items: unknown[]) {
+    return items
+      .join(" ")
+      .toLowerCase()
+      .includes(this.query().trim().toLowerCase());
+  }
+  remaining(r: Entry) {
+    return Number(r.amount) - Number(r.detail["paid"] ?? 0);
+  }
+  money(n: unknown, c: string) {
+    return c + " " + Number(n ?? 0).toFixed(decimals(c));
+  }
+  name(id: unknown) {
+    return id == null ? "" : (this.names().get(String(id)) ?? String(id));
+  }
+  stamp(v: string) {
+    return dateText(v, this.zone, true);
+  }
+  moves(r: Entry) {
+    return (
+      this.store()?.forms[r.kind]?.moves.filter(
+        (m) => m.from.includes(r.state) && m.roles.includes(this.role),
+      ) ?? []
+    );
+  }
+  booking(x: Slot) {
+    const v = localInput(x.starts, this.zone);
+    return {
+      module: "appointments",
+      create: 1,
+      clinician: x.provider,
+      branch: x.branch,
+      day: v.slice(0, 10),
+      time: v.slice(11),
+      minutes: x.minutes,
+      resource: x.resource || "",
+    };
+  }
+  detail(r: Entry) {
+    const fields = this.store()?.forms[r.kind]?.fields ?? [];
+    return Object.entries(r.detail)
+      .filter(
+        ([key, v]) =>
+          v !== null &&
+          !["lines", "branch", "provider", "patient", "start", "end"].includes(
+            key,
+          ),
+      )
+      .map(([key, v]) => {
+        const field = fields.find((f) => f.key === key);
+        return {
+          key: field?.label ?? key.replace(/([A-Z])/g, " $1"),
+          value: field?.type === "time" ? this.stamp(String(v)) : this.name(v),
+        };
+      });
+  }
+  billLines(r: Entry) {
+    return (r.detail["lines"] ?? []) as Line[];
+  }
+  options(type: string): Item[] {
+    if (type === "branch") return this.sites();
+    if (type.startsWith("#"))
+      return (
+        this.store()?.masters.filter((m) => m.kind === type.slice(1)) ?? []
+      );
+    if (type.startsWith("@")) {
+      const [kinds, states] = type.slice(1).split(":");
+      return this.all()
+        .filter(
+          (r) =>
+            (type.startsWith("@lot:") ||
+              type.startsWith("@template:") ||
+              type.startsWith("@deposit:") ||
+              this.inVisit(r)) &&
+            kinds.split(",").includes(r.kind) &&
+            states.split(",").includes(r.state),
+        )
+        .map((r) => ({
+          id: r.id,
+          name: [
+            r.label,
+            r.patientName,
+            this.name(r.branch),
+            r.kind === "invoice"
+              ? this.money(this.remaining(r), r.currency)
+              : "",
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        }));
+    }
+    return type.split("/").map((v) => ({ name: v, id: v }));
+  }
+  sources(f: Field) {
+    if (!f.type.startsWith("@")) return [];
+    return f.type
+      .slice(1)
+      .split(":")[0]
+      .split(",")
+      .filter((key) => this.store()?.forms[key]);
+  }
+  choices(f: Field) {
+    return (
+      f.type === "branch" ||
+      f.type.startsWith("@") ||
+      f.type.startsWith("#") ||
+      f.type.includes("/")
+    );
+  }
+  inputType(t: string) {
+    return t === "time"
+      ? "datetime-local"
+      : t === "date" || t === "url"
+        ? t
+        : t === "int"
+          ? "number"
+          : "text";
+  }
+  set(key: string, value: string) {
+    this.draft[key] = value;
+    if (key === "country") {
+      const currencies: Record<string, string> = {
+        IN: "INR",
+        AE: "AED",
+        SA: "SAR",
+        GB: "GBP",
+        KW: "KWD",
+        BH: "BHD",
+        OM: "OMR",
+        QA: "QAR",
+        US: "USD",
+        CA: "CAD",
+        AU: "AUD",
+        NZ: "NZD",
+        JP: "JPY",
+        SG: "SGD",
+        FR: "EUR",
+        DE: "EUR",
+        BR: "BRL",
+        ZA: "ZAR",
+      };
+      this.draft["currency"] = currencies[value] ?? "";
+    }
+    if (key === "template" && value && !this.draft["body"])
+      this.draft["body"] = String(
+        this.entries().get(value)?.detail["body"] ?? "",
+      );
+    if (key === "method" && value !== "Deposit") delete this.draft["deposit"];
+    if (key === "method" && value !== "Transfer")
+      delete this.draft["destination"];
+  }
+  isRequired(field: Field) {
+    return (
+      field.required ||
+      (field.key === "deposit" && this.draft["method"] === "Deposit") ||
+      (field.key === "destination" && this.draft["method"] === "Transfer")
+    );
+  }
+  showField(f: Field) {
+    return f.key === "deposit"
+      ? this.draft["method"] === "Deposit"
+      : f.key === "destination"
+        ? this.draft["method"] === "Transfer"
+        : true;
+  }
+  addLine() {
+    this.lines.push({ tariff: "", qty: 1 });
+  }
+  open() {
+    this.fieldError.set(null);
+    this.editorError.set("");
+    this.draft = {};
+    this.lines = [];
+    this.addLine();
+    for (const f of this.form()?.fields ?? []) {
+      const k = f.key;
+      if (k === "branch") this.draft[k] = this.branch() || this.tenant.id;
+      if (k === "minutes") this.draft[k] = "30";
+      if (k === "weeks") this.draft[k] = "1";
+      if (k === "effective" || k === "period") this.draft[k] = this.today;
+      if (k === "patient" && this.ws.selected())
+        this.draft[k] = this.ws.selected()!.id;
+      if (k === "provider" && this.role === "vet")
+        this.draft[k] = this.api.session()!.user.id;
+    }
+    const visit = this.visit();
+    if (visit && visitCreated.has(this.kind())) {
+      this.draft["patient"] = visit.patient.id;
+      this.draft["branch"] = visit.branch;
+      if (visit.clinician) this.draft["provider"] = visit.clinician;
+      if (this.kind() === "encounter") this.draft["name"] = visit.service;
+    }
+    this.editing.set(true);
+  }
+  close() {
+    if (this.saving()) return;
+    this.editing.set(false);
+    this.selected.set(null);
+    this.action.set(null);
+    this.fieldError.set(null);
+    this.editorError.set("");
+  }
+  review(r: Entry, move: Move | null = null) {
+    this.selected.set(r);
+    this.action.set(move);
+    this.fieldError.set(null);
+    this.editorError.set("");
+  }
+  async save() {
+    if (this.saving() || this.busy()) return;
+    this.fieldError.set(null);
+    this.editorError.set("");
+    this.saving.set(true);
+    const row = this.selected(),
+      move = this.action(),
+      k = row?.kind ?? this.kind();
+    try {
+      let payload: unknown;
+      if (row && move)
+        payload = { id: row.id, version: row.version, move: move.to };
+      else {
+        const fields: Record<string, unknown> = {};
+        for (const f of this.form()!.fields) {
+          if (!this.showField(f)) continue;
+          const value = String(this.draft[f.key] ?? "").trim();
+          if (f.type === "lines") {
+            if (this.lines.some((l) => !l.tariff || !l.qty))
+              throw Error("Choose a tariff and quantity for each line.");
+            fields[f.key] = this.lines;
+            continue;
+          }
+          if (!value) {
+            if (this.isRequired(f))
+              throw Error("Enter " + f.label.toLowerCase() + ".");
+            continue;
+          }
+          fields[f.key] =
+            f.type === "time" ? zonedIso(value, this.zone) : value;
+        }
+        payload =
+          this.visit() && visitCreated.has(k)
+            ? { fields, visitId: this.visit()!.id }
+            : { fields };
+      }
+      const saved = await this.api.post<{
+        id: string;
+        label: string;
+        state: string;
+        code?: string;
+      }>("/work/" + k, payload);
+      this.saving.set(false);
+      this.close();
+      this.success.set(saved.label + " · " + saved.state);
+      this.code.set(saved.code ?? "");
+      await this.load();
+    } catch (err) {
+      this.fieldError.set(err instanceof ApiError ? err : null);
+      this.editorError.set(message(err));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+  print() {
+    window.print();
+  }
+}

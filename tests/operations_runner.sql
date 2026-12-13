@@ -1,0 +1,24 @@
+\set ON_ERROR_STOP on
+BEGIN;
+CREATE ROLE vet_work_test NOLOGIN NOSUPERUSER NOBYPASSRLS;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE,SELECT ON SEQUENCES TO vet_work_test;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO vet_work_test;
+\ir ../backend/migrations/0001_foundation.sql
+\ir ../backend/migrations/0002_append_only_audit.sql
+\ir ../backend/migrations/0003_departure_dispositions.sql
+\ir ../backend/migrations/0004_clinical_history.sql
+\ir ../backend/migrations/0005_handover_recipient_identity.sql
+\ir ../backend/migrations/0006_front_desk.sql
+INSERT INTO tenants VALUES('11111111-1111-4111-8111-111111111111','one','Clinic 1','IN','INR','Asia/Kolkata');
+\ir ../backend/migrations/0007_clinic_masters.sql
+INSERT INTO tenants VALUES('22222222-2222-4222-8222-222222222222','two','Clinic 2','AE','AED','Asia/Dubai');
+\ir ../backend/migrations/0008_operations.sql
+\ir ../backend/migrations/0009_scheduling.sql
+\ir ../backend/migrations/0010_finance.sql
+\ir ../backend/migrations/0011_workflows.sql
+\ir ../backend/migrations/0012_connected_visits.sql
+\ir ../backend/migrations/0013_contract_rules.sql
+SET ROLE vet_work_test;
+\ir operations.sql
+
+ROLLBACK;

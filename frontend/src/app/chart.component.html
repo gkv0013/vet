@@ -1,0 +1,222 @@
+<div class="page-heading">
+  <div>
+    <a routerLink="/registry" class="link-button">← Owners & animals</a>
+  </div>
+  @if (chart(); as c) {
+    <div class="heading-actions">
+      <a
+        class="button"
+        routerLink="/modules"
+        [queryParams]="{
+          module: 'appointments',
+          patient: c.patient.id,
+          create: 1,
+        }"
+        >Book appointment</a
+      >
+      @if (ws.clinical()) {
+        <a
+          class="button primary"
+          routerLink="/modules"
+          [queryParams]="{
+            module: 'consultations',
+            patient: c.patient.id,
+            create: 1,
+          }"
+          >+ New consultation</a
+        >
+      }
+    </div>
+  }
+</div>
+@if (error()) {
+  <p class="notice danger" role="alert">{{ error() }}</p>
+}
+@if (chart(); as c) {
+  @let pet = c.patient;
+  <div class="chart-layout">
+    <aside class="panel dossier">
+      @if (pet.portrait) {
+        <img class="portrait" [src]="pet.portrait" alt="Patient photo" />
+      } @else {
+        <v-pet [species]="pet.species" [breed]="pet.breed" />
+      }
+      @if (ws.canRegister()) {
+        <input
+          #photo
+          hidden
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          (change)="changePhoto(photo.files?.[0]); photo.value = ''"
+        />
+        <button
+          class="link-button small"
+          [disabled]="busy()"
+          (click)="photo.click()"
+        >
+          {{
+            busy() ? "Uploading…" : pet.portrait ? "Change photo" : "Add photo"
+          }}
+        </button>
+      }
+      <h1>{{ pet.name }}</h1>
+      <p class="muted">
+        {{ pet.species }} · {{ pet.breed || "Breed unknown" }}
+      </p>
+      <small>Patient #{{ pet.id.slice(0, 8) }}</small>
+      <div class="bio">
+        <div>
+          <small>Age</small><b>{{ age() }}</b>
+        </div>
+        <div>
+          <small>Weight</small
+          ><b>{{ pet.weightKg ? pet.weightKg + " kg" : "Unknown" }}</b>
+        </div>
+        <div><small>Sex</small>{{ pet.sex || "Unknown" }}</div>
+        <div><small>Microchip</small>{{ pet.microchip || "Unrecorded" }}</div>
+      </div>
+      @for (alert of pet.alerts; track $index) {
+        <div class="notice warning">{{ alert }}</div>
+      }
+      <div class="bio-line">
+        <small><v-icon name="user" /> Owner</small
+        ><a routerLink="/registry" [queryParams]="{ owner: pet.ownerId }"
+          ><b>{{ pet.ownerName }} →</b></a
+        >
+        <p>{{ pet.phone || "No phone recorded" }}</p>
+      </div>
+      <div class="bio-line">
+        <small><v-icon name="heart" /> Latest vaccination record</small>
+        @if (vaccine(); as v) {
+          <b>{{ v.data["care_item"] }}</b>
+          <p>{{ label(v.status) }}</p>
+        } @else {
+          No vaccination in recent history
+        }
+        @if (ws.clinical()) {
+          <a
+            class="link-button"
+            routerLink="/modules"
+            [queryParams]="{
+              module: 'preventive_care',
+              patient: pet.id,
+              create: 1,
+            }"
+            >+ Preventive care</a
+          >
+        }
+      </div>
+    </aside>
+    <section>
+      @if (pet.admissionId) {
+        <div class="stay-banner">
+          <div>
+            <small>Current stay</small>
+            <h3>{{ pet.ward }} · {{ pet.bed || "Unassigned" }}</h3>
+          </div>
+          <button class="button" (click)="stay.set(pet.admissionId)">
+            Open inpatient record →
+          </button>
+        </div>
+      } @else if (ws.canRegister()) {
+        <div class="stay-banner">
+          <strong>No active hospital stay</strong
+          ><a
+            class="button"
+            routerLink="/whiteboard"
+            [queryParams]="{ admit: pet.id }"
+            >Admit patient</a
+          >
+        </div>
+      }
+      <div class="panel history">
+        <div class="panel-header">
+          <h2>Patient timeline</h2>
+          <div class="segmented">
+            @for (
+              tab of ["All", "Visits", "Hospital", "Prevention"];
+              track tab
+            ) {
+              <button
+                [class.chosen]="section() === tab"
+                (click)="section.set(tab)"
+              >
+                {{ tab }}
+              </button>
+            }
+          </div>
+        </div>
+        @if (c.more) {
+          <div class="notice warning">Showing the 200 most recent events.</div>
+        }
+        @for (e of entries(); track $index) {
+          <div class="history-item">
+            <div class="history-dot">
+              <v-icon
+                [name]="
+                  e.stay
+                    ? 'bed'
+                    : e.record?.moduleId === 'appointments'
+                      ? 'today'
+                      : 'file'
+                "
+              />
+            </div>
+            <div>
+              <small>{{ format(e.at) }} · {{ label(e.kind) }}</small>
+              <h3>{{ e.title }}</h3>
+              <p>{{ label(e.detail) }}</p>
+              @if (e.workId) {
+                <a
+                  class="link-button"
+                  [routerLink]="['/work', e.kind]"
+                  [queryParams]="{ record: e.workId, visit: e.visitId || null }"
+                  >Review {{ label(e.kind) }} →</a
+                >
+              } @else if (e.record; as r) {
+                @if (
+                  r.moduleId === "appointments" &&
+                  ["arrived", "completed"].includes(r.status) &&
+                  ws.visitPage()
+                ) {
+                  <a
+                    class="link-button"
+                    [routerLink]="['/work', ws.visitPage()]"
+                    [queryParams]="{ visit: r.id }"
+                    >Visit workspace →</a
+                  >
+                }
+                @if (r.data["chief_complaint"]) {
+                  <p>{{ r.data["chief_complaint"] }}</p>
+                }
+                <a
+                  class="link-button"
+                  routerLink="/modules"
+                  [queryParams]="{ module: r.moduleId, view: r.id }"
+                  >View record →</a
+                >
+              } @else if (e.stay) {
+                <button class="link-button" (click)="stay.set(e.stay)">
+                  Review stay →
+                </button>
+              }
+            </div>
+          </div>
+        } @empty {
+          <div class="empty-state">
+            <h3>No matching activity yet</h3>
+            <p>Visits and care appear here as you record them.</p>
+          </div>
+        }
+      </div>
+    </section>
+  </div>
+  @if (stay()) {
+    <vet-patient-drawer
+      [admissionId]="stay()"
+      (closed)="stay.set(''); load(pet.id)"
+    />
+  }
+} @else if (!error()) {
+  <div class="loading">Opening patient chart…</div>
+}

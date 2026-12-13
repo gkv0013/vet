@@ -1,0 +1,807 @@
+@if (error()) {
+  <p class="notice danger" role="alert">
+    {{ error() }} <button class="button" (click)="load()">Retry</button>
+  </p>
+}
+@if (form(); as f) {
+  @if (visit(); as v) {
+    <section class="visit-context" aria-label="Current visit">
+      <div class="visit-lead">
+        <div>
+          <small
+            >VISIT {{ v.id.slice(0, 8).toUpperCase() }} · {{ v.status }} ·
+            {{ stamp(v.starts) }}</small
+          >
+          <h2>
+            <a [routerLink]="['/patient', v.patient.id]">{{
+              v.patient.name
+            }}</a>
+            <span>{{ v.patient.species }} · {{ v.patient.ownerName }}</span>
+          </h2>
+          <p>
+            {{ v.service }} · {{ name(v.branch) }} ·
+            {{ name(v.clinician) || "Unassigned" }}
+          </p>
+        </div>
+        <div class="visit-tools">
+          <a routerLink="/today" class="button">Today</a>
+          <a [routerLink]="['/work', kind()]" class="button">All records</a>
+        </div>
+      </div>
+      @if (v.patient.alerts.length) {
+        <p class="visit-alert" role="note">
+          {{ v.patient.alerts.join(" · ") }}
+        </p>
+      }
+      <nav aria-label="Visit steps">
+        @for (step of visitSteps(); track step.key) {
+          <a
+            [routerLink]="['/work', step.key]"
+            [queryParams]="{ visit: v.id }"
+            [attr.aria-current]="step.key === kind() ? 'page' : null"
+          >
+            {{ step.label }} <span>{{ step.count }}</span>
+          </a>
+        }
+      </nav>
+    </section>
+  }
+  <section
+    class="work-head page-heading register-title"
+    [attr.data-module]="navigation.selected().area?.id"
+  >
+    <div class="register-lead">
+      <span class="module-emblem"
+        ><v-icon [name]="navigation.selected().area?.icon ?? 'file'"
+      /></span>
+      <div>
+        <h1>{{ f.title }}</h1>
+        <p>{{ description() }}</p>
+      </div>
+    </div>
+    <div class="heading-actions">
+      @if (viewOnly()) {
+        <span class="view-only"><v-icon name="lock" />View only</span>
+      }
+      <button
+        type="button"
+        class="button"
+        (click)="load()"
+        [disabled]="busy()"
+        aria-label="Refresh"
+      >
+        <v-icon name="refresh" /> Refresh
+      </button>
+      @if (visit() && kind() === "encounter" ? encounter() : null; as note) {
+        <button type="button" class="button primary" (click)="review(note)">
+          Review note
+        </button>
+      } @else if (canAdd()) {
+        <button
+          type="button"
+          class="button primary"
+          (click)="open()"
+          [disabled]="busy()"
+        >
+          <v-icon name="plus" />{{ actionTitle() }}
+        </button>
+      }
+    </div>
+  </section>
+  @if (
+    !visit() &&
+    (links().length ||
+      ["invoice", "rate", "slots", "shift", "block", "queue"].includes(kind()))
+  ) {
+    <nav class="related" aria-label="Related pages">
+      @for (k of links(); track $index) {
+        <a [routerLink]="['/work', k]"
+          >{{ store()!.forms[k].title }} <v-icon name="chevron"
+        /></a>
+      }
+      @if (kind() === "rate" || kind() === "invoice") {
+        <a routerLink="/masters/tariffs"
+          >Base tariffs <v-icon name="chevron"
+        /></a>
+      }
+      @if (["slots", "shift", "block", "queue"].includes(kind())) {
+        <a routerLink="/today">Today <v-icon name="chevron" /></a>
+      }
+    </nav>
+  }
+  @if (success()) {
+    <div class="notice quiet" role="status">{{ success() }}</div>
+  }
+  @if (code()) {
+    <div class="notice warning">
+      <strong
+        >Give this code only to the verified owner. It appears once.</strong
+      >
+      <p class="access">{{ code() }}</p>
+      <button class="button" (click)="code.set('')">Hide code</button>
+    </div>
+  }
+  <section class="workspace-list panel">
+    <div class="filters">
+      @if (kind() !== "report") {
+        <input
+          type="search"
+          [ngModel]="query()"
+          (ngModelChange)="query.set($event)"
+          aria-label="Search records"
+          placeholder="Search records"
+        />
+      }
+      @if (!visit() && kind() !== "branch") {
+        <select
+          aria-label="Filter by branch"
+          [ngModel]="branch()"
+          (ngModelChange)="branch.set($event)"
+        >
+          <option value="">All branches</option>
+          @for (b of sites(); track b.id) {
+            <option [value]="b.id">{{ b.name }}</option>
+          }
+        </select>
+      }
+      @if (states().length) {
+        <select
+          aria-label="Filter by status"
+          [ngModel]="status()"
+          (ngModelChange)="status.set($event)"
+        >
+          <option value="">All statuses</option>
+          @for (state of states(); track $index) {
+            <option [value]="state">{{ state }}</option>
+          }
+        </select>
+      }
+      @if (["slots", "report", "journal"].includes(kind())) {
+        <label
+          >{{ kind() === "slots" ? "Visit day" : "Posting date"
+          }}<input
+            type="date"
+            [ngModel]="day()"
+            (ngModelChange)="day.set($event); kind() === 'slots' && load()"
+        /></label>
+      }
+      @if (busy()) {
+        <span role="status">Updating…</span>
+      }
+    </div>
+    @switch (kind()) {
+      @case ("slots") {
+        <div class="slot-grid">
+          @for (x of openings(); track $index) {
+            <a class="slot" routerLink="/modules" [queryParams]="booking(x)"
+              ><small>{{ name(x.branch) }} · {{ x.minutes }} min</small
+              ><strong>{{ stamp(x.starts) }}</strong
+              ><span>{{ name(x.provider) }} {{ x.resource }}</span
+              ><span class="go">Book appointment →</span></a
+            >
+          } @empty {
+            <p class="empty">
+              No open slots on this day. Check the date, doctor shifts and
+              closures.
+            </p>
+          }
+        </div>
+      }
+      @case ("report") {
+        <div class="cards">
+          @for (g of report(); track g.currency) {
+            <article>
+              <h2>{{ g.currency }} · {{ day() || "All posting dates" }}</h2>
+              <dl>
+                <dt>Billed</dt>
+                <dd>{{ money(g.billed, g.currency) }}</dd>
+                <dt>Allocated to invoices</dt>
+                <dd>{{ money(g.received, g.currency) }}</dd>
+                <dt>Refunds</dt>
+                <dd>{{ money(g.refund, g.currency) }}</dd>
+                <dt>Outstanding now · all dates</dt>
+                <dd>{{ money(g.due, g.currency) }}</dd>
+              </dl>
+            </article>
+          } @empty {
+            <p class="empty">No posted amounts or open invoices.</p>
+          }
+        </div>
+      }
+      @case ("journal") {
+        <div class="scroll">
+          <table class="operation-table">
+            <thead>
+              <tr>
+                <th>Posted</th>
+                <th>Reference</th>
+                <th>Debit</th>
+                <th>Credit</th>
+                <th>Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (j of journal(); track j.id) {
+                <tr>
+                  <td data-column="Posted">{{ stamp(j.created) }}</td>
+                  <td data-column="Reference">
+                    {{ name(j.sourceId) }}<small>{{ name(j.branch) }}</small>
+                  </td>
+                  <td data-column="Debit">{{ j.debit }}</td>
+                  <td data-column="Credit">{{ j.credit }}</td>
+                  <td data-column="Amount">
+                    {{ money(j.amount, j.currency) }}
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5" class="empty">
+                    No journal entries for these filters.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      @case ("balance") {
+        <div class="scroll">
+          <table class="operation-table">
+            <thead>
+              <tr>
+                <th>Batch</th>
+                <th>Item</th>
+                <th>Site</th>
+                <th>Expiry</th>
+                <th>On hand</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (b of stock(); track $index) {
+                <tr>
+                  <td data-column="Batch">
+                    <button class="link" (click)="review(b.row)">
+                      {{ b.row.label }}
+                    </button>
+                  </td>
+                  <td data-column="Item">
+                    {{ name(b.row.detail["product"]) }}
+                  </td>
+                  <td data-column="Site">{{ name(b.branch) }}</td>
+                  <td data-column="Expiry">{{ b.row.detail["through"] }}</td>
+                  <td data-column="On hand">{{ b.available }}</td>
+                  <td data-column="Status">
+                    {{
+                      name(b.row.detail["through"]) < today
+                        ? "Expired"
+                        : b.row.state
+                    }}
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6" class="empty">
+                    Receive a purchase order to see a batch here.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      @default {
+        <div class="scroll">
+          <table class="operation-table">
+            <thead>
+              <tr>
+                <th>Reference · {{ list().length }}</th>
+                <th>Branch & team</th>
+                <th>When</th>
+                <th>Details</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of list(); track r.id) {
+                <tr>
+                  <td data-column="Reference">
+                    <button class="link" (click)="review(r)">
+                      {{ r.label }}
+                    </button>
+                    @if (r.patientName) {
+                      <small>{{ r.patientName }}</small>
+                    }
+                  </td>
+                  <td data-column="Branch & team">
+                    {{ name(r.branch) }}<small>{{ r.providerName }}</small>
+                  </td>
+                  <td data-column="When">
+                    {{ stamp(r.starts || r.created) }}
+                    @if (r.ends) {
+                      <small>Until {{ stamp(r.ends) }}</small>
+                    }
+                  </td>
+                  <td data-column="Details">
+                    @if (r.amount !== null) {
+                      <b>{{ money(r.amount, r.currency) }}</b>
+                      @if (
+                        r.kind === "invoice" &&
+                        ["issued", "partial"].includes(r.state)
+                      ) {
+                        <small>Due {{ money(remaining(r), r.currency) }}</small>
+                      }
+                    }
+                    @if (r.quantity !== null) {
+                      <small>Quantity {{ r.quantity }}</small>
+                    }
+                    @if (r.ref) {
+                      <small>{{ name(r.ref) }}</small>
+                    }
+                    @if (r.detail["priority"]) {
+                      <strong>{{ r.detail["priority"] }}</strong>
+                    }
+                    @if (r.detail["through"]) {
+                      <small [class.due]="name(r.detail['through']) <= today">{{
+                        r.detail["through"]
+                      }}</small>
+                    }
+                    @if (
+                      r.detail["base"] ||
+                      r.detail["product"] ||
+                      r.detail["resource"]
+                    ) {
+                      <small>{{
+                        name(
+                          r.detail["base"] ||
+                            r.detail["product"] ||
+                            r.detail["resource"]
+                        )
+                      }}</small>
+                    }
+                  </td>
+                  <td data-column="Status">
+                    <span
+                      class="state"
+                      [class.closed]="
+                        [
+                          'cancelled',
+                          'withdrawn',
+                          'failed',
+                          'inactive',
+                          'recalled',
+                          'denied',
+                        ].includes(r.state)
+                      "
+                      >{{ r.state }}</span
+                    >
+                  </td>
+                  <td data-column="Action">
+                    <div class="work-actions">
+                      @if (
+                        !visit() &&
+                        visitId(r) &&
+                        r.state !== "cancelled" &&
+                        ws.visitPage() &&
+                        store()?.forms?.[ws.visitPage()!]
+                      ) {
+                        <a
+                          class="button"
+                          [routerLink]="['/work', ws.visitPage()]"
+                          [queryParams]="{ visit: visitId(r) }"
+                          >Open visit</a
+                        >
+                      }
+                      @for (m of moves(r); track m.to) {
+                        <button class="button" (click)="review(r, m)">
+                          {{ m.label }}
+                        </button>
+                      } @empty {
+                        <button class="button" (click)="review(r)">
+                          Details
+                        </button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6" class="empty">
+                    <div class="empty-state">
+                      <div class="file-empty">
+                        <v-icon
+                          [name]="navigation.selected().area?.icon ?? 'file'"
+                        />
+                      </div>
+                      @if (query() || status() || branch()) {
+                        <h3>No matching records</h3>
+                        <button
+                          class="button small"
+                          (click)="
+                            status.set(''); query.set(''); branch.set('')
+                          "
+                        >
+                          Clear filters
+                        </button>
+                      } @else {
+                        <h3>
+                          {{
+                            visit()
+                              ? "No records for this visit"
+                              : "No records yet"
+                          }}
+                        </h3>
+                        @if (canAdd()) {
+                          <button
+                            type="button"
+                            class="link-button"
+                            (click)="open()"
+                            [disabled]="busy()"
+                          >
+                            {{ actionTitle() }} →
+                          </button>
+                        } @else if (kind() === "earning") {
+                          <p>
+                            Eligible invoice and receipt transactions will
+                            appear here.
+                          </p>
+                        } @else {
+                          <p>
+                            Records will appear here when your team adds them.
+                          </p>
+                        }
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  </section>
+
+  @if (editing()) {
+    <vet-modal (closed)="close()">
+      <div class="dialog-header">
+        <div>
+          <h2>{{ actionTitle() }}</h2>
+          <p>
+            {{ f.title }} · {{ zone }}
+            @if (visit(); as v) {
+              · {{ v.patient.name }} · #{{ v.id.slice(0, 8) }}
+            }
+          </p>
+        </div>
+        <button
+          class="close"
+          type="button"
+          aria-label="Close"
+          (click)="close()"
+        >
+          ×
+        </button>
+      </div>
+      <form [apiIssues]="fieldError()" class="dialog-body" (ngSubmit)="save()">
+        <div class="editor-hint">
+          <p class="muted">{{ f.hint }}</p>
+          @if (hasLists()) {
+            <button
+              type="button"
+              class="link-button"
+              [disabled]="busy() || saving()"
+              (click)="load()"
+            >
+              <v-icon name="refresh" />
+              {{ busy() ? "Updating…" : "Refresh choices" }}
+            </button>
+          }
+        </div>
+        @if (error()) {
+          <div class="notice danger" role="alert">{{ error() }}</div>
+        }
+        <div class="fields">
+          @for (field of f.fields; track field.key) {
+            @if (
+              visit() && (field.key === "patient" || field.key === "branch")
+            ) {
+              <div>
+                <strong>{{ field.label }}</strong>
+                <p>
+                  {{
+                    field.key === "branch"
+                      ? name(visit()!.branch)
+                      : visit()!.patient.name
+                  }}
+                </p>
+              </div>
+            } @else if (showField(field)) {
+              @if (["vet", "patient", "staff", "owner"].includes(field.type)) {
+                <v-lookup
+                  [kind]="
+                    field.type === 'patient'
+                      ? 'patient'
+                      : field.type === 'owner'
+                        ? 'owner'
+                        : 'staff'
+                  "
+                  [caption]="field.label"
+                  [value]="draft[field.key] || ''"
+                  [staffRole]="field.type === 'vet' ? 'vet' : ''"
+                  [required]="isRequired(field)"
+                  (chosen)="set(field.key, $event?.id || '')"
+                />
+              } @else if (field.type === "lines") {
+                <fieldset class="full">
+                  <legend>Services</legend>
+                  @for (line of lines; track line; let i = $index) {
+                    <div class="bill-line">
+                      <label
+                        >Base tariff<select
+                          [name]="'tariff' + i"
+                          [(ngModel)]="line.tariff"
+                          required
+                        >
+                          <option value="">Choose a tariff</option>
+                          @for (opt of options("#tariffs"); track opt.id) {
+                            <option [value]="opt.id">{{ opt.name }}</option>
+                          }
+                        </select></label
+                      >
+                      <label
+                        >Units<input
+                          type="number"
+                          min="1"
+                          max="9999"
+                          [name]="'qty' + i"
+                          [(ngModel)]="line.qty"
+                          required
+                      /></label>
+                      <button
+                        type="button"
+                        class="button"
+                        aria-label="Remove service"
+                        [disabled]="lines.length === 1"
+                        (click)="lines.splice(i, 1)"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  }
+                  @if (!options("#tariffs").length) {
+                    <a
+                      routerLink="/masters/tariffs"
+                      target="_blank"
+                      rel="noopener"
+                      >Configure a tariff first</a
+                    >
+                  }
+                  <button
+                    type="button"
+                    class="button"
+                    [disabled]="lines.length >= 50"
+                    (click)="addLine()"
+                  >
+                    + Add service
+                  </button>
+                </fieldset>
+              } @else {
+                <label [class.full]="field.type === 'memo'"
+                  >{{ field.label }}{{ isRequired(field) ? " *" : "" }}
+                  @if (choices(field)) {
+                    <select
+                      [attr.data-field]="field.key"
+                      [name]="field.key"
+                      [required]="isRequired(field)"
+                      [ngModel]="draft[field.key] || ''"
+                      (ngModelChange)="set(field.key, $event)"
+                    >
+                      <option value="">Choose…</option>
+                      @for (opt of options(field.type); track opt.id) {
+                        <option [value]="opt.id">{{ opt.name }}</option>
+                      }
+                    </select>
+                    @if (!options(field.type).length) {
+                      @if (field.type.startsWith("#")) {
+                        <a
+                          target="_blank"
+                          rel="noopener"
+                          [routerLink]="['/masters', field.type.slice(1)]"
+                          >View master list</a
+                        >
+                      } @else {
+                        <small
+                          >No eligible records.
+                          @for (source of sources(field); track source) {
+                            <a
+                              [routerLink]="['/work', source]"
+                              target="_blank"
+                              rel="noopener"
+                              >Open {{ store()!.forms[source].title }} ↗</a
+                            >
+                          }
+                        </small>
+                      }
+                    }
+                  } @else if (field.type === "memo") {
+                    <textarea
+                      rows="4"
+                      maxlength="8000"
+                      [attr.data-field]="field.key"
+                      [name]="field.key"
+                      [required]="isRequired(field)"
+                      [(ngModel)]="draft[field.key]"
+                    ></textarea>
+                  } @else {
+                    <input
+                      [type]="inputType(field.type)"
+                      [attr.data-field]="field.key"
+                      [name]="field.key"
+                      [required]="isRequired(field)"
+                      [attr.inputmode]="
+                        ['money', 'positive'].includes(field.type)
+                          ? 'decimal'
+                          : null
+                      "
+                      [(ngModel)]="draft[field.key]"
+                      autocomplete="off"
+                    />
+                  }
+                </label>
+              }
+            }
+          }
+        </div>
+        @if (editorError()) {
+          <p class="notice danger" role="alert">{{ editorError() }}</p>
+        }
+        <div class="form-actions">
+          <button
+            type="button"
+            class="button"
+            [disabled]="saving()"
+            (click)="close()"
+          >
+            Cancel</button
+          ><button class="button primary" type="submit" [disabled]="saving()">
+            {{
+              saving()
+                ? "Saving…"
+                : kind() === "invoice"
+                  ? "Calculate quote"
+                  : "Save"
+            }}
+          </button>
+        </div>
+      </form></vet-modal
+    >
+  }
+  @if (selected(); as r) {
+    <vet-modal (closed)="close()">
+      <div class="dialog-header">
+        <h2>{{ r.label }}</h2>
+        <button
+          class="close"
+          type="button"
+          aria-label="Close"
+          (click)="close()"
+        >
+          ×
+        </button>
+      </div>
+      <div class="dialog-body">
+        <div class="summary">
+          <span>{{ name(r.branch) }} · {{ r.state }}</span>
+          <h3>{{ r.patientName }} {{ r.providerName }}</h3>
+          @if (r.amount !== null) {
+            <strong>{{ money(r.amount, r.currency) }}</strong>
+          }
+          <small
+            >{{ stamp(r.starts || r.created) }}
+            {{ r.ends ? " – " + stamp(r.ends) : "" }}</small
+          >
+        </div>
+        @if (r.kind === "invoice") {
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Service</th>
+                  <th>Qty</th>
+                  <th>Rate</th>
+                  <th>Discount</th>
+                  <th>Tax</th>
+                  <th>Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (l of billLines(r); track $index) {
+                  <tr>
+                    <td>{{ l.name }}</td>
+                    <td>{{ l.qty }}</td>
+                    <td>{{ l.price }}</td>
+                    <td>{{ l.discount }}</td>
+                    <td>{{ l.tax }}</td>
+                    <td>{{ l.total }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        <dl>
+          @for (pair of detail(r); track $index) {
+            <dt>{{ pair.key }}</dt>
+            <dd>{{ pair.value }}</dd>
+          }
+        </dl>
+        @if (r.detail["link"]) {
+          <a [href]="r.detail['link']" target="_blank" rel="noopener noreferrer"
+            >Open external record</a
+          >
+        }
+        @if (action(); as m) {
+          <div class="notice warning">
+            Confirm “{{ m.label }}” for {{ r.label }}. This will be recorded in
+            the history.
+          </div>
+        } @else {
+          @if (
+            visitId(r) &&
+            ws.visitPage() &&
+            store()?.forms?.[ws.visitPage()!] &&
+            !visit() &&
+            r.state !== "cancelled"
+          ) {
+            <a
+              [routerLink]="['/work', ws.visitPage()]"
+              [queryParams]="{ visit: visitId(r) }"
+              >Open linked visit →</a
+            >
+          }
+          <details>
+            <summary>History · {{ history().length }}</summary>
+            @for (h of history(); track $index) {
+              <p>{{ stamp(h.at) }} · {{ h.actor }} · {{ h.state }}</p>
+            }
+          </details>
+        }
+        @if (editorError()) {
+          <p class="notice danger" role="alert">{{ editorError() }}</p>
+        }
+        <div class="form-actions">
+          <button
+            type="button"
+            class="button"
+            [disabled]="saving()"
+            (click)="close()"
+          >
+            Close
+          </button>
+          @if (action(); as m) {
+            <button
+              class="button primary"
+              (click)="save()"
+              [disabled]="saving()"
+            >
+              {{ saving() ? "Saving…" : m.label }}
+            </button>
+          } @else {
+            <button type="button" class="button" (click)="print()">
+              Print
+            </button>
+            @for (m of moves(r); track m.to) {
+              <button class="button primary" (click)="review(r, m)">
+                {{ m.label }}
+              </button>
+            }
+          }
+        </div>
+      </div></vet-modal
+    >
+  }
+} @else if (busy()) {
+  <div role="status">Loading clinic workspace…</div>
+}

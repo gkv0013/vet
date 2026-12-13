@@ -1,0 +1,26 @@
+{
+  "suite": "restart-persistence",
+  "successful": true,
+  "testsRun": 1,
+  "checks": [
+    "Owners, animals, active admissions and discharged follow-up content hashes match across restart"
+  ],
+  "before": {
+    "sha256": "2339f6b9955946a94cb9e8080d43d0a578c33214af08796dcfd5afacd90f879c",
+    "counts": {
+      "owners": 37,
+      "animals": 32,
+      "whiteboard": 24,
+      "follow-ups": 4
+    }
+  },
+  "after": {
+    "sha256": "2339f6b9955946a94cb9e8080d43d0a578c33214af08796dcfd5afacd90f879c",
+    "counts": {
+      "owners": 37,
+      "animals": 32,
+      "whiteboard": 24,
+      "follow-ups": 4
+    }
+  }
+}

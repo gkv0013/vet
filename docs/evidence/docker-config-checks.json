@@ -1,0 +1,12 @@
+{
+  "scope": "Resolved Compose configuration checks only; no Docker daemon used.",
+  "checks": {
+    "five_services": true,
+    "postgres_final_tcp_readiness": true,
+    "web_loopback_only": true,
+    "database_not_host_published": true,
+    "runtime_waits_successful_migration": true,
+    "windows_launcher_crlf": true,
+    "postgres_init_lf_only": true
+  }
+}

@@ -1,0 +1,180 @@
+{
+  "suite": "veterinary-api-integration",
+  "finishedAt": "2026-12-12T21:31:55.256166Z",
+  "successful": true,
+  "testsRun": 29,
+  "subtestsRun": 136,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 1,
+  "durationSeconds": 7.155,
+  "recordPrefix": "it_20261212T213148_dde5a1d9",
+  "createdFixtureCounts": {
+    "owners": 30,
+    "animals": 27,
+    "admissions": 24,
+    "tasks": 11,
+    "results": 7,
+    "module_records": 60
+  },
+  "notes": [
+    "Unique fictional fixtures are retained for audit; no destructive cleanup.",
+    "A skipped direct DB test does not count as verified RLS."
+  ],
+  "additionalVerificationRequired": [
+    {
+      "id": "handover_same_display_name_distinct_users",
+      "status": "requires_privileged_test_fixture",
+      "reason": "The API deliberately has no command to create real staff accounts; users_permissions is documentation only.",
+      "procedure": "In a disposable database, provision two active nurse/vet accounts in one tenant with identical display names and distinct UUIDs/emails. Assign handover to the first UUID. Verify the second user receives 403 on acceptance, the first succeeds, and name changes do not reassign responsibility. Restore the fixture afterwards."
+    }
+  ],
+  "tests": [
+    {
+      "test": "__main__.ApiIntegrationTests.test_001_session_cookie_authentication_and_logout",
+      "status": "passed",
+      "durationSeconds": 0.4391
+    },
+    {
+      "test": "__main__.ApiIntegrationTests.test_002_csrf_rejects_missing_wrong_and_other_session_values",
+      "status": "passed",
+      "durationSeconds": 0.0092
+    },
+    {
+      "test": "__main__.ApiIntegrationTests.test_003_command_requires_uuid_key_and_rejects_tenant_injection",
+      "status": "passed",
+      "durationSeconds": 0.0057
+    },
+    {
+      "test": "__main__.ApiIntegrationTests.test_010_owner_animal_and_unassigned_admission_remain_visible",
+      "status": "passed",
+      "durationSeconds": 0.0405
+    },
+    {
+      "test": "__main__.ApiIntegrationTests.test_011_cross_tenant_lists_details_and_foreign_keys_are_isolated",
+      "status": "passed",
+      "durationSeconds": 0.0846
+    },
+    {
+      "test": "__main__.ApiIntegrationTests.test_012_duplicate_active_animal_and_case_insensitive_bed_are_rejected",
+      "status": "passed",
+      "durationSeconds": 0.0592
+    },
+    {
+      "test": "__main__.ApiIntegrationTests.test_013_admission_versions_block_lost_updates_and_direct_departure",
+      "status": "passed",
+      "durationSeconds": 0.022
+    },
+    {
+      "test": "__main__.ApiIntegrationTests.test_014_concurrent_admission_updates_have_one_winner",
+      "status": "passed",
+      "durationSeconds": 0.0457
+    },
+    {
+      "test": "__main__.ApiIntegrationTests.test_015_malformed_animal_birth_dates_are_rejected_without_silent_data_loss",
+      "status": "passed",
+      "durationSeconds": 0.0211
+    },
+    {
+      "test": "__main__.ApiIntegrationTests.test_016_birth_dates_use_the_authenticated_clinics_calendar_date",
+      "status": "passed",
+      "durationSeconds": 0.046
+    },
+    {
+      "test": "__main__.ApiIntegrationTests.test_020_only_veterinarian_can_assess_clinical_condition",
+      "status": "passed",
+      "durationSeconds": 0.0278
+    },
+    {
+      "test": "__main__.ApiIntegrationTests.test_021_medication_order_permission_and_explicit_recurrence",
+      "status": "passed",
+      "durationSeconds": 0.062
+    },
+    {
+      "test": "__main__.ApiIntegrationTests.test_022_care_completion_is_idempotent_and_does_not_change_condition",
+      "status": "passed",
+      "durationSeconds": 0.0661
+    },
+    {
+      "test": "__main__.ApiIntegrationTests.test_023_care_exceptions_require_reason_and_actual_time_is_validated",
+      "status": "passed",
+      "durationSeconds": 0.1737
+    },
+    {
+      "test": "__main__.ApiIntegrationTests.test_024_nonclinical_roles_cannot_record_care_outcomes",
+      "status": "passed",
+      "durationSeconds": 0.0573
+    },
+    {
+      "test": "__main__.ApiIntegrationTests.test_025_idempotency_is_scoped_to_request_operation_and_tenant",
+      "status": "passed",
+      "durationSeconds": 0.0175
+    },
+    {
+      "test": "__main__.ApiIntegrationTests.test_030_result_lifecycle_requires_veterinary_review",
+      "status": "passed",
+      "durationSeconds": 0.057
+    },
+    {
+      "test": "__main__.ApiIntegrationTests.test_040_handover_acceptance_belongs_to_designated_recipient",
+      "status": "passed",
+      "durationSeconds": 0.0466
+    },
+    {
+      "test": "__main__.ApiIntegrationTests.test_041_discharge_checklist_does_not_depart_or_grant_medical_authority",
+      "status": "passed",
+      "durationSeconds": 0.0449
+    },
+    {
+      "test": "__main__.ApiIntegrationTests.test_042_departure_preserves_pending_results_and_scheduled_followup",
+      "status": "passed",
+      "durationSeconds": 0.1329
+    },
+    {
+      "test": "__main__.ApiIntegrationTests.test_043_routine_departure_blocks_overdue_care_and_unowned_results",
+      "status": "passed",
+      "durationSeconds": 0.0657
+    },
+    {
+      "test": "__main__.ApiIntegrationTests.test_044_exceptional_departure_is_vet_only_and_preserves_unresolved_work",
+      "status": "passed",
+      "durationSeconds": 0.2645
+    },
+    {
+      "test": "__main__.ApiIntegrationTests.test_050_all_sixty_catalog_modules_create_read_update_and_validate",
+      "status": "passed",
+      "durationSeconds": 1.0002
+    },
+    {
+      "test": "__main__.ApiIntegrationTests.test_051_register_schema_rejects_wrong_types_and_invalid_options",
+      "status": "passed",
+      "durationSeconds": 0.0081
+    },
+    {
+      "test": "__main__.ApiIntegrationTests.test_052_register_tenant_role_and_module_boundaries",
+      "status": "passed",
+      "durationSeconds": 0.017
+    },
+    {
+      "test": "__main__.ApiIntegrationTests.test_053_generic_registers_do_not_change_canonical_clinical_records",
+      "status": "passed",
+      "durationSeconds": 0.0381
+    },
+    {
+      "test": "__main__.ApiIntegrationTests.test_060_audit_is_attributable_tenant_scoped_and_read_only",
+      "status": "passed",
+      "durationSeconds": 0.0275
+    },
+    {
+      "test": "__main__.ApiIntegrationTests.test_061_health_is_public_and_operational_status_does_not_claim_integrations",
+      "status": "passed",
+      "durationSeconds": 0.0055
+    },
+    {
+      "test": "__main__.ApiIntegrationTests.test_090_database_rls_with_restricted_connection_if_psycopg_available",
+      "status": "skipped",
+      "durationSeconds": 0.0002,
+      "detail": "Optional psycopg is unavailable; parent must verify direct database RLS separately."
+    }
+  ]
+}

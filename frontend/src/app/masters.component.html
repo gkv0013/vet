@@ -1,0 +1,340 @@
+@if (!kind()) {
+  <v-module-directory />
+} @else if (list(); as def) {
+  <div class="page-heading">
+    <div class="master-title">
+      <span class="module-emblem"><v-icon name="layers" /></span>
+      <div>
+        <h1>{{ def.title }}</h1>
+        <p>
+          {{ activeCount() }} active
+          @if (admin()) {
+            · {{ rows().length - activeCount() }} inactive
+          } @else {
+            · View only
+          }
+        </p>
+      </div>
+    </div>
+    <div class="heading-actions">
+      <button
+        type="button"
+        class="button"
+        [disabled]="loading()"
+        (click)="load()"
+      >
+        <v-icon name="refresh" />Refresh
+      </button>
+      @if (admin()) {
+        <button
+          type="button"
+          class="button primary"
+          [disabled]="loading() || !!error()"
+          (click)="open()"
+        >
+          <v-icon name="plus" />Add {{ def.singular }}
+        </button>
+      }
+    </div>
+  </div>
+  @if (feedback()) {
+    <p role="status" class="notice success">{{ feedback() }}</p>
+  }
+  @if (error()) {
+    <p role="alert" class="notice danger">
+      {{ error() }} <button class="button" (click)="load()">Try again</button>
+    </p>
+  } @else {
+    <section class="panel master-panel" [attr.aria-label]="def.title">
+      <div class="master-tools">
+        <label class="menu-search"
+          ><v-icon name="search" /><input
+            type="search"
+            aria-label="Search entries"
+            placeholder="Search by code, name or notes"
+            [value]="query()"
+            (input)="query.set($any($event.target).value); page.set(0)"
+        /></label>
+        @if (admin()) {
+          <div class="master-filter" role="group" aria-label="Filter by status">
+            @for (s of ["all", "active", "inactive"]; track s) {
+              <button
+                type="button"
+                [attr.aria-pressed]="status() === s"
+                (click)="status.set(s); page.set(0)"
+              >
+                {{ s }}
+              </button>
+            }
+          </div>
+        }
+      </div>
+      @if (loading()) {
+        <p class="empty-state" role="status">Loading {{ def.title }}…</p>
+      } @else if (!filtered().length) {
+        <div class="empty-state">
+          @if (query() || status() !== "all") {
+            <h2>No matching entries</h2>
+            <button type="button" class="button" (click)="resetFilters()">
+              Clear filters
+            </button>
+          } @else {
+            <span class="module-emblem"><v-icon name="layers" /></span>
+            <h2>No entries yet</h2>
+            <p>
+              {{
+                admin()
+                  ? "Add the first " + def.singular + " for this clinic."
+                  : "A clinic administrator can add entries here."
+              }}
+            </p>
+          }
+        </div>
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table master-table">
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Name</th>
+                @if (parent(); as p) {
+                  <th>{{ p.singular }}</th>
+                }
+                @if (def.amount) {
+                  <th>
+                    {{
+                      def.amount === "price"
+                        ? "Price (" + api.session()?.tenant?.currency + ")"
+                        : "Rate (%)"
+                    }}
+                  </th>
+                }
+                <th>Status</th>
+                @if (admin()) {
+                  <th>Actions</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of visible(); track row.id) {
+                <tr [attr.data-code]="row.code">
+                  <td data-column="Code">
+                    <span class="master-code">{{ row.code }}</span>
+                  </td>
+                  <td data-column="Name">
+                    <div class="master-name">
+                      @if (def.key === "species" || def.key === "breeds") {
+                        <v-pet
+                          [species]="
+                            def.key === 'species' ? row.name : row.parentName
+                          "
+                        />
+                      }
+                      <div>
+                        <span class="main-value">{{ row.name }}</span>
+                        @if (row.notes) {
+                          <span class="sub-value">{{ row.notes }}</span>
+                        }
+                      </div>
+                    </div>
+                  </td>
+                  @if (parent()) {
+                    <td [attr.data-column]="parent()?.singular">
+                      {{ row.parentName }}
+                    </td>
+                  }
+                  @if (def.amount) {
+                    <td
+                      [attr.data-column]="
+                        def.amount === 'price'
+                          ? api.session()?.tenant?.currency
+                          : 'Percent'
+                      "
+                    >
+                      {{ row.amount?.toFixed(digits()) }}
+                    </td>
+                  }
+                  <td data-column="Status">
+                    <span
+                      class="pill"
+                      [class.green]="row.active"
+                      [class.outline]="!row.active"
+                      >{{ row.active ? "Active" : "Inactive" }}</span
+                    >
+                  </td>
+                  @if (admin()) {
+                    <td data-column="Actions">
+                      <div class="master-actions">
+                        <button
+                          type="button"
+                          class="button"
+                          (click)="open(row)"
+                          [attr.aria-label]="'Edit ' + row.name"
+                        >
+                          Edit</button
+                        ><a
+                          routerLink="/audit"
+                          [queryParams]="{ entity: row.id }"
+                          [attr.aria-label]="'History for ' + row.name"
+                          >History</a
+                        >
+                      </div>
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <footer class="master-pages">
+          <span aria-live="polite"
+            >{{ offset() + 1 }}–{{ offset() + visible().length }} of
+            {{ filtered().length }}</span
+          >
+          @if (filtered().length > size) {
+            <button
+              class="button"
+              type="button"
+              [disabled]="!page()"
+              (click)="page.set(page() - 1)"
+            >
+              Previous
+            </button>
+            <button
+              class="button"
+              type="button"
+              [disabled]="offset() + size >= filtered().length"
+              (click)="page.set(page() + 1)"
+            >
+              Next
+            </button>
+          }
+        </footer>
+      }
+    </section>
+  }
+  @if (draft(); as d) {
+    <vet-modal (closed)="close()">
+      <div class="dialog-header">
+        <h2>{{ editing() ? "Edit" : "Add" }} {{ def.singular }}</h2>
+        <button
+          type="button"
+          class="button"
+          aria-label="Close editor"
+          (click)="close()"
+          [disabled]="saving()"
+        >
+          ×
+        </button>
+      </div>
+      <form [apiIssues]="fieldError()" class="dialog-body" (ngSubmit)="save()">
+        <div class="fields">
+          <label
+            >Code *<input
+              name="code"
+              [(ngModel)]="d.code"
+              maxlength="32"
+              required
+              autocomplete="off"
+          /></label>
+          <label
+            >Name *<input
+              name="name"
+              [(ngModel)]="d.name"
+              maxlength="80"
+              required
+              autocomplete="off"
+          /></label>
+          @if (parent(); as p) {
+            <label [class.full]="!def.amount"
+              ><span class="master-parent">{{ p.singular }} *</span>
+              <select name="parentId" required [(ngModel)]="d.parentId">
+                <option [ngValue]="null">Choose {{ p.singular }}</option>
+                @for (entry of parents(); track entry.id) {
+                  @if (entry.active || entry.id === editing()?.parentId) {
+                    <option [ngValue]="entry.id">
+                      {{ entry.name }}{{ entry.active ? "" : " (inactive)" }}
+                    </option>
+                  }
+                }
+              </select>
+            </label>
+          }
+          @if (def.amount) {
+            <label
+              >{{
+                def.amount === "price"
+                  ? "Price (" + api.session()?.tenant?.currency + ")"
+                  : "Rate (%)"
+              }}
+              *
+              <input
+                type="number"
+                name="amount"
+                [(ngModel)]="d.amount"
+                required
+                [step]="step()"
+                min="0"
+                [max]="def.amount === 'price' ? 9999999999.999 : 100"
+            /></label>
+          }
+          <label class="full"
+            >Notes<textarea
+              name="notes"
+              [(ngModel)]="d.notes"
+              rows="3"
+              maxlength="500"
+              placeholder="Optional details for the team"
+            ></textarea>
+          </label>
+          <label class="check-label full"
+            ><input
+              type="checkbox"
+              name="active"
+              [(ngModel)]="d.active"
+            />Active</label
+          >
+        </div>
+        @if (parent(); as p) {
+          <p class="directory-foot">
+            Missing a {{ p.singular }}?
+            <a [routerLink]="['/masters', p.key]">Manage {{ p.title }}</a>
+          </p>
+        }
+        @if (!d.active) {
+          <p class="notice warning">
+            Inactive entries are hidden from staff and new suggestions. Existing
+            records keep their saved values.
+          </p>
+        }
+        @if (editError()) {
+          <div class="notice danger" role="alert">{{ editError() }}</div>
+        }
+        <div class="form-actions">
+          <button
+            class="button"
+            type="button"
+            [disabled]="saving()"
+            (click)="close()"
+          >
+            Cancel
+          </button>
+          <button class="button primary" [disabled]="saving()" type="submit">
+            {{
+              saving()
+                ? "Saving…"
+                : editing()
+                  ? "Save changes"
+                  : "Save " + def.singular
+            }}
+          </button>
+        </div>
+      </form>
+    </vet-modal>
+  }
+} @else {
+  <div class="empty-state panel">
+    <h1>Unknown master list</h1>
+    <a routerLink="/masters">Browse Masters</a>
+  </div>
+}

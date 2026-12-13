@@ -1,0 +1,100 @@
+<div class="picker">
+  <span class="v-caption">{{ caption() }}{{ required() ? " *" : "" }}</span>
+  @if (value()) {
+    <div class="pick-current">
+      <span>
+        @if (selected(); as x) {
+          <b>{{ x.name }}</b
+          ><small>{{ details(x) }}</small>
+        } @else if (resolving()) {
+          Loading…
+        } @else {
+          <span>{{ error() || "Existing reference" }} · {{ value() }}</span>
+        }
+      </span>
+      <button
+        type="button"
+        class="link-button"
+        (click)="choose(null)"
+        [attr.aria-label]="'Change ' + caption()"
+      >
+        Change
+      </button>
+    </div>
+  } @else {
+    <input
+      type="search"
+      autocomplete="off"
+      [attr.aria-label]="caption()"
+      [attr.aria-expanded]="opened()"
+      [placeholder]="
+        kind() === 'patient'
+          ? 'Pet, owner, phone or chip'
+          : kind() === 'owner'
+            ? 'Owner name or phone'
+            : 'Find a team member'
+      "
+      [value]="search.query()"
+      (focus)="find(search.query())"
+      (click)="!opened() && find(search.query())"
+      (input)="find($any($event.target).value, 0, 180)"
+      (keydown.enter)="enter($event)"
+      (keydown.arrowdown)="
+        $event.preventDefault(); options.querySelector('button')?.focus()
+      "
+    />
+    <div #options [hidden]="!opened()" class="pick-results">
+      @if (opened()) {
+        @if (search.busy()) {
+          <p>Searching…</p>
+        } @else if (search.error()) {
+          <p role="alert">{{ search.error() }}</p>
+        } @else {
+          @for (row of choices(); track row.id) {
+            <button
+              type="button"
+              (mousedown)="$event.preventDefault()"
+              (click)="choose(row)"
+            >
+              <b>{{ row.name }}</b
+              ><small>{{ details(row) }}</small>
+            </button>
+          } @empty {
+            <p>
+              No matching
+              {{
+                kind() === "staff"
+                  ? "staff"
+                  : kind() === "patient"
+                    ? "patients"
+                    : "owners"
+              }}.
+            </p>
+          }
+          @if (search.page() || search.more()) {
+            <div class="row">
+              @if (search.page()) {
+                <button
+                  type="button"
+                  (mousedown)="$event.preventDefault()"
+                  (click)="find(search.query(), search.page() - 1)"
+                >
+                  Previous
+                </button>
+              }
+              @if (search.more()) {
+                <button
+                  type="button"
+                  (mousedown)="$event.preventDefault()"
+                  (click)="find(search.query(), search.page() + 1)"
+                >
+                  Next
+                </button>
+              }
+            </div>
+          }
+        }
+      }
+    </div>
+  }
+</div>

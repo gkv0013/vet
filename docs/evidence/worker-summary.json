@@ -1,0 +1,16 @@
+{
+  "suite": "internal-worker",
+  "successful": true,
+  "testsRun": 3,
+  "eventsCreated": 8,
+  "externalDeliveryTested": false,
+  "initial": "8|0|0|0",
+  "afterConcurrentWorkers": "8|8|1|1",
+  "afterRestart": "8|8|1|1",
+  "checks": [
+    "API changes and internal outbox events persisted",
+    "Two concurrent workers each claim pending events without duplicate processing",
+    "Worker restart leaves processed event attempt counts unchanged"
+  ],
+  "durationSeconds": 9.719
+}

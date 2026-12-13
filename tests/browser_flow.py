@@ -1,0 +1,442 @@
+#!/usr/bin/env python3
+"""Real Chromium journeys against the running Angular + Rust + PostgreSQL stack.
+
+Requires Python Playwright and a browser (`playwright install chromium`).
+Set CHROMIUM_EXECUTABLE when using a system/headless-shell build, plus
+DEMO_PASSWORD and optionally VET_BROWSER_BASE_URL / VET_ARTIFACT_DIR.
+Only fictional records are created. No passwords or session artifacts are saved.
+"""
+from datetime import datetime, timedelta
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import time
+import unittest
+import uuid
+from zoneinfo import ZoneInfo
+
+from playwright.sync_api import sync_playwright, expect
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE = os.environ.get('VET_BROWSER_BASE_URL', 'http://127.0.0.1:4200').rstrip('/')
+OUT = Path(os.environ.get('VET_ARTIFACT_DIR', ROOT / 'test-results'))
+OUT.mkdir(parents=True, exist_ok=True)
+PASSWORD = os.environ.get('DEMO_PASSWORD', '')
+REPORT = {'suite': 'browser-journeys', 'checks': [], 'moduleChecks': None}
+
+
+def browser_path():
+    explicit = os.environ.get('CHROMIUM_EXECUTABLE')
+    if explicit:
+        return explicit
+    local = ROOT.parent / '.tooling/chromium/root/usr/lib/chromium/chromium-headless-shell'
+    return str(local) if local.exists() else None
+
+
+class BrowserJourneys(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not PASSWORD:
+            raise RuntimeError('Supply DEMO_PASSWORD privately before browser testing.')
+        cls.playwright = sync_playwright().start()
+        options = {'headless': True}
+        if browser_path():
+            options['executable_path'] = browser_path()
+        cls.browser = cls.playwright.chromium.launch(**options)
+        REPORT['browserVersion'] = cls.browser.version
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.playwright.stop()
+
+    def setUp(self):
+        self.context = self.browser.new_context(viewport={'width': 1440, 'height': 1000})
+        self.page = self.context.new_page()
+        self.page.set_default_timeout(10000)
+        self.errors = []
+        self.csp_errors = []
+        self.page.on('pageerror', lambda error: self.errors.append(str(error)))
+        self.page.on('console', lambda message: self.csp_errors.append(message.text)
+                     if message.type == 'error' and ('Content Security Policy' in message.text or 'Refused to execute' in message.text) else None)
+        self.prefix = 'UI-' + uuid.uuid4().hex[:7]
+        self.started = time.monotonic()
+
+    def tearDown(self):
+        if any(test is self for test,_ in self._outcome.result.failures+self._outcome.result.errors):
+            try:
+                self.page.screenshot(path=str(OUT/(self._testMethodName+'-failure.png')),full_page=False,timeout=2000)
+            except Exception:
+                pass
+        if self.errors or self.csp_errors:
+            (OUT / (self._testMethodName + '-console.json')).write_text(json.dumps({
+                'pageErrors': self.errors, 'cspErrors': self.csp_errors}, indent=2))
+        REPORT['checks'].append({'name': self._testMethodName,
+                                 'durationSeconds': round(time.monotonic()-self.started, 3),
+                                 'pageErrors': self.errors, 'cspErrors': self.csp_errors})
+        self.context.close()
+
+    def login(self, page=None, email='doctor@demo.vet', tenant='demo'):
+        page = page or self.page
+        page.goto(BASE + '/whiteboard', wait_until='domcontentloaded')
+        page.get_by_label('Clinic code', exact=True).fill(tenant)
+        page.get_by_label('Email', exact=True).fill(email)
+        page.get_by_label('Password', exact=True).fill(PASSWORD)
+        page.get_by_role('button', name='Sign in', exact=True).click()
+        expect(page.get_by_role('heading', name='Inpatient whiteboard', exact=True)).to_be_visible()
+        expect(page.get_by_role('button', name='Rocky', exact=True)).to_be_visible()
+
+    def api(self, method, path, data=None, page=None):
+        page = page or self.page
+        session = page.request.get(BASE + '/api/auth/me')
+        self.assertEqual(session.status, 200)
+        headers = {'X-CSRF-Token': session.json()['csrfToken'], 'Idempotency-Key': str(uuid.uuid4())}
+        response = page.request.fetch(BASE + '/api' + path, method=method, data=data, headers=headers)
+        self.assertIn(response.status, (200, 201, 204), f'{method} {path}: HTTP {response.status}')
+        return response.json() if response.status != 204 else None
+
+    def open_page(self, area, page_id):
+        self.page.locator(f'.module-branch[data-module="{area}"] .branch-head a').click()
+        self.page.locator(f'.directory-group[data-module="{area}"] .menu-page[data-page="{page_id}"]').click()
+
+    def fixture(self):
+        owner = self.api('POST', '/owners', {'name': self.prefix + ' Owner', 'phone': '', 'email': '', 'notes': 'Fictional browser test'})
+        animal = self.api('POST', '/animals', {'ownerId': owner['id'], 'name': self.prefix + ' Patient', 'species': 'Cat', 'alerts': []})
+        return self.api('POST', '/admissions', {'animalId': animal['id'], 'ward': 'Browser validation',
+                   'bed': self.prefix, 'reason': 'Fictional workflow verification', 'attending': 'Dr Maya', 'nurse': 'Nurse Asha'})
+
+    def click_save(self, locator, suffix):
+        with self.page.expect_response(lambda r: r.url.endswith(suffix) and r.request.method in ('POST','PUT','PATCH')) as observed:
+            locator.click()
+        response = observed.value
+        self.assertEqual(response.status, 200, f'Save failed: {suffix}, HTTP {response.status}')
+        # Read committed state through the cookie-sharing request context. This
+        # avoids CDP response-buffer eviction without repeating any mutation.
+        if suffix in ('/api/owners','/api/animals','/api/admissions'):
+            body=response.request.post_data_json
+            path='/api/whiteboard' if suffix=='/api/admissions' else suffix
+            persisted=self.page.request.get(BASE+path)
+            self.assertEqual(persisted.status,200)
+            rows=persisted.json()['patients'] if suffix=='/api/admissions' else persisted.json()
+            matches=[row for row in rows if (row['animalId']==body['animalId']
+                     if suffix=='/api/admissions' else row['name']==body['name'])]
+            self.assertEqual(len(matches),1,'Saved identity must be uniquely discoverable after commit')
+            return matches[0]
+        if suffix=='/discharge':
+            persisted=self.page.request.get(response.url.removesuffix('/discharge'))
+            self.assertEqual(persisted.status,200)
+            return persisted.json()
+        return None
+
+    def assert_clean(self):
+        self.assertEqual(self.errors, [], 'Uncaught browser exceptions')
+        self.assertEqual(self.csp_errors, [], 'Production CSP blocked application code/styles')
+
+    def test_01_production_css_census_filters_and_unknown_condition(self):
+        self.login()
+        self.assertIn(self.page.locator('.app-shell').evaluate('el=>getComputedStyle(el).display'), ['grid','flex'])
+        self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), 1440)
+        self.page.get_by_label('Find patient', exact=True).fill('Simba')
+        expect(self.page.get_by_role('button', name='Simba', exact=True)).to_be_visible()
+        expect(self.page.get_by_text('Assessment needed', exact=True)).to_be_visible()
+        expect(self.page.get_by_role('table').get_by_text('No scheduled care', exact=True)).to_be_visible()
+        expect(self.page.get_by_text('Attending unassigned', exact=True)).to_be_visible()
+        self.page.get_by_label('Find patient', exact=True).fill('does-not-exist-' + self.prefix)
+        expect(self.page.get_by_role('heading', name='No patients match these filters')).to_be_visible()
+        self.page.get_by_role('button', name='Clear all filters', exact=True).click()
+        expect(self.page.get_by_role('button', name='Rocky', exact=True)).to_be_visible()
+        self.page.screenshot(path=str(OUT / 'whiteboard-desktop.png'), full_page=False)
+        self.assert_clean()
+
+    def test_02_complete_clinical_journey_through_browser(self):
+        self.login()
+        self.open_page('reception', 'directory')
+        self.page.get_by_role('button', name='+ Add owner', exact=True).click()
+        dialog = self.page.get_by_role('dialog')
+        owner_name = self.prefix + ' أمينة'
+        dialog.get_by_label('Owner / organization name').fill(owner_name)
+        dialog.get_by_label('Email', exact=True).fill(self.prefix.lower() + '@example.invalid')
+        owner = self.click_save(dialog.get_by_role('button', name='Save owner', exact=True), '/api/owners')
+        expect(dialog).not_to_be_visible()
+        self.page.get_by_role('button', name='+ Register animal', exact=True).click()
+        dialog = self.page.get_by_role('dialog')
+        expect(dialog.locator('.pick-current')).to_contain_text(owner_name)
+        animal_name = self.prefix + ' Nova'
+        dialog.get_by_label('Animal name', exact=True).fill(animal_name)
+        dialog.get_by_label('Species', exact=True).select_option('Cat')
+        dialog.get_by_label('Known alerts, one per line').fill('Fictional handling note')
+        animal = self.click_save(dialog.get_by_role('button', name='Register animal', exact=True), '/api/animals')
+        expect(dialog).not_to_be_visible()
+        self.open_page('inpatient', 'whiteboard')
+        self.page.get_by_role('button', name='+ Admit patient', exact=True).click()
+        dialog = self.page.get_by_role('dialog', name='Admit patient', exact=True)
+        dialog.get_by_label('Registered animal', exact=True).fill(animal_name)
+        dialog.locator('.pick-results button').filter(has_text=animal_name).click()
+        expect(dialog.locator('.pick-current')).to_contain_text(animal_name)
+        dialog.get_by_label('Ward', exact=True).fill('Browser journey')
+        dialog.get_by_label('Cage / bed', exact=True).fill(self.prefix)
+        dialog.get_by_label('Admission reason', exact=True).fill('Fictional admission for interface verification')
+        dialog.get_by_label('Attending veterinarian', exact=True).select_option(label='Dr Maya')
+        dialog.get_by_label('Nurse / technician', exact=True).select_option(label='Nurse Asha')
+        admission = self.click_save(dialog.get_by_role('button', name='Admit patient', exact=True), '/api/admissions')
+        expect(dialog).not_to_be_visible()
+        record = self.page.get_by_role('dialog', name='Inpatient record')
+        expect(record).to_be_visible()
+        expect(record.get_by_text('Not Assessed', exact=True)).to_be_visible()
+        record.get_by_label('Condition', exact=True).select_option('priority_review')
+        record.get_by_label('Assessment note', exact=True).fill('Fictional assessment recorded by veterinarian')
+        self.click_save(record.get_by_role('button', name='Record assessment', exact=True), '/condition')
+        record.get_by_role('button', name='Care', exact=True).click()
+        record.get_by_role('button', name='Schedule care', exact=True).click()
+        record.get_by_label('Care task',exact=True).fill('Fictional comfort observation')
+        record.get_by_label('Kind',exact=True).select_option('observation')
+        due = (datetime.now(ZoneInfo('Asia/Kolkata')) + timedelta(minutes=15)).strftime('%Y-%m-%dT%H:%M')
+        record.get_by_label(re.compile('^First due time')).fill(due)
+        self.click_save(record.get_by_role('button', name='Save care schedule', exact=True), '/tasks')
+        record.get_by_role('button', name='Record outcome', exact=True).click()
+        record.get_by_label('Notes / exception reason', exact=True).fill('Fictional observation completed')
+        self.click_save(record.get_by_role('button', name='Save outcome', exact=True), '/outcome')
+        expect(record.locator('.care-item').filter(has_text='Fictional comfort observation').get_by_text('Completed', exact=True)).to_be_visible()
+        record.get_by_role('button', name='Overview', exact=True).click()
+        expect(record.get_by_text('Priority Review', exact=True)).to_be_visible()
+        record.get_by_role('button', name='Diagnostics', exact=True).click()
+        record.get_by_label('Test / investigation name', exact=True).fill('Fictional laboratory report')
+        self.click_save(record.get_by_role('button', name='Add diagnostic order', exact=True), '/results')
+        record.get_by_role('button', name='Enter report', exact=True).click()
+        record.get_by_label('Report / review summary', exact=True).fill('Original fictional report preserved')
+        self.click_save(record.get_by_role('button', name='Save result action', exact=True), '/transition')
+        record.get_by_role('button', name='Record clinical review', exact=True).click()
+        record.get_by_label('Report / review summary', exact=True).fill('Fictional veterinarian review recorded')
+        self.click_save(record.get_by_role('button', name='Save result action', exact=True), '/transition')
+        record.locator('summary').filter(has_text='Report & review history').click()
+        expect(record.get_by_text('Original fictional report preserved', exact=True).last).to_be_visible()
+        record.get_by_role('button', name='Handover', exact=True).click()
+        staff = self.api('GET', '/staff')
+        nurse = next(person for person in staff if person['email']=='nurse@demo.vet')
+        record.get_by_label('Receiving staff', exact=True).select_option(nurse['id'])
+        record.get_by_label('Handover note', exact=True).fill('Fictional shift handover; pending diagnostic communication remains')
+        self.click_save(record.get_by_role('button', name='Save handover', exact=True), '/handover')
+        nurse_context = self.browser.new_context(viewport={'width': 1280, 'height': 900})
+        try:
+            nurse_page = nurse_context.new_page()
+            self.login(nurse_page, email='nurse@demo.vet')
+            nurse_page.get_by_label('Find patient', exact=True).fill(animal_name)
+            nurse_page.get_by_role('button', name=animal_name, exact=True).click()
+            nurse_record = nurse_page.get_by_role('dialog', name='Inpatient record')
+            expect(nurse_record.get_by_role('button', name='Record assessment')).to_have_count(0)
+            nurse_record.get_by_role('button', name='Care', exact=True).click()
+            nurse_record.get_by_role('button', name='Schedule care', exact=True).click()
+            expect(nurse_record.get_by_label('Kind',exact=True).locator('option[value="procedure"]')).to_have_count(0)
+            expect(nurse_record.get_by_label('Kind',exact=True).locator('option[value="medication"]')).to_have_count(0)
+            nurse_record.get_by_role('button', name='Handover', exact=True).click()
+            nurse_record.get_by_role('button', name='Accept handover', exact=True).click()
+            expect(nurse_record.get_by_text('Accepted', exact=True)).to_be_visible()
+        finally:
+            nurse_context.close()
+        record.get_by_role('button', name='Discharge', exact=True).click()
+        for label in ['Medical discharge approved','Owner instructions prepared','Take-home medicines reconciled / not required',
+                      'Follow-up and pending-result responsibility assigned','Owner informed and collection arranged']:
+            record.get_by_label(re.compile('^'+re.escape(label))).check()
+        self.click_save(record.get_by_role('button', name='Save preparation', exact=True), '/discharge-checklist')
+        record.get_by_label('Departure / handover note', exact=True).fill('Fictional owner collection; clinician retains diagnostic communication follow-up')
+        departed = self.click_save(record.get_by_role('button', name='Record patient departure', exact=True), '/discharge')
+        self.assertEqual(departed['stage'], 'discharged')
+        record.get_by_role('button',name='Handover',exact=True).click()
+        expect(record.get_by_role('button',name='Save handover',exact=True)).to_have_count(0)
+        record.get_by_role('button', name='Close patient record', exact=True).click()
+        expect(self.page.get_by_role('button', name=animal_name, exact=True)).not_to_be_visible()
+        self.open_page('clinical', 'followups')
+        expect(self.page.get_by_role('button', name=animal_name, exact=True)).to_be_visible()
+        persisted = self.api('GET', '/admissions/' + admission['id'])
+        self.assertEqual(persisted['condition'], 'priority_review')
+        self.assertEqual(persisted['tasks'][0]['status'], 'completed')
+        self.assertIsNotNone(persisted['handover']['acceptedAt'])
+        self.assertEqual(persisted['results'][0]['status'], 'reviewed')
+        self.assert_clean()
+
+    def test_03_mobile_tablet_rtl_and_keyboard(self):
+        self.login()
+        for width, height in [(390,844),(768,1024),(1440,1000)]:
+            self.page.set_viewport_size({'width':width,'height':height})
+            self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), width+1,
+                                 f'Horizontal page overflow at {width}px')
+        self.page.set_viewport_size({'width':390,'height':844})
+        self.page.get_by_role('button',name='Toggle navigation',exact=True).click()
+        expect(self.page.get_by_role('link',name='All modules',exact=False).first).to_be_visible()
+        self.page.keyboard.press('Escape')
+        self.page.get_by_label('Find patient',exact=True).fill('Rocky')
+        opener = self.page.get_by_role('button',name='Rocky',exact=True)
+        opener.click()
+        expect(self.page.get_by_role('dialog',name='Inpatient record')).to_be_visible()
+        self.page.keyboard.press('Escape')
+        expect(self.page.get_by_role('dialog',name='Inpatient record')).not_to_be_visible()
+        expect(opener).to_be_focused()
+        self.page.screenshot(path=str(OUT/'whiteboard-mobile.png'),full_page=False)
+        self.page.set_viewport_size({'width':1440,'height':1000})
+        self.page.goto(BASE+'/settings',wait_until='domcontentloaded')
+        self.page.get_by_role('button',name='Preview right-to-left layout',exact=True).click()
+        expect(self.page.locator('.app-shell')).to_have_attribute('dir','rtl')
+        self.page.goto(BASE+'/whiteboard',wait_until='domcontentloaded')
+        # Direction is session-memory preference; changing routes via navigation keeps it.
+        self.open_page('admin', 'settings')
+        self.page.get_by_role('button',name='Preview right-to-left layout',exact=True).click()
+        self.open_page('inpatient', 'whiteboard')
+        expect(self.page.locator('.app-shell')).to_have_attribute('dir','rtl')
+        self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),1441)
+        self.page.screenshot(path=str(OUT/'whiteboard-rtl.png'),full_page=False)
+        self.assert_clean()
+
+    def test_04_stale_snapshot_error_and_recovery(self):
+        self.login()
+        self.page.route('**/api/whiteboard',lambda route:route.fulfill(status=503,content_type='application/json',
+                       body=json.dumps({'error':{'code':'test_outage','message':'Controlled test outage'}})))
+        self.page.get_by_role('button',name='Refresh',exact=True).click()
+        expect(self.page.get_by_text('Updates are unavailable.',exact=True)).to_be_visible()
+        expect(self.page.get_by_role('button',name='Rocky',exact=True)).to_be_visible()
+        expect(self.page.get_by_text(re.compile('Showing the last successful snapshot'))).to_be_visible()
+        self.page.unroute('**/api/whiteboard')
+        self.page.get_by_role('button',name='Refresh',exact=True).click()
+        expect(self.page.get_by_text('Updates are unavailable.',exact=True)).not_to_be_visible()
+        self.assert_clean()
+
+    def test_05_tenant_switch_clears_old_data_and_no_stored_session(self):
+        self.login()
+        fixture = self.fixture()
+        self.page.get_by_role('button',name='Sign out',exact=True).click()
+        expect(self.page.get_by_role('heading',name='Sign in to your clinic',exact=True)).to_be_visible()
+        self.login(tenant='demo2')
+        expect(self.page.get_by_text('Second Demonstration Clinic',exact=False).first).to_be_visible()
+        response=self.page.request.get(BASE+'/api/admissions/'+fixture['id'])
+        self.assertEqual(response.status,404)
+        self.assertNotIn(fixture['animalName'],self.page.locator('body').inner_text())
+        self.assertEqual(self.page.evaluate('localStorage.length'),0)
+        self.assertEqual(self.page.evaluate('sessionStorage.length'),0)
+        expect(self.page.get_by_text('Asia/Dubai',exact=False).first).to_be_visible()
+        self.assert_clean()
+
+    def test_06_live_update_reaches_second_browser_session(self):
+        self.login()
+        second = self.browser.new_context(viewport={'width':1280,'height':900})
+        try:
+            page=second.new_page()
+            self.login(page,email='doctor2@demo.vet')
+            expect(page.get_by_text('Live updates',exact=False).first).to_be_visible()
+            record=self.fixture()
+            expect(page.get_by_role('button',name=record['animalName'],exact=True)).to_be_visible(timeout=7000)
+        finally:
+            second.close()
+        self.assert_clean()
+
+    def test_07_all_sixty_module_forms_create_read_and_edit(self):
+        from module_browser import run_module_checks
+        REPORT['moduleChecks']=run_module_checks(self.browser,BASE,PASSWORD,OUT)
+        self.assertEqual(REPORT['moduleChecks']['modulesPassed'],60)
+
+    def test_08_untrusted_record_text_is_rendered_as_text(self):
+        self.login()
+        payload='<img src=x onerror="window.injectedRecordScript=true">'
+        owner=self.api('POST','/owners',{'name':self.prefix+payload,'notes':'Fictional escaping test'})
+        self.api('POST','/animals',{'ownerId':owner['id'],'name':self.prefix+' Text check','species':'Cat','alerts':[payload]})
+        self.open_page('reception', 'directory')
+        self.page.get_by_label('Search registry',exact=True).fill(self.prefix)
+        self.page.get_by_role('button',name='Open chart',exact=True).click()
+        expect(self.page.locator('.dossier').get_by_text(payload,exact=True)).to_be_visible()
+        self.assertEqual(self.page.locator('img[src="x"]').count(),0)
+        self.assertFalse(self.page.evaluate('Boolean(window.injectedRecordScript)'))
+        self.assert_clean()
+
+
+    def test_09_module_navigation(self):
+        self.login()
+        page = self.page
+        page.get_by_role('button', name='Expand Billing', exact=True).click()
+        page.locator('#branch-billing').get_by_text('Billing desk', exact=True).click()
+        page.locator('.page-switcher a[href="/modules?module=invoices"]').click()
+        expect(page.locator('.branch-children .chosen span').first).to_have_text('Billing desk')
+        expect(page.locator('.page-switcher [aria-current="page"]')).to_contain_text('Invoices & credits')
+        expect(page.get_by_text('Your vet role has read access', exact=False)).to_be_visible()
+        expect(page.locator('.page-content .heading-actions .primary')).to_have_count(0)
+        self.open_page('inpatient', 'kennels')
+        page.reload(wait_until='domcontentloaded')
+        expect(page.locator('.page-switcher [aria-current]')).to_have_text('Kennels')
+        page.locator('.page-switcher a[href="/whiteboard"]').click()
+        expect(page.get_by_role('heading', name='Inpatient whiteboard', exact=True)).to_be_visible()
+        page.go_back()
+        expect(page.locator('.page-switcher [aria-current]')).to_have_text('Kennels')
+        page.locator('.clinic-path a[href="/modules"]').click()
+        page.get_by_label('Find a module or page').fill('opd vitals')
+        page.locator('.menu-page[data-page="observations"]').click()
+        expect(page.locator('.page-switcher [aria-current]')).to_contain_text('Vitals')
+        self.assert_clean()
+
+
+    def test_10_ward_filters_and_registry_views(self):
+        self.login()
+        page = self.page
+        metrics = page.locator('.ward-metrics')
+        care = page.get_by_label('Care & responsibility', exact=True)
+        for tile, value in [('priority', 'attention'), ('overdue', 'overdue'), ('result', 'review')]:
+            button = metrics.locator('.' + tile + '-count')
+            button.click()
+            expect(button).to_have_attribute('aria-pressed', 'true')
+            expect(care).to_have_value(value)
+        page.get_by_label('Find patient', exact=True).fill('Simba')
+        metrics.locator('.census-count').click()
+        expect(care).to_have_value('')
+        expect(page.get_by_label('Find patient', exact=True)).to_have_value('')
+        expect(page.get_by_role('button', name='Rocky', exact=True)).to_be_visible()
+        self.open_page('reception', 'directory')
+        expect(page.locator('.pet-card').first).to_be_visible()
+        page.get_by_role('button', name='Card view').click()
+        expect(page.locator('.as-cards .pet-card').first).to_be_visible()
+        for width in [390, 768, 1440]:
+            page.set_viewport_size({'width': width, 'height': 960})
+            self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), width + 1)
+        page.get_by_role('button', name='List view').click()
+        expect(page.locator('.as-cards')).to_have_count(0)
+        self.assert_clean()
+
+
+    def test_11_master_list_editor_and_inactive_filter(self):
+        self.login(email="admin@demo.vet")
+        page = self.page
+        page.locator('.branch-head a[href="/masters"]').click()
+        expect(page.locator(".submodule-card")).to_have_count(6)
+        expect(page.locator(".menu-page")).to_have_count(26)
+        page.locator('[data-page="master_departments"]').click()
+        page.get_by_role("button", name="Add department", exact=True).click()
+        dialog = page.get_by_role("dialog")
+        code = "QA" + uuid.uuid4().hex[:8].upper()
+        name = "Test department " + code
+        dialog.locator('[name="code"]').fill(code)
+        dialog.locator('[name="name"]').fill(name)
+        dialog.get_by_role("button", name="Save department").click()
+        page.get_by_role("button", name="Edit " + name, exact=True).click()
+        dialog.get_by_role("checkbox", name="Active").uncheck()
+        dialog.get_by_role("button", name="Save changes").click()
+        expect(dialog).to_have_count(0)
+        page.locator(".master-filter button").last.click()
+        page.get_by_label("Search entries").fill(code)
+        expect(page.locator(".master-panel tbody tr")).to_have_count(1)
+        expect(page.locator(".master-panel .pill")).to_have_text("Inactive")
+        self.assert_clean()
+
+    def test_12_master_lists_for_staff(self):
+        self.login()
+        self.page.locator('.branch-head a[href="/masters"]').click()
+        self.page.locator('[data-page="master_species"]').click()
+        expect(self.page.locator(".master-panel tbody tr").first).to_be_visible()
+        expect(self.page.locator("v-masters .primary, .master-actions")).to_have_count(0)
+        self.assert_clean()
+
+
+if __name__ == '__main__':
+    suite=(unittest.defaultTestLoader.loadTestsFromNames(
+        ['BrowserJourneys.'+name for name in sys.argv[1:]], module=sys.modules[__name__])
+        if len(sys.argv)>1 else unittest.defaultTestLoader.loadTestsFromTestCase(BrowserJourneys))
+    result=unittest.TextTestRunner(verbosity=2).run(suite)
+    REPORT.update(testsRun=result.testsRun,successful=result.wasSuccessful(),failures=len(result.failures),errors=len(result.errors))
+    (OUT/'browser-summary.json').write_text(json.dumps(REPORT,indent=2,ensure_ascii=False))
+    raise SystemExit(0 if result.wasSuccessful() else 1)

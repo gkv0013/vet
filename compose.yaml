@@ -1,0 +1,88 @@
+name: veterinary-workspace
+
+services:
+  database:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-veterinary}
+      POSTGRES_USER: ${POSTGRES_USER:-vet_migrator}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run python scripts/configure_demo.py first}
+      VET_DB_PASSWORD: ${VET_DB_PASSWORD:?Runtime database password required}
+    volumes:
+      - veterinary_data:/var/lib/postgresql/data
+      - ./infra/init-db.sh:/docker-entrypoint-initdb.d/10-runtime-role.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    image: veterinary-workspace-api:local
+    build:
+      context: .
+      dockerfile: infra/Dockerfile.backend
+    command: ["/usr/local/bin/migrate"]
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://${POSTGRES_USER:-vet_migrator}:${POSTGRES_PASSWORD}@database:5432/${POSTGRES_DB:-veterinary}
+      DEMO_MODE: ${DEMO_MODE:-true}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?Demo password required}
+    depends_on:
+      database:
+        condition: service_healthy
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+
+  api:
+    image: veterinary-workspace-api:local
+    build:
+      context: .
+      dockerfile: infra/Dockerfile.backend
+    environment:
+      DATABASE_URL: postgresql://vet_runtime:${VET_DB_PASSWORD}@database:5432/${POSTGRES_DB:-veterinary}
+      DEMO_MODE: ${DEMO_MODE:-true}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      BIND_ADDR: 0.0.0.0:8080
+      RUST_LOG: ${RUST_LOG:-info}
+    depends_on:
+      database:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  worker:
+    image: veterinary-workspace-api:local
+    command: ["/usr/local/bin/worker"]
+    environment:
+      DATABASE_URL: postgresql://vet_runtime:${VET_DB_PASSWORD}@database:5432/${POSTGRES_DB:-veterinary}
+      RUST_LOG: ${RUST_LOG:-info}
+    depends_on:
+      database:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile.frontend
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  veterinary_data:

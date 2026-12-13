@@ -1,0 +1,130 @@
+<div class="page-heading module-title" [class.directory-hero]="!area()">
+  <div>
+    @if (area(); as department) {
+      <span class="module-emblem" aria-hidden="true"
+        ><v-icon [name]="department.icon"
+      /></span>
+    }
+    <h1>{{ area()?.title || "All modules" }}</h1>
+    <p aria-live="polite">
+      @if (!area()) {
+        {{ visible().length }} modules ·
+      }
+      {{ sections().length }} submodules · {{ count() }} pages
+    </p>
+  </div>
+  <label class="menu-search"
+    ><v-icon name="search" /><input
+      type="search"
+      aria-label="Find a module or page"
+      [placeholder]="
+        area() ? 'Find a page in ' + area()!.title : 'Search all pages'
+      "
+      [value]="search()"
+      (input)="find($any($event.target).value)"
+  /></label>
+  @if (!area()) {
+    <div class="companions" aria-hidden="true"></div>
+  }
+</div>
+@if (nav.unknownArea()) {
+  <p class="notice warning">
+    That module is unavailable. Choose another module below.
+  </p>
+}
+@if (area()?.id === "masters") {
+  <p class="notice quiet">
+    @if (viewOnly()) {
+      View active entries for your clinic. Ask an administrator to update these
+      lists.
+    } @else {
+      Manage the values your team uses across the clinic. Changes leave
+      previously saved records intact.
+    }
+  </p>
+}
+<div class="directory-layout" [class.in-module]="!!area()">
+  @for (a of visible(); track a.id) {
+    <section
+      class="directory-group"
+      [attr.data-module]="a.id"
+      [attr.aria-label]="a.title"
+    >
+      @if (!area()) {
+        <h2>
+          <a
+            class="directory-heading"
+            [routerLink]="nav.hub(a).path"
+            [queryParams]="nav.hub(a).params"
+            ><span class="module-emblem"><v-icon [name]="a.icon" /></span
+            >{{ a.title }}<v-icon name="arrow"
+          /></a>
+        </h2>
+      }
+      <div class="directory-sections">
+        @for (s of a.sections; track s.title) {
+          @if (!area() && !search().trim()) {
+            <a
+              class="submodule-link"
+              [routerLink]="s.pages[0].path"
+              [queryParams]="s.pages[0].params"
+            >
+              <span>{{ s.title }}</span
+              ><span class="submodule-count" aria-hidden="true">{{
+                s.pages.length
+              }}</span
+              ><v-icon name="chevron" />
+            </a>
+          } @else {
+            <section class="submodule-card" [attr.aria-label]="s.title">
+              <div class="submodule-title">
+                @if (area()) {
+                  <h2>{{ s.title }}</h2>
+                } @else {
+                  <h3>{{ s.title }}</h3>
+                }
+                <span>{{ s.pages.length }}</span>
+              </div>
+              @for (p of s.pages; track p.id) {
+                <a
+                  class="menu-page"
+                  [class.register-link]="!!p.definition"
+                  [routerLink]="p.path"
+                  [queryParams]="p.params"
+                  [attr.data-page]="p.id"
+                  [attr.title]="p.definition?.name || p.title"
+                >
+                  <span>{{ p.title }}</span>
+                  @if (p.readOnly) {
+                    <span class="view-only"
+                      ><v-icon name="lock" />View only</span
+                    >
+                  }
+                  <v-icon name="chevron" />
+                </a>
+              }
+            </section>
+          }
+        }
+      </div>
+    </section>
+  } @empty {
+    <div class="empty-state panel">
+      <h2>No pages found</h2>
+      <p>Try a shorter name or clear the search.</p>
+      <button type="button" class="button" (click)="find('')">
+        Clear search
+      </button>
+      @if (area()) {
+        <a class="button" routerLink="/modules">All modules</a>
+      }
+    </div>
+  }
+</div>
+@if (area()?.id !== "masters") {
+  <p class="directory-foot">
+    Registers document work. Invoicing, payments, prescribing and stock posting
+    require separate actions.
+    <a routerLink="/settings">Workspace information</a>
+  </p>
+}

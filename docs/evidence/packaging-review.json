@@ -1,0 +1,113 @@
+{
+  "review": "Container packaging configuration and official image availability",
+  "checkedAtUtc": "2026-12-12T21:15:13.170634+00:00",
+  "containerExecutionPerformed": false,
+  "officialRustImage": {
+    "image": "rust:1.100.1-bookworm",
+    "repository": "library/rust",
+    "manifestUrl": "https://registry-1.docker.io/v2/library/rust/manifests/1.100.1-bookworm",
+    "httpStatus": 200,
+    "mediaType": "application/vnd.oci.image.index.v1+json",
+    "digest": "sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85",
+    "platforms": [
+      "linux/amd64",
+      "linux/arm/v7",
+      "linux/arm64/v8",
+      "linux/386",
+      "linux/ppc64le"
+    ],
+    "verification": "Authenticated public Docker official-image registry manifest GET; temporary bearer token excluded from outputs.",
+    "fallbackRequired": false,
+    "builderPinnedToVerifiedDigest": true
+  },
+  "checks": [
+    {
+      "name": "compose_yaml_parse",
+      "status": "passed"
+    },
+    {
+      "name": "init_db_shell_syntax",
+      "status": "passed",
+      "command": "sh -n infra/init-db.sh"
+    },
+    {
+      "name": "catalog_build_context",
+      "status": "reviewed",
+      "detail": "Dockerfile copies docs/module-catalog.json to the path referenced by include_str!."
+    },
+    {
+      "name": "compiled_binary_paths",
+      "status": "reviewed",
+      "detail": "Release api, worker and migrate artifacts copied from backend/target/release; default target directory matches Cargo project."
+    },
+    {
+      "name": "build_runtime_base_compatibility",
+      "status": "reviewed",
+      "detail": "Rust build and Debian runtime both use bookworm; native image execution was not tested."
+    },
+    {
+      "name": "migration_order",
+      "status": "passed",
+      "detail": "API and worker depend on successful one-shot migrate; migrator depends on PostgreSQL health."
+    },
+    {
+      "name": "migration_credential_separation",
+      "status": "passed",
+      "detail": "API and worker environments use vet_runtime and exclude MIGRATION_DATABASE_URL; administrative credentials are restricted to migration/database services."
+    },
+    {
+      "name": "runtime_permissions",
+      "status": "reviewed",
+      "detail": "Initializer creates NOSUPERUSER NOBYPASSRLS role and default table/sequence grants as the same POSTGRES_USER that owns migration objects."
+    },
+    {
+      "name": "same_origin_proxy_host",
+      "status": "passed",
+      "detail": "Both API and SSE nginx locations forward Host $http_host, retaining the port for Origin verification."
+    },
+    {
+      "name": "sse_proxy_transport",
+      "status": "reviewed",
+      "detail": "HTTP/1.1, disabled buffering/cache, cleared Connection header and 65s read timeout accommodate 10s SSE keepalives."
+    },
+    {
+      "name": "local_exposure",
+      "status": "passed",
+      "detail": "Only web is published, bound to 127.0.0.1; API/database are internal Compose services."
+    },
+    {
+      "name": "private_build_context",
+      "status": "reviewed",
+      "detail": ".dockerignore excludes .env variants, backups, .local, logs, node_modules, target and test-results."
+    },
+    {
+      "name": "demo_configuration_generator",
+      "status": "passed",
+      "detail": "Isolated test verified generated secret length, quiet mode, file0600 and no overwrite of existing configuration."
+    }
+  ],
+  "findings": [
+    {
+      "severity": "hardening",
+      "file": "infra/init-db.sh",
+      "detail": "Runtime password is currently expanded into a psql --set command-line argument during database initialization.",
+      "recommendation": "Remove --set=runtime_password from the process argument list and add \\getenv runtime_password VET_DB_PASSWORD inside the quoted SQL heredoc before CREATE ROLE.",
+      "reference": "https://www.postgresql.org/docs/17/app-psql.html",
+      "status": "resolved",
+      "resolution": "Removed password from psql argv; psql getenv reads VET_DB_PASSWORD from environment into a safely quoted SQL variable."
+    },
+    {
+      "severity": "readiness_limitation",
+      "file": "compose.yaml",
+      "detail": "Web depends on api service_started, not an HTTP readiness check; an early request during cold start can receive a transient gateway failure.",
+      "recommendation": "For production deployment, expose a real readiness check and wait for it. This is not evidence of a steady-state startup failure."
+    },
+    {
+      "severity": "informational",
+      "file": "infra/nginx.conf",
+      "detail": "The server-level Cache-Control no-cache header is also appended to proxied API responses; the API still supplies no-store. Both directives preserve the stricter no-store policy, but duplicate headers may confuse inspection.",
+      "recommendation": "Optional cleanup: apply static-asset revalidation headers only to static locations while preserving upstream API no-store."
+    }
+  ],
+  "scope": "Static review, YAML parsing, shell syntax check and live official registry manifest verification. No docker build, docker compose up, image execution, nginx -t or container restart was claimed."
+}

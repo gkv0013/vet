@@ -1,0 +1,97 @@
+import { Injectable, inject, signal } from "@angular/core";
+import {
+  HttpClient,
+  HttpErrorResponse,
+  HttpHeaders,
+} from "@angular/common/http";
+import { firstValueFrom } from "rxjs";
+import { Session } from "./models";
+
+import { ApiError, apiFailure } from "./api-contract";
+export { ApiError } from "./api-contract";
+@Injectable({ providedIn: "root" })
+export class ApiService {
+  private readonly http = inject(HttpClient);
+  private readonly pendingCommands = new Map<string, string>();
+  readonly session = signal<Session | null>(null);
+  readonly ready = signal(false);
+  async initialize(): Promise<void> {
+    try {
+      this.session.set(await this.get<Session>("/auth/me"));
+    } catch {
+      this.session.set(null);
+    } finally {
+      this.ready.set(true);
+    }
+  }
+  async login(body: {
+    tenantCode: string;
+    email: string;
+    password: string;
+  }): Promise<void> {
+    this.pendingCommands.clear();
+    this.session.set(await this.request<Session>("POST", "/auth/login", body));
+  }
+  async logout(): Promise<void> {
+    await this.post("/auth/logout", {});
+    this.pendingCommands.clear();
+    this.session.set(null);
+  }
+  get<T>(path: string): Promise<T> {
+    return this.request<T>("GET", path);
+  }
+  post<T>(path: string, body: unknown, key?: string): Promise<T> {
+    return this.request<T>("POST", path, body, key);
+  }
+  put<T>(path: string, body: unknown): Promise<T> {
+    return this.request<T>("PUT", path, body);
+  }
+  patch<T>(path: string, body: unknown): Promise<T> {
+    return this.request<T>("PATCH", path, body);
+  }
+  private async request<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    key?: string,
+  ): Promise<T> {
+    let headers = new HttpHeaders();
+    if (method !== "GET" && this.session())
+      headers = headers.set("X-CSRF-Token", this.session()!.csrfToken);
+    const command =
+      method === "POST" &&
+      path !== "/owner-summary" &&
+      path !== "/directory/search" &&
+      !path.startsWith("/auth/")
+        ? `${this.session()?.user.id}:${path}:${JSON.stringify(body)}`
+        : null;
+    if (command) {
+      const commandKey =
+        key ?? this.pendingCommands.get(command) ?? crypto.randomUUID();
+      this.pendingCommands.set(command, commandKey);
+      headers = headers.set("Idempotency-Key", commandKey);
+    }
+    try {
+      const response = await firstValueFrom(
+        this.http.request<T>(method, `/api${path}`, {
+          body,
+          headers,
+          withCredentials: true,
+        }),
+      );
+      if (command) this.pendingCommands.delete(command);
+      return response;
+    } catch (error) {
+      if (error instanceof HttpErrorResponse) {
+        if (command && error.status >= 400 && error.status < 500)
+          this.pendingCommands.delete(command);
+        if (error.status === 401 && path !== "/auth/login") {
+          this.pendingCommands.clear();
+          this.session.set(null);
+        }
+        throw apiFailure(error);
+      }
+      throw error;
+    }
+  }
+}

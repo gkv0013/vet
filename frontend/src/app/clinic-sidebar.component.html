@@ -1,0 +1,125 @@
+<nav class="module-nav" aria-label="Main navigation">
+  <a
+    routerLink="/today"
+    [class.active]="nav.selected().page?.id === 'schedule'"
+    (click)="follow()"
+    ><v-icon name="today" />Today</a
+  >
+  <a routerLink="/modules" [class.active]="nav.directory()" (click)="follow()"
+    ><v-icon name="grid" />All modules</a
+  >
+  <div class="module-filter">
+    <v-icon name="search" />
+    <input
+      #moduleFilter
+      type="search"
+      placeholder="Find a page"
+      aria-label="Filter navigation"
+      autocomplete="off"
+      [value]="query()"
+      (input)="query.set(moduleFilter.value)"
+      (keydown.escape)="clearSearch(moduleFilter, $event)"
+      (keydown.enter)="firstMatch($event)"
+    />
+    @if (query()) {
+      <button
+        type="button"
+        (click)="clearSearch(moduleFilter)"
+        aria-label="Clear navigation search"
+      >
+        ×
+      </button>
+    }
+  </div>
+  <div class="module-scroll">
+    @if (ws.menuError()) {
+      <div class="module-retry" role="alert">
+        Some modules could not load.
+        <button type="button" (click)="retry()">Retry</button>
+      </div>
+    }
+    @if (query().trim()) {
+      <div class="nav-label" role="status">
+        {{ results().length }} matching pages
+      </div>
+      @for (hit of results(); track hit.page.id) {
+        <a
+          class="menu-hit"
+          [routerLink]="hit.page.path"
+          [queryParams]="hit.page.params"
+          (click)="follow()"
+        >
+          <v-icon [name]="hit.area.icon" />
+          <span
+            >{{ hit.page.title
+            }}<small
+              >{{ hit.area.title }} · {{ hit.section.title }}</small
+            ></span
+          >
+        </a>
+      } @empty {
+        <p class="nav-empty">Try a different module or page name.</p>
+      }
+    } @else {
+      @for (group of groups(); track group.title) {
+        <div class="nav-label">{{ group.title }}</div>
+        @for (area of group.areas; track area.id) {
+          @let opened = expanded() === area.id;
+          @let selected = nav.selected().area?.id === area.id;
+          <div
+            [attr.data-module]="area.id"
+            class="module-branch"
+            [class.is-current]="selected"
+            [class.is-open]="opened"
+          >
+            <div class="branch-head">
+              <a
+                [routerLink]="nav.hub(area).path"
+                [queryParams]="nav.hub(area).params"
+                (click)="follow()"
+                [attr.aria-current]="
+                  selected && !nav.selected().page ? 'page' : null
+                "
+                ><v-icon [name]="area.icon" /><span>{{ area.title }}</span></a
+              >
+              <button
+                type="button"
+                [attr.aria-label]="
+                  (opened ? 'Collapse ' : 'Expand ') + area.title
+                "
+                [attr.aria-expanded]="opened"
+                [attr.aria-controls]="'branch-' + area.id"
+                (click)="toggle(area.id)"
+              >
+                <v-icon name="chevron" />
+              </button>
+            </div>
+            <div
+              class="branch-children"
+              [id]="'branch-' + area.id"
+              [hidden]="!opened"
+            >
+              @for (s of area.sections; track s.title) {
+                @let first = s.pages[0];
+                <a
+                  [routerLink]="first.path"
+                  [queryParams]="first.params"
+                  [class.chosen]="selected && nav.selected().section === s"
+                  [attr.aria-current]="
+                    selected && nav.selected().section === s ? 'location' : null
+                  "
+                  (click)="follow()"
+                >
+                  <span>{{ s.title }}</span
+                  ><span class="branch-total" aria-hidden="true">{{
+                    s.pages.length
+                  }}</span>
+                </a>
+              }
+            </div>
+          </div>
+        }
+      }
+    }
+  </div>
+</nav>

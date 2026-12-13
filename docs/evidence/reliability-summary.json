@@ -1,0 +1,43 @@
+{
+  "suite": "veterinary-reliability",
+  "finishedAt": "2026-12-12T21:06:23.442364Z",
+  "successful": true,
+  "testsRun": 5,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "durationSeconds": 3.897,
+  "tests": [
+    {
+      "test": "__main__.ReliabilityTests.test_01_equal_display_names_cannot_accept_another_users_handover",
+      "status": "passed",
+      "durationSeconds": 0.9475
+    },
+    {
+      "test": "__main__.ReliabilityTests.test_02_concurrent_duplicate_and_retry_create_one_record_and_one_event",
+      "status": "passed",
+      "durationSeconds": 0.0678
+    },
+    {
+      "test": "__main__.ReliabilityTests.test_03_sensitive_and_error_responses_are_not_cacheable",
+      "status": "passed",
+      "durationSeconds": 0.0169
+    },
+    {
+      "test": "__main__.ReliabilityTests.test_04_cross_origin_mutation_is_rejected_even_with_valid_csrf",
+      "status": "passed",
+      "durationSeconds": 0.0213
+    },
+    {
+      "test": "__main__.ReliabilityTests.test_05_sse_filters_other_tenants_and_reconnect_requests_fresh_state",
+      "status": "passed",
+      "durationSeconds": 1.4408
+    }
+  ],
+  "notes": [
+    "Supervisor services were not restarted.",
+    "Synthetic staff are removed; fictional clinical/audit records are retained.",
+    "SSE reconnect requests a state refresh; this does not claim durable event replay or offline clinical writes.",
+    "Concurrent idempotency verifies one committed record, receipt, audit event and internal outbox event."
+  ]
+}

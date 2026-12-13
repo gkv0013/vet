@@ -1,0 +1,207 @@
+<vet-modal (closed)="!saving() && closed.emit()">
+  <div class="dialog-header">
+    <div>
+      <div class="eyebrow">Registration</div>
+      <h2>{{ ownerOnly() ? "Add owner" : "Register patient" }}</h2>
+    </div>
+    <button
+      type="button"
+      class="close"
+      (click)="closed.emit()"
+      [disabled]="saving()"
+      aria-label="Close registration"
+    >
+      ×
+    </button>
+  </div>
+  <div class="dialog-body">
+    @if (created().length) {
+      <div class="notice success" role="status">
+        Saved for this owner
+        @for (p of created(); track p.id) {
+          <button
+            class="link-button"
+            (click)="finished.emit(p)"
+            [disabled]="saving()"
+          >
+            {{ p.name }} →
+          </button>
+        }
+      </div>
+    }
+    @if (error()) {
+      <p class="notice danger" role="alert">{{ error() }}</p>
+    }
+    <form novalidate (submit)="$event.preventDefault(); save()">
+      <fieldset [disabled]="saving()" class="entry-set" [formGroup]="owner">
+        @if (!ownerOnly()) {
+          <div class="row space-between">
+            <h3>Owner</h3>
+            @if (!linked()) {
+              <button
+                type="button"
+                class="link-button"
+                (click)="fresh.set(!fresh()); error.set('')"
+              >
+                {{ fresh() ? "Find existing owner" : "+ New owner" }}
+              </button>
+            }
+          </div>
+        }
+        @if (linked(); as client) {
+          <div class="pick-current">
+            <span
+              ><b>{{ client.name }}</b
+              ><small>{{ client.phone || client.email }}</small></span
+            ><button
+              type="button"
+              class="link-button"
+              (click)="linked.set(null); created.set([])"
+            >
+              Change
+            </button>
+          </div>
+        } @else if (fresh()) {
+          <div class="fields">
+            <label
+              >Owner / organization name *<input
+                formControlName="name"
+                required
+                maxlength="200"
+                aria-label="Owner / organization name"
+            /></label>
+            <label
+              >Phone<input type="tel" formControlName="phone" maxlength="60"
+            /></label>
+            <label
+              >Email<input type="email" formControlName="email" maxlength="254"
+            /></label>
+            <label
+              >Contact notes<input formControlName="notes" maxlength="5000"
+            /></label>
+          </div>
+        } @else {
+          <v-lookup
+            kind="owner"
+            caption="Find owner"
+            [required]="true"
+            (chosen)="linked.set($any($event))"
+          />
+        }
+      </fieldset>
+      @if (!ownerOnly()) {
+        <fieldset [disabled]="saving()" [formGroup]="animal" class="entry-set">
+          <h3>Animal details</h3>
+          <div class="fields">
+            <label
+              >Animal name *<input
+                formControlName="name"
+                aria-label="Animal name"
+                required
+                maxlength="200"
+            /></label>
+            <label
+              >Species *<select
+                formControlName="species"
+                aria-label="Species"
+                (change)="animal.controls.breed.reset()"
+              >
+                @for (species of speciesNames(); track species) {
+                  <option [value]="species">{{ species }}</option>
+                }
+              </select></label
+            >
+            <label
+              >Breed<input
+                list="patient-breeds"
+                formControlName="breed"
+                maxlength="120"
+            /></label>
+            <label
+              >Sex<select formControlName="sex">
+                <option value="">Unknown</option>
+                @for (
+                  sex of ["Female", "Male", "Female neutered", "Male neutered"];
+                  track sex
+                ) {
+                  <option [value]="sex">{{ sex }}</option>
+                }
+              </select></label
+            >
+            <label
+              >Birth date<input
+                type="date"
+                [max]="today"
+                formControlName="birthDate"
+            /></label>
+            <label
+              >Weight (kg)<input
+                type="number"
+                min=".001"
+                step=".001"
+                formControlName="weightKg"
+            /></label>
+            <label class="full"
+              >Microchip / official identity<input
+                formControlName="microchip"
+                maxlength="100"
+            /></label>
+            <label class="full"
+              >Known alerts, one per line<textarea
+                rows="2"
+                formControlName="alerts"
+                placeholder="Allergies or handling needs"
+              ></textarea>
+            </label>
+          </div>
+        </fieldset>
+        <datalist
+          id="patient-breeds"
+          vMaster="breeds"
+          [parentName]="animal.controls.species.value"
+        ></datalist>
+        @if (speciesError()) {
+          <p class="notice danger" role="alert">
+            {{ speciesError() }}
+            <button type="button" class="button" (click)="loadSpecies()">
+              Retry
+            </button>
+          </p>
+        }
+      }
+      <div class="form-actions">
+        <button
+          type="button"
+          class="button subtle"
+          (click)="closed.emit()"
+          [disabled]="saving()"
+        >
+          Cancel
+        </button>
+        @if (!ownerOnly()) {
+          <button
+            type="button"
+            class="button"
+            (click)="save(true)"
+            [disabled]="saving() || !speciesNames().length"
+          >
+            Save & add another pet
+          </button>
+        }
+        <button
+          class="button primary"
+          type="submit"
+          [disabled]="saving() || (!ownerOnly() && !speciesNames().length)"
+        >
+          {{
+            saving()
+              ? "Saving…"
+              : ownerOnly()
+                ? "Save owner"
+                : "Register animal"
+          }}
+        </button>
+      </div>
+    </form>
+  </div>
+</vet-modal>

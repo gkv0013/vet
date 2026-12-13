@@ -1,0 +1,37 @@
+{
+  "recorded_at_utc": "2026-12-13T02:33:10.244026+00:00",
+  "checks": [
+    {
+      "check": "compose_version",
+      "exit_code": 0,
+      "output": "Docker Compose version v5.8.1"
+    },
+    {
+      "check": "compose_config",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "check": "compose_services",
+      "exit_code": 0,
+      "output": "database\nmigrate\napi\nweb\nworker"
+    },
+    {
+      "check": "compose_up",
+      "exit_code": 1,
+      "output": "permission denied while trying to connect to the docker API at unix:///var/run/docker.sock"
+    }
+  ],
+  "containers_started": false,
+  "rootless_prerequisites": {
+    "newuidmap": false,
+    "newgidmap": false,
+    "privilege_escalation_available": false
+  },
+  "scope": "Compose CLI configuration validation and startup attempt only; no container build or execution completed.",
+  "compose_binary": {
+    "version": "v5.8.1",
+    "official_sha256_verified": true
+  },
+  "change": "PostgreSQL healthcheck now waits for the final TCP listener on 127.0.0.1."
+}

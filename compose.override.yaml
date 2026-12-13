@@ -1,0 +1,8 @@
+# The API image also contains the migration and worker binaries.
+# Build it once per Compose run and use that local image for all three.
+services:
+  migrate:
+    build: !reset null
+    pull_policy: never
+  worker:
+    pull_policy: never

@@ -1,0 +1,62 @@
+{
+  "suite": "veterinary-backup-restore",
+  "finishedAt": "2026-12-12T21:03:30.731747Z",
+  "successful": true,
+  "durationSeconds": 0.498,
+  "testsRun": 6,
+  "checks": [
+    {
+      "test": "real_custom_format_private_backup",
+      "status": "passed"
+    },
+    {
+      "test": "restore_core_counts_and_tenant_configuration",
+      "status": "passed",
+      "tablesCompared": 12
+    },
+    {
+      "test": "restore_forced_rls_policies_views_and_history_triggers",
+      "status": "passed"
+    },
+    {
+      "test": "restored_audit_remains_append_only",
+      "status": "passed"
+    },
+    {
+      "test": "restored_runtime_cannot_cross_tenant_boundary",
+      "status": "passed"
+    },
+    {
+      "test": "remove_only_generated_restore_database",
+      "status": "passed"
+    }
+  ],
+  "coreTableCounts": {
+    "outbox": 270,
+    "owners": 43,
+    "animals": 36,
+    "tenants": 2,
+    "app_users": 16,
+    "handovers": 11,
+    "admissions": 35,
+    "care_tasks": 40,
+    "lab_results": 13,
+    "audit_events": 272,
+    "module_records": 66,
+    "command_receipts": 199
+  },
+  "backupFormat": "PostgreSQL custom",
+  "backupMode": "0600",
+  "backupSha256": "b08f65ff349d93878594b589fbcb92b9c322ca9eb9857ba3855c34dfb053d9a8",
+  "backupStoredOutsideProject": true,
+  "temporaryDatabaseCreated": true,
+  "temporaryDatabaseDropped": true,
+  "dumpExecuted": true,
+  "restoreExecuted": true,
+  "notes": [
+    "Execution flags and individual checks report the stages that completed.",
+    "The source database was not modified by this suite.",
+    "Private backup files contain database contents and are deliberately excluded from the source package.",
+    "This local recovery check does not establish a production recovery-time or recovery-point objective."
+  ]
+}

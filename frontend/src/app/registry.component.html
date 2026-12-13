@@ -1,0 +1,175 @@
+<div class="page-heading">
+  <div>
+    <h1>{{ owners() ? "Owner list" : "Owners & animals" }}</h1>
+  </div>
+  @if (practice.canRegister()) {
+    <div class="heading-actions">
+      <button class="button" (click)="registration.set('owner')">
+        + Add owner
+      </button>
+      <button class="button primary" (click)="add()">+ Register animal</button>
+    </div>
+  }
+</div>
+<section class="panel registry-panel" [class.as-cards]="cards()">
+  <div class="toolbar">
+    <label class="search menu-search"
+      ><v-icon name="search" /><span class="sr-only">Search registry</span
+      ><input
+        type="search"
+        [placeholder]="
+          owners()
+            ? 'Find an owner by name, email or phone'
+            : 'Pet, owner, phone, number or microchip'
+        "
+        [value]="directory.query()"
+        (input)="load($any($event.target).value, 0, 180)"
+    /></label>
+    <div
+      class="layout-toggle segmented"
+      role="group"
+      aria-label="Directory layout"
+    >
+      <button
+        type="button"
+        aria-label="List view"
+        title="List view"
+        [class.chosen]="!cards()"
+        [attr.aria-pressed]="!cards()"
+        (click)="cards.set(false)"
+      >
+        <v-icon name="list" />
+      </button>
+      <button
+        type="button"
+        aria-label="Card view"
+        title="Card view"
+        [class.chosen]="cards()"
+        [attr.aria-pressed]="cards()"
+        (click)="cards.set(true)"
+      >
+        <v-icon name="grid" />
+      </button>
+    </div>
+    <button class="button" (click)="load(directory.query(), directory.page())">
+      <v-icon name="refresh" />
+      Refresh
+    </button>
+  </div>
+  @if (household(); as c) {
+    <div class="filter-line">
+      Pets of {{ c.name }} · {{ c.phone }}
+      <button class="link-button" (click)="showDirectory()">Show all</button>
+    </div>
+  }
+  @if (directory.error()) {
+    <p class="notice danger" role="alert">{{ directory.error() }}</p>
+  } @else if (directory.busy()) {
+    <div class="loading">Finding matches…</div>
+  } @else {
+    <div class="directory-rows">
+      @for (row of directory.rows(); track row.id) {
+        @if ("species" in row) {
+          <div class="v-list pet-card">
+            <button class="patient-link" (click)="open(row)">
+              <v-pet [species]="row.species" [breed]="row.breed" /><span
+                ><b>{{ row.name }}</b
+                ><small
+                  >{{ row.species }} · {{ row.breed || "No breed recorded" }} ·
+                  #{{ row.id.slice(0, 8) }}</small
+                ></span
+              >
+            </button>
+            <div>
+              <strong>{{ row.ownerName }}</strong
+              ><small>{{ row.phone || "No phone recorded" }}</small>
+            </div>
+            <div>
+              @if (row.admissionId) {
+                <span class="pill green">{{ row.ward }} {{ row.bed }}</span>
+              } @else if (row.microchip) {
+                <small>Chip {{ row.microchip }}</small>
+              }
+              @if (row.alerts.length) {
+                <span class="pill amber">{{ row.alerts.length }} alerts</span>
+              }
+            </div>
+            <div class="row">
+              <button class="button small open-chart" (click)="open(row)">
+                Open chart
+              </button>
+              @if (!row.admissionId && practice.canRegister()) {
+                <a
+                  class="button small"
+                  routerLink="/whiteboard"
+                  [queryParams]="{ admit: row.id }"
+                  >Admit</a
+                >
+              }
+            </div>
+          </div>
+        } @else {
+          <div class="v-list owner-card">
+            <button class="link-button owner-link" (click)="showFamily(row)">
+              <span class="owner-avatar" aria-hidden="true">{{
+                row.name.slice(0, 1).toUpperCase()
+              }}</span
+              >{{ row.name }}
+            </button>
+            <div>
+              {{ row.phone }}<small>{{ row.email }}</small>
+            </div>
+            <button class="link-button" (click)="showFamily(row)">
+              {{ row.petCount }} pets →
+            </button>
+            @if (practice.canRegister()) {
+              <button class="button small" (click)="add(row)">+ Add pet</button>
+            }
+          </div>
+        }
+      } @empty {
+        <div class="empty-state">
+          <h3>
+            {{
+              household() ? "No pets found for this owner" : "No matches found"
+            }}
+          </h3>
+          @if (practice.canRegister()) {
+            <button class="button" (click)="add()">Register a patient</button>
+          }
+        </div>
+      }
+    </div>
+    <div class="board-footer">
+      <span
+        >Page {{ directory.page() + 1 }} ·
+        {{ directory.rows().length }} shown</span
+      >
+      <div class="row">
+        <button
+          class="button small"
+          [disabled]="!directory.page()"
+          (click)="load(directory.query(), directory.page() - 1)"
+        >
+          Previous
+        </button>
+        <button
+          class="button small"
+          [disabled]="!directory.more()"
+          (click)="load(directory.query(), directory.page() + 1)"
+        >
+          Next
+        </button>
+      </div>
+    </div>
+  }
+</section>
+@if (registration(); as mode) {
+  <v-register
+    [ownerOnly]="mode === 'owner'"
+    [initialOwner]="mode === 'owner' ? null : initialOwner()"
+    (finished)="open($event)"
+    (ownerSaved)="added($event)"
+    (closed)="registration.set(null); load()"
+  />
+}
