@@ -157,6 +157,7 @@ export interface ModuleRecord {
   updatedAt: string;
 }
 export interface AuditEvent {
+  hasDetail?: boolean;
   actorId?: string;
   requestId?: string;
   id: string;

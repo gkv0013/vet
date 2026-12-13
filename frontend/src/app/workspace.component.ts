@@ -22,7 +22,11 @@ import { PreferencesService } from "./preferences.service";
           read-only.
         </p>
       </div>
-      <button class="button" (click)="load()" [disabled]="loading()">
+      <button
+        class="button"
+        (click)="closeDetail(); load()"
+        [disabled]="loading()"
+      >
         Refresh
       </button>
     </div>
@@ -37,14 +41,14 @@ import { PreferencesService } from "./preferences.service";
           >Find an event<input
             type="search"
             [ngModel]="search()"
-            (ngModelChange)="list.search($event)"
+            (ngModelChange)="closeDetail(); list.search($event)"
             maxlength="200"
-            placeholder="Actor, action, record ID or detail" /></label
+            placeholder="Actor, action, record ID or summary" /></label
         ><span class="filter-summary"
           >{{ filtered().length }} events on this page</span
         >
         @if (search()) {
-          <button class="button small" (click)="list.search('')">
+          <button class="button small" (click)="closeDetail(); list.search('')">
             Clear filter
           </button>
         }
@@ -75,10 +79,27 @@ import { PreferencesService } from "./preferences.service";
                     }}</span>
                   </td>
                   <td>
-                    <span style="white-space:pre-wrap">{{ event.summary }}</span
+                    <span style="white-space:pre-wrap">{{
+                      opened()?.id === event.id
+                        ? opened()?.summary
+                        : event.summary
+                    }}</span
                     ><span class="sub-value" style="overflow-wrap:anywhere">{{
                       event.entityId
                     }}</span>
+                    @if (event.hasDetail) {
+                      <button
+                        class="link-button"
+                        type="button"
+                        (click)="toggle(event)"
+                      >
+                        {{
+                          opened()?.id === event.id
+                            ? "Hide clinical note"
+                            : "View clinical note"
+                        }}
+                      </button>
+                    }
                     @if (event.requestId) {
                       <small class="sub-value" style="overflow-wrap:anywhere"
                         >Request {{ event.requestId }}</small
@@ -108,7 +129,7 @@ import { PreferencesService } from "./preferences.service";
         [count]="list.rows().length"
         [busy]="list.busy()"
         [changed]="list.changed()"
-        (go)="list.load($event)"
+        (go)="closeDetail(); list.load($event)"
       />
       <div class="board-footer">
         <span>Times shown in {{ api.session()!.tenant.timeZone }}.</span
@@ -120,6 +141,29 @@ import { PreferencesService } from "./preferences.service";
 export class AuditComponent {
   readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
+  private detailRequest = 0;
+  readonly opened = signal<{ id: string; summary: string } | null>(null);
+  closeDetail() {
+    this.detailRequest++;
+    this.opened.set(null);
+  }
+  async toggle(event: AuditEvent) {
+    const hide = this.opened()?.id === event.id;
+    this.closeDetail();
+    if (hide) return;
+    const request = this.detailRequest;
+    this.error.set("");
+    try {
+      const reply = await this.api.get<{ summary: string }>(
+        "/audit/" + event.id + "/detail",
+      );
+      if (request === this.detailRequest && this.filtered().includes(event))
+        this.opened.set({ id: event.id, summary: reply.summary });
+    } catch {
+      if (request === this.detailRequest)
+        this.error.set("Clinical note unavailable. Refresh and try again.");
+    }
+  }
   readonly list = new PagedList<AuditEvent>();
   readonly filtered = this.list.rows;
   readonly search = this.list.query;

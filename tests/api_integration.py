@@ -1004,11 +1004,38 @@ class ApiIntegrationTests(unittest.TestCase):
             self.assertEqual(response.status,200)
             self.assertLessEqual(len(response.body["data"]["patients"]),25)
             return (time.monotonic()-start)*1000
-        time.sleep(2)
-        with ThreadPoolExecutor(max_workers=16) as pool:
-            timings = sorted(pool.map(read, range(64)))
-        print(f"Parallel read smoke test, 16 workers and 64 requests, p95 {timings[60]:.1f}ms, max {timings[-1]:.1f}ms")
+        levels = [16]
+        if os.environ.get("VET_COMPOSE_CHECK") == "1" and self.base == "http://127.0.0.1:8080":
+            levels.extend([32, 4])  # Exercise more readers than pool slots, then verify recovery.
+        for workers in levels:
+            time.sleep(2)
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                timings = sorted(pool.map(read, range(64)))
+            print(f"Parallel read smoke test, {workers} workers and 64 requests, "
+                  f"p95 {timings[60]:.1f}ms, max {timings[-1]:.1f}ms")
         time.sleep(1)
+
+    def test_089_audit_privacy_and_catalog_visibility(self) -> None:
+        for role in ("admin", "vet", "nurse", "reception", "billing", "inventory"):
+            with self.subTest(role=role):
+                visible = {m["id"] for m in self.call(role, "GET", "/api/modules")}
+                self.assertEqual("consultations" in visible, role in ("admin", "vet", "nurse"))
+                self.assertEqual("platform_operations" in visible, role == "admin")
+                self.assertEqual("invoices" in visible, role in ("admin", "billing", "vet"))
+
+        stay = self.encounter()
+        marker = uuid.uuid4().hex
+        self.call("vet", "POST", f"/api/admissions/{stay['id']}/condition",
+                  {"version": stay["version"], "condition": "stable", "note": marker})
+        page = self.call("admin", "GET", "/api/audit?page=0&q=" + stay["id"])
+        event = next(row for row in page["items"] if row["action"] == "condition.assessed")
+        self.assertTrue(event["hasDetail"])
+        self.assertNotIn(marker, str(page))
+        self.assertEqual(self.call("vet", "GET", "/api/audit?page=0&q=" + marker)["items"], [])
+        path = f"/api/audit/{event['id']}/detail"
+        self.assertIn(marker, self.call("vet", "GET", path)["summary"])
+        self.call("nurse", "GET", path, expected=403)
+        self.call("other_admin", "GET", path, expected=404)
 
     def test_090_database_rls_with_restricted_connection(self) -> None:
         if os.environ.get("VET_COMPOSE_CHECK") == "1":

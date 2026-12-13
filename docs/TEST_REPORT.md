@@ -1,6 +1,6 @@
 # Operations update checks
 
-See [Operations](OPERATIONS.md#reproduce-the-checks) for current test scope. PostgreSQL workflow tests, the six launcher unit tests and offline Angular checks passed. Production Docker build and live end-to-end checks are outstanding. The following report is historical evidence for the original version.
+See [Operations](OPERATIONS.md#reproduce-the-checks) for current test scope. The [Docker verification run](https://github.com/gkv0013/vet/actions/runs/49140365038) at `280bec0` passed 16 Rust tests, 26 Angular tests, 36 API checks and 12 Chromium journeys, including all 60 register forms. The run also exercised the database under a restricted role and restored a fresh backup. Check the [workflow for the current commit](https://github.com/gkv0013/vet/actions) for subsequent changes and [release checks](RELEASE_CHECKS.md) for remaining deployment requirements. The following report is historical evidence for the original version.
 
 # Veterinary Workspace v0.1 — implementation and test report
 

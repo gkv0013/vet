@@ -10,7 +10,7 @@ Rebuild the API, worker and web client together with migrations 0014 and 0015.
 - `GET /api/work?section={kind}&page=0` returns up to 200 items per collection. Page zero contains form definitions and requested day slots. Fetch additional chunks while `more` is true. Only the selected workspace gets full detail, with role-based redaction. Read selected entry history via `GET /api/work/{id}/history?page=0`. Unpaged workspace clients retain the legacy response.
 - Register read permissions apply to lists, details and timeline summaries. Clinical groups permit administrator, veterinarian and nurse. Finance permits administrator, billing and veterinarian. Stock permits administrator, inventory and veterinarian. Governance permits administrator. Other catalog groups retain authenticated clinic access. Write rules remain separate.
 - After a consultation is signed, use amended or closed for changes. Authorized prescriptions and signed certificates retain their later lifecycle states. A veterinarian must provide `amendmentReason` of 1–500 characters on each subsequent update. The patient cannot change. Every signed version stores its own title, status, data, reason, time, signer and request reference. Pre-upgrade signatures retain their known values without an inferred signer. The revision endpoint permits clinical staff and administrators.
-- New audit entries have `actorId` and `requestId` in addition to the display name. Older entries can have null identifiers. `/api/ready` returns HTTP 503 if a database read cannot complete within two seconds. The administrator operations endpoint reports pool size, idle connections and oldest pending outbox age in seconds.
+- New audit entries have `actorId` and `requestId` in addition to the display name. Older entries can have null identifiers. Audit feed and search hide assessment and departure notes. Authorized veterinarians and administrators can request the original through `GET /api/audit/{id}/detail` when `hasDetail` is true. `/api/ready` returns HTTP 503 if a database read cannot complete within two seconds. The administrator operations endpoint reports pool size, idle connections and oldest pending outbox age in seconds.
 
 
 ## Version 2
@@ -144,7 +144,7 @@ Every request uses the authenticated clinic. The API obtains the time zone and c
 
 ## Broad module coverage
 
-- `GET /api/modules` -> the array in docs/module-catalog.json.
+- `GET /api/modules` returns only the catalog definitions readable by this role. Administrators see the complete catalog.
 - `GET /api/modules/{moduleId}/records` -> `{id,moduleId,title,status,data,version,createdAt,updatedAt}[]`.
 - `POST /api/modules/{moduleId}/records` body `{title,status,data}` -> record.
 - `PUT /api/modules/{moduleId}/records/{id}` body `{version,title,status,data,amendmentReason?}` -> record.

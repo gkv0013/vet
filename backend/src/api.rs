@@ -81,6 +81,7 @@ pub fn router(state: AppState) -> Router {
             get(crate::practice::record).put(update_record),
         )
         .route("/api/audit", get(audit))
+        .route("/api/audit/{id}/detail", get(audit_detail))
         .route("/api/operations", get(operations))
         .route("/api/events", get(events))
         .fallback(|| async { ApiError::missing() })
@@ -1120,15 +1121,12 @@ async fn discharge(
     tx.commit().await?;
     Ok(Json(v))
 }
-async fn modules(State(s): State<AppState>, _a: Auth) -> Json<Value> {
-    Json((*s.catalog).clone())
+async fn modules(State(s): State<AppState>, a: Auth) -> Json<Value> {
+    Json(Value::Array(permitted_modules(&s, &a).cloned().collect()))
 }
-pub(crate) fn readable(s: &AppState, a: &Auth) -> Vec<String> {
-    s.catalog
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|m| match m["group"].as_str().unwrap_or("") {
+fn permitted_modules<'a>(s: &'a AppState, a: &'a Auth) -> impl Iterator<Item = &'a Value> {
+    s.catalog.as_array().into_iter().flatten().filter(move |m| {
+        match m["group"].as_str().unwrap_or("") {
             "Platform and governance" => a.user.role == "admin",
             "Finance" => matches!(a.user.role.as_str(), "admin" | "billing" | "vet"),
             "Stock and procurement" => {
@@ -1138,7 +1136,12 @@ pub(crate) fn readable(s: &AppState, a: &Auth) -> Vec<String> {
             | "Regional services" => matches!(a.user.role.as_str(), "admin" | "vet" | "nurse"),
             "Access and identity" | "Client services" | "Practice operations" => true,
             _ => false,
-        })
+        }
+    })
+}
+
+pub(crate) fn readable(s: &AppState, a: &Auth) -> Vec<String> {
+    permitted_modules(s, a)
         .filter_map(|m| m["id"].as_str().map(str::to_owned))
         .collect()
 }
@@ -1152,7 +1155,7 @@ pub(crate) fn module_read_allowed(s: &AppState, a: &Auth, id: &str) -> ApiResult
     {
         return Err(ApiError::missing());
     }
-    if !readable(s, a).iter().any(|item| item == id) {
+    if !permitted_modules(s, a).any(|m| m["id"] == id) {
         return Err(ApiError::forbidden());
     }
     Ok(())
@@ -1342,10 +1345,26 @@ async fn audit(
     a.require(&["admin", "vet"])?;
     let p = filter.validate(500, true, false)?;
     let (mut tx, revision) = page::snapshot(&s.pool, a.tenant.id).await?;
-    let rows=sqlx::query_scalar("SELECT jsonb_build_object('id',id,'at',at,'actor',actor,'actorId',actor_id,'requestId',request_id,'action',action,'entityType',entity_type,'entityId',entity_id,'summary',summary)
-    FROM audit_events WHERE tenant_id=$1 AND ($4='' OR strpos(lower(concat_ws(' ',actor,action,entity_type,entity_id,summary,actor_id,request_id)),lower($4))>0) ORDER BY id DESC LIMIT $2 OFFSET $3").bind(a.tenant.id).bind(p.limit+1).bind(p.offset).bind(&p.q).fetch_all(&mut *tx).await?;
+    let rows=sqlx::query_scalar("SELECT jsonb_build_object('id',id,'at',at,'actor',actor,'actorId',actor_id,'requestId',request_id,'action',action,'entityType',entity_type,'entityId',entity_id,'summary',preview,'hasDetail',sensitive)
+    FROM (SELECT ev.*, action IN ('condition.assessed','patient.departed') AS sensitive,
+        CASE WHEN action IN ('condition.assessed','patient.departed') THEN 'Clinical note hidden' ELSE summary END AS preview
+        FROM audit_events ev WHERE tenant_id=$1) feed
+    WHERE ($4='' OR strpos(lower(concat_ws(' ',actor,action,entity_type,entity_id,preview,actor_id,request_id)),lower($4))>0)
+    ORDER BY id DESC LIMIT $2 OFFSET $3").bind(a.tenant.id).bind(p.limit+1).bind(p.offset).bind(&p.q).fetch_all(&mut *tx).await?;
     tx.commit().await?;
     Ok(p.result(rows, revision))
+}
+async fn audit_detail(
+    State(s): State<AppState>,
+    a: Auth,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<Value>> {
+    a.require(&["admin", "vet"])?;
+    let mut tx = db::tenant_tx(&s.pool, a.tenant.id).await?;
+    let summary:String=sqlx::query_scalar("SELECT summary FROM audit_events WHERE tenant_id=$1 AND id=$2 AND action IN ('condition.assessed','patient.departed')")
+        .bind(a.tenant.id).bind(id).fetch_one(&mut *tx).await?;
+    tx.commit().await?;
+    Ok(Json(json!({"summary":summary})))
 }
 async fn ready(State(s): State<AppState>) -> ApiResult<Json<Value>> {
     match tokio::time::timeout(

@@ -217,10 +217,15 @@
         <div class="panel-body">
           <div class="record-meta">
             <span>Created {{ fmt(record.createdAt) }}</span
-            ><span>Updated {{ fmt(record.updatedAt) }}</span
-            ><a routerLink="/audit" [queryParams]="{ entity: record.id }"
-              >View audit trail →</a
-            >
+            ><span>Updated {{ fmt(record.updatedAt) }}</span>
+            @if (
+              api.session()?.user?.role === "admin" ||
+              api.session()?.user?.role === "vet"
+            ) {
+              <a routerLink="/audit" [queryParams]="{ entity: record.id }"
+                >View audit trail →</a
+              >
+            }
           </div>
           @if (historyEnabled()) {
             @if (history.busy()) {

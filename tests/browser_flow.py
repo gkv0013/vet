@@ -449,6 +449,63 @@ class BrowserJourneys(unittest.TestCase):
         expect(self.page.locator("v-masters .primary, .master-actions")).to_have_count(0)
         self.assert_clean()
 
+    def test_13_audit_privacy_and_pagination(self):
+        self.login()
+        stay = self.fixture()
+        marker = uuid.uuid4().hex
+        self.api('POST', '/admissions/' + stay['id'] + '/condition',
+                 {'version': stay['version'], 'condition': 'stable', 'note': marker})
+        first = self.api('GET', '/audit?page=0&size=50')
+        if not first['more']:
+            for index in range(51 - len(first['items'])):
+                self.api('POST', '/owners', {'name': self.prefix + ' Audit ' + str(index)})
+        self.page.goto(BASE + '/audit?entity=' + stay['id'])
+        feed = self.page.locator('vet-audit')
+        expect(feed).to_contain_text('Clinical note hidden')
+        expect(feed).not_to_contain_text(marker)
+        feed.get_by_role('button', name='View clinical note', exact=True).click()
+        expect(feed).to_contain_text(marker)
+        feed.get_by_role('button', name='Hide clinical note', exact=True).click()
+        expect(feed).not_to_contain_text(marker)
+        feed.get_by_role('button', name='Clear filter', exact=True).click()
+        pager = feed.locator('vet-pager')
+        pager.get_by_role('button', name='Next', exact=True).click()
+        expect(pager).to_contain_text('Page 2')
+        pager.get_by_role('button', name='Previous', exact=True).click()
+        expect(pager).to_contain_text('Page 1')
+        self.assert_clean()
+
+    def test_14_repeated_navigation_retention(self):
+        self.login()
+        devtools = self.context.new_cdp_session(self.page)
+
+        def sample():
+            devtools.send('HeapProfiler.collectGarbage')
+            dom = devtools.send('Memory.getDOMCounters')
+            return {'heapBytes': devtools.send('Runtime.getHeapUsage')['usedSize'],
+                    'nodes': dom['nodes'], 'listeners': dom['jsEventListeners']}
+
+        def round_trip():
+            self.open_page('admin', 'settings')
+            expect(self.page.get_by_role('button', name='Preview right-to-left layout')).to_be_visible()
+            self.open_page('inpatient', 'whiteboard')
+            expect(self.page.get_by_role('button', name='Rocky', exact=True)).to_be_visible()
+
+        try:
+            round_trip()  # Warm lazy routes and the component caches.
+            before = sample()
+            for _ in range(8):
+                round_trip()
+            after = sample()
+            REPORT['navigationMemory'] = {'baseline': before, 'afterEightReturns': after}
+            print('Navigation memory', before, after)
+            # A short regression check for retained pages, not an absolute device budget.
+            for metric, allowance in [('heapBytes', 8 * 1024 * 1024), ('nodes', 2000), ('listeners', 300)]:
+                self.assertLessEqual(after[metric] - before[metric], allowance, metric)
+        finally:
+            devtools.detach()
+        self.assert_clean()
+
 
 if __name__ == '__main__':
     suite=(unittest.defaultTestLoader.loadTestsFromNames(
