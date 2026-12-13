@@ -341,6 +341,15 @@ class ApiIntegrationTests(unittest.TestCase):
             elif kind == "select":
                 value = definition["options"][0]
             data[definition["key"]] = value
+        if module["id"] == "appointments":
+            # The booking trigger checks clinic membership, availability and whole minutes.
+            data.update(
+                patient_id=self.animal()["id"],
+                branch_id=self.clients["admin"].tenant["id"],
+                clinician_id=self.clients["vet"].user["id"],
+                starts_at=iso(self.clock() + dt.timedelta(days=1)),
+                duration_minutes=30,
+            )
         return data
 
     def module_body(self, module: dict[str, Any]) -> dict[str, Any]:
@@ -829,6 +838,38 @@ class ApiIntegrationTests(unittest.TestCase):
         self.assertEqual(after, before)
         self.assertEqual(self.call("admin", "GET", "/api/auth/me")["user"]["role"], "admin")
         self.assertFalse(self.call("admin", "GET", "/api/operations")["externalIntegrationsConnected"])
+
+    def test_054_appointment_validation_and_clinic_boundaries(self) -> None:
+        path = "/api/modules/appointments/records"
+        module = next(m for m in self.catalog if m["id"] == "appointments")
+        body = self.module_body(module)
+        client = self.clients["admin"]
+        cases = (
+            ("duration_minutes", 1.25, "DURATION_INVALID"),
+            ("patient_id", self.animal(role="other_admin")["id"], "VISIT_PATIENT_INVALID"),
+            ("clinician_id", self.clients["other_vet"].user["id"], "CLINICIAN_INVALID"),
+        )
+        for field_name, value, code in cases:
+            with self.subTest(field=field_name):
+                invalid = {**body, "data": {**body["data"], field_name: value}}
+                response = client.request("POST", path, invalid, key=str(uuid.uuid4()), api_version=2)
+                self.assertEqual(response.status, 400)
+                self.assertEqual(response.body["code"], code)
+                self.assertEqual(response.body["errors"][0]["field"], f"data.{field_name}")
+
+        # A rejected request must not reserve the slot. A second booking must conflict.
+        saved = self.call("admin", "POST", path, body, api_version=2)
+        self.created("module_records")
+        self.assertEqual(saved["code"], "APPT_CREATED")
+        record = saved["data"]
+        duplicate = client.request("POST", path, body, key=str(uuid.uuid4()), api_version=2)
+        self.assertEqual(duplicate.status, 409)
+        self.assertEqual(duplicate.body["code"], "APPT_SLOT_UNAVAILABLE")
+        self.assertEqual(duplicate.body["errors"][0]["field"], "data.starts_at")
+        matches = [r["id"] for r in self.call("admin", "GET", path) if r["title"] == body["title"]]
+        self.assertEqual(matches, [record["id"]])
+        self.call("admin", "PUT", f"{path}/{record['id']}",
+                  {**body, "version": record["version"], "status": "cancelled"})
 
     def test_060_audit_is_attributable_tenant_scoped_and_read_only(self) -> None:
         own, other = self.owner(), self.owner("other_admin")
