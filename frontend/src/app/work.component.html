@@ -366,6 +366,11 @@
                     @if (r.ref) {
                       <small>{{ name(r.ref) }}</small>
                     }
+                    @if (r.kind === "result" && r.detail["flag"]) {
+                      <strong [class.due]="resultRank(r) < 2">{{
+                        r.detail["flag"]
+                      }}</strong>
+                    }
                     @if (r.detail["priority"]) {
                       <strong>{{ r.detail["priority"] }}</strong>
                     }
@@ -558,6 +563,7 @@
                 <label
                   ><input
                     type="checkbox"
+                    [disabled]="!draft['lot']"
                     name="verified"
                     [(ngModel)]="checked"
                   />

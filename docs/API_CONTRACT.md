@@ -1,8 +1,23 @@
 # Veterinary Workspace API contract
 
-## Paged reads and signed records
+## Hospital workflows
 
-Rebuild the API, worker and web client together with migrations 0014 and 0015.
+Rebuild the API, worker and web client together through migration 0017. Use the version 2 envelope described below. Authenticated writes require the session CSRF token and a fresh UUID Idempotency-Key for each new command. Retry the same command with the original key.
+
+| Endpoint | Request and response |
+| --- | --- |
+| `POST /api/animals/{id}/booking-access` | Staff send `action=issue` and an optional branch UUID for a new booking, or a future appointment's `visitId` and integer `version` to manage it. The original response includes `code` and `expires`. A retry omits the code. Use `action=revoke` to remove access, or `action=remind` with visitId, version, channel and consent reference for a queued reminder. Channels are Phone, Email, SMS and WhatsApp. |
+| `POST /api/owner-booking` | Public capability endpoint. Send the private code in the JSON body only. `action=slots` and optional clinic date `day` return the site, patient name, zone, current start, date range and slots. For `action=book` echo the slot's exact `shift` and `starts` along with day. Use `action=cancel` for a management code. One successful mutation consumes the code. An identical retry can retrieve its receipt within the expiry period. |
+| `POST /api/work/{kind}` | New encounter fields include body (subjective), objective, assessment and plan. Prescription accepts route, frequency and through. Result accepts externalId and flag (Routine, Urgent or Critical). Existing field definitions are returned by the workspace. |
+| `GET /api/work/{id}/history?page=0` | Role-filtered history includes version, event, reason, requestId and clinical note snapshot where recorded. Pre-upgrade entries may have null metadata. |
+| `GET /api/work/{id}/supply?page=0` | For an authorised or partially supplied prescription, read the order summary with remaining quantity and available branch lots by expiry. Use explicit paging to receive the order summary. Final validation and stock posting occur when dispensing. |
+| `POST /api/admissions` | Optional visitId must identify a checked-in appointment for the selected animal. Only one admission can use that visit. Detail exposes visitId and continuing care can include pendingVisit. |
+| `GET /api/admissions/{id}/observations?page=0` | Paginated measurements, newest first, with actor, server time and recorded values. Admin, vet and nurse have read access. |
+| `POST /api/admissions/{id}/observations` | Nurse or vet sends current admission version, at least one numeric weightKg, temperatureC, pulse or respirations and optional note. Pulse and respirations are positive integers. Returns the entry ID. Reload the admission for the new version. |
+
+Workflow transitions use id, version and move. The new moves also take a required reason of up to 1,000 characters. Encounter `revise` includes a note object with required body and optional objective, assessment and plan. A signed encounter accepts a vet `addendum`. Lab `recollect` returns a collected or processing sample to ordered. Result `communicated` records the contact after signature. Prescription `stopped` closes the remaining balance. For the existing `authorised` move on a prescription with patient alerts, send `checked=true` after reviewing the alerts.
+
+## Paged reads and signed records
 
 - `GET /api/owners`, `/animals`, `/modules/{moduleId}/records`, `/audit`, `/follow-ups` and `/modules/{moduleId}/records/{id}/revisions` accept zero-based `page` and `size` from 1 to 500. Specify either for `{items,page,size,more,revision}`. Explicit pages default to 50. Omitting all filters preserves legacy arrays with their original bounds. Directory search retains its own 24-row contract.
 - Owner, animal, register, audit and master lists support literal `q` searches up to 200 characters before paging. Master pages return `items,total,all,active,more,revision` and accept `status=all|active|inactive`. Inactive entries are visible to administrators only. Never log search terms or include clinical text in monitoring labels.

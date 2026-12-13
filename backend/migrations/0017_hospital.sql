@@ -279,6 +279,9 @@ BEGIN
      WHERE e.tenant_id=t AND e.branch=g.branch AND e.kind='shift' AND e.state='published'
        AND e.starts<((day_of+1)::timestamp AT TIME ZONE zone) AND e.ends>(day_of::timestamp AT TIME ZONE zone)
        AND (z.slot AT TIME ZONE zone)::date=day_of AND z.slot>now()
+       AND (g.visit_id IS NULL OR (
+         (e.detail->>'minutes')::numeric=(v.data->>'duration_minutes')::numeric
+         AND (z.slot<>(v.data->>'starts_at')::timestamptz OR e.provider<>(v.data->>'clinician_id')::uuid)))
        AND clinic_free(t,g.branch,e.provider,g.patient,z.slot,z.slot+unit.step,e.detail->>'resource',g.visit_id)) s
      JOIN app_users u ON u.tenant_id=t AND u.id=s.provider AND u.active AND u.role='vet';
    IF op='slots' THEN

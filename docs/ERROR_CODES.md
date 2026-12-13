@@ -2,6 +2,20 @@
 
 The code identifies a condition independent of the display language. The HTTP status is authoritative. The Angular client retains the request ID for support. Error responses never contain a saved entity. The codes below are for version 2.
 
+## Hospital workflows
+
+| HTTP | Code | Recovery |
+| --- | --- | --- |
+| 400 | INVALID_READING, READING_REQUIRED | Enter a numeric measurement using the indicated units. |
+| 400 | INVALID_DAY, INVALID_TIMESTAMP, CONTACT_CONSENT_REQUIRED | Choose an available date or time, or check the reminder consent and channel. |
+| 400 | ALERT_REVIEW_REQUIRED, REASON_REQUIRED, INVALID_NOTE | Review alerts or provide the required reason. |
+| 403 | ACTION_FORBIDDEN | Use a staff member authorised for the action. |
+| 404 | NOT_FOUND | Check the record or request a replacement booking code. |
+| 409 | BOOKING_CHANGED, APPT_SLOT_UNAVAILABLE | Refresh available times. Obtain a new code if the appointment changed. |
+| 409 | VISIT_PATIENT_MISMATCH, VISIT_ALREADY_ADMITTED, VISIT_HAS_STAY | Check the patient, appointment and linked inpatient record. |
+| 409 | ALERTS_CHANGED, DUPLICATE_PRESCRIPTION, PRESCRIPTION_EXPIRED | Review the patient's alerts and active orders with the veterinarian before proceeding. |
+| 409 | UNSIGNED_ENCOUNTER, VISIT_WORK_PENDING, SIGNED_RECORD_LOCKED, ACTION_UNAVAILABLE | Reload the visit, resolve outstanding items or use a signed addendum. |
+
 ## Paging, clinical signatures and service recovery
 
 | HTTP | Code | Recovery |

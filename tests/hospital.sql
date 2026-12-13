@@ -21,7 +21,14 @@ BEGIN
  PERFORM manage_booking(t,who,pet,cmd||'{"action":"remind","consent":"demo","channel":"Phone"}','');
  ASSERT EXISTS(SELECT FROM clinic_entries WHERE kind='message' AND state='queued' AND detail->>'appointment'=visit::text);
  PERFORM manage_booking(t,who,pet,cmd||'{"action":"issue"}','def');
- PERFORM owner_booking(t,'def','{"action":"cancel"}',gen_random_uuid(),'cancel');
+ slot_doc:=owner_booking(t,'def',jsonb_build_object('action','slots','day',lo),gen_random_uuid(),'view');
+ ASSERT NOT EXISTS(SELECT FROM jsonb_array_elements(slot_doc->'slots') item WHERE item->>'starts'=slot_doc->>'current');
+ ASSERT jsonb_array_length(slot_doc->'slots')>0;
+ cmd:=jsonb_build_object('action','book','day',lo,'shift',slot_doc->'slots'->0->>'shift','starts',slot_doc->'slots'->0->>'starts');
+ PERFORM owner_booking(t,'def',cmd,gen_random_uuid(),'reschedule');
+ ASSERT (SELECT count(*) FROM clinic_entries WHERE kind='message' AND state='queued' AND detail->>'appointment'=visit::text)=1;
+ PERFORM manage_booking(t,who,pet,jsonb_build_object('action','issue','visitId',visit,'version',2),'ghi');
+ PERFORM owner_booking(t,'ghi','{"action":"cancel"}',gen_random_uuid(),'cancel');
  ASSERT (SELECT status FROM module_records WHERE id=visit)='cancelled';
  ASSERT NOT EXISTS(SELECT FROM clinic_entries WHERE kind='message' AND state='queued' AND detail->>'appointment'=visit::text);
  SELECT id INTO encounter_id FROM clinic_entries WHERE kind='encounter' AND state='signed' LIMIT 1;

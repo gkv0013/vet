@@ -2,6 +2,10 @@
 
 This is an evaluation build for fictional records. It adds 57 pages to the existing 96. Start the application with Start-Veterinary.cmd, then sign in to the demo clinic as admin@demo.vet for the complete directory. The doctor account has a smaller menu. Links below assume the default port.
 
+## Phase 2
+
+Follow the [hospital walkthrough](PHASE_2.md) for patient booking codes, reminder consent, note amendments, lab recollection, stock selection and the transition to inpatient care. Apply through migration 0017.
+
 ## Follow a visit across departments
 
 1. On **Today**, check in a booking. Under the veterinarian account, choose **Open visit**. Compare the appointment time, owner, branch and patient alerts before entering a note. Reception opens the queue, billing opens invoices and inventory opens dispensing. Clinical staff open consultations.
@@ -49,7 +53,7 @@ A veterinarian must sign or reject a diagnostic result, sign an encounter, autho
 
 ## Boundaries for evaluation
 
-- Clinic isolation applies to these records, journal and history. Branches are operational filters in the same tenant. A branch does not have a separate access boundary. The operational read endpoint returns the full permitted data set for the demo. Pagination, load testing and branch access controls are needed for a large installation.
+- Clinic isolation applies to these records, journal and history. Branches are operational filters in the same tenant. A branch does not have a separate access boundary. The Angular workspace reads permitted sections in pages. Large deployments still require representative load testing and a review of branch access controls.
 - Country selection covers 18 presets and 17 currencies. Rates and tax settings are entered by an administrator. The language setting records a preference. It does not translate the interface or generate statutory documents. No live foreign exchange, statutory payroll deductions, fiscal submission, legal invoice certification or regulatory compliance has been verified.
 - Receipts, insurance decisions, claims, message delivery, video links and integration events record work handled externally. No provider is contacted. Accounting is a journal for selected events with a simple payroll calculation. Stock valuation, full general ledger closing, payment network settlement and allocation of actual separate payer balances are outside this build.
 - Specialty screens support structured records and workflow actions. They do not provide clinical decision support, automated device acquisition, image interpretation, laboratory interfaces, electronic prescribing networks, legally binding signatures or medical validation. Duplicate review keeps both patient histories.

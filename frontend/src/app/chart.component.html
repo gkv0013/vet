@@ -84,6 +84,7 @@
           ><b>{{ pet.ownerName }} →</b></a
         >
         <p>{{ pet.phone || "No phone recorded" }}</p>
+        <vet-booking-access [patientId]="pet.id" [patient]="pet.name" />
       </div>
       <div class="bio-line">
         <small><v-icon name="heart" /> Latest vaccination record</small>
@@ -93,7 +94,6 @@
         } @else {
           No vaccination in recent history
         }
-        <vet-booking-access [patientId]="pet.id" [patient]="pet.name" />
         @if (ws.clinical()) {
           <a
             class="link-button"

@@ -250,7 +250,7 @@ export class OwnerBookingComponent {
       </button>
     }
     @if (visible()) {
-      <vet-modal (closed)="!busy() && visible.set(false)">
+      <vet-modal (closed)="close()">
         <div class="dialog-header">
           <h2>Owner booking · {{ patient }}</h2>
         </div>
@@ -340,11 +340,7 @@ export class OwnerBookingComponent {
             <p class="notice danger" role="alert">{{ error() }}</p>
           }
           <div class="form-actions">
-            <button
-              class="button"
-              [disabled]="busy()"
-              (click)="visible.set(false); receipt.set(null)"
-            >
+            <button class="button" [disabled]="busy()" (click)="close()">
               Close
             </button>
           </div>
@@ -369,6 +365,13 @@ export class BookingAccessComponent {
   branch = this.tenant.id;
   consent = "";
   channel = "Phone";
+  close() {
+    if (!this.busy()) {
+      this.visible.set(false);
+      this.receipt.set(null);
+      this.consent = "";
+    }
+  }
   async open() {
     this.error.set("");
     this.receipt.set(null);

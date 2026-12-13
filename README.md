@@ -2,6 +2,12 @@
 
 Veterinary Workspace uses Angular, Rust/Axum, Tokio, SQLx and PostgreSQL. **27 modules and 54 submodules** contain 60 registers, 10 original workflow pages, 26 master lists and 57 new operational pages. This evaluation build uses fictional records.
 
+## Phase 2 hospital workflows
+
+Start on **Today**, check in the patient and choose **Open visit**. From the same visit you can revise a consultation, request tests, review reports, authorise a prescription and admit the animal. Open **Observations** in the inpatient record to chart measurements. For owner booking, issue a private code from the patient chart.
+
+See the [hospital walkthrough](docs/PHASE_2.md) for the staff roles, a fictional test journey, and the limits of this evaluation.
+
 ## Verifying changes and recovering the demo
 
 Use [the release checklist](docs/RELEASE_CHECKS.md) for automated tests, operating limits, backup setup and a recovery drill. The app remains an evaluation build. Migrations 0014 and 0015 add clinical revision history and paged workspace queries. Read [the updated API contract](docs/API_CONTRACT.md) before integrating a client.
@@ -12,7 +18,7 @@ The Angular app uses [API version 2](docs/API_CONTRACT.md) and the [error code r
 
 ## Operations update
 
-Run **Start-Veterinary.cmd** to rebuild the web and API containers and apply migrations through 0013. Use **admin@demo.vet** in the **demo** clinic for all modules. Existing credentials and demo data are retained. The default doctor account has a more limited menu.
+Run **Start-Veterinary.cmd** to rebuild the web and API containers and apply migrations through 0017. Use **admin@demo.vet** in the **demo** clinic for all modules. Existing credentials and demo data are retained. The default doctor account has a more limited menu.
 
 - [Doctor shifts](http://localhost:8080/work/shift) → [Available slots](http://localhost:8080/work/slots) → [Token queue](http://localhost:8080/work/queue)
 - [Base tariffs](http://localhost:8080/masters/tariffs) → [Price rules](http://localhost:8080/work/rate) → [Estimates and invoices](http://localhost:8080/work/invoice)
@@ -209,6 +215,6 @@ This writes a PostgreSQL custom-format dump and SHA-256 checksum under the priva
 
 ## Release boundaries
 
-The following remain explicit delivery work: clinician usability/clinical validation; reviewed translations; production accounts/SSO/MFA; owner-facing access; authoritative outpatient notes/signing and prescribing; fiscal/financial/stock ledgers; real provider/device integrations; branch-level permissions beyond tenant isolation; country-specific review; high-load and multi-region testing; accessible-use review with representative users; and operational monitoring/recovery targets.
+The following remain explicit delivery work: clinician usability/clinical validation; reviewed translations; production accounts/SSO/MFA; a full owner account portal, credentialed electronic signatures and external prescribing networks, fiscal/financial/stock ledgers; real provider/device integrations; branch-level permissions beyond tenant isolation; country-specific review; high-load and multi-region testing; accessible-use review with representative users; and operational monitoring/recovery targets.
 
 Current list and occurrence limits are documented in the test report. This is a first executable foundation, with a broad module map and tested core flows, rather than evidence that every listed specialist operation has been implemented to production depth.

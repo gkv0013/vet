@@ -435,7 +435,9 @@ export class WorkComponent {
           ? this.rank(a) - this.rank(b) || a.created.localeCompare(b.created)
           : this.kind() === "shift"
             ? a.starts.localeCompare(b.starts)
-            : 0,
+            : this.kind() === "result"
+              ? this.resultRank(a) - this.resultRank(b)
+              : 0,
       ),
   );
   readonly noteFields = Object.entries(notes);
@@ -550,6 +552,7 @@ export class WorkComponent {
   private controller?: AbortController;
   constructor() {
     inject(DestroyRef).onDestroy(() => {
+      this.lotRequest?.abort();
       this.request++;
       this.controller?.abort();
     });
@@ -626,6 +629,14 @@ export class WorkComponent {
   }
   atSite(x: { branch: string }) {
     return !this.branch() || this.branch() === x.branch;
+  }
+  resultRank(x: Entry) {
+    if (!["review", "signed"].includes(x.state)) return 3;
+    return x.detail["flag"] === "Critical"
+      ? 0
+      : x.detail["flag"] === "Urgent"
+        ? 1
+        : 2;
   }
   rank(x: Entry) {
     return x.state === "waiting"
@@ -831,6 +842,7 @@ export class WorkComponent {
   }
   set(key: string, value: string) {
     this.draft[key] = value;
+    if (key === "lot" && this.kind() === "dispense") this.checked = false;
     if (key === "ref" && this.kind() === "dispense")
       void this.loadSupply(value);
     if (key === "country") {

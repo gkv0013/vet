@@ -4,6 +4,10 @@
 
 This catalog contains **60 modules, 607 tailored fields and 12 functional groups**, mapped to every **F01–F50** workflow in the Global Veterinary App Blueprint. It is a coverage and implementation contract, not a statement that all listed workflows are clinically validated or production complete.
 
+## Hospital workflows
+
+[Phase 2](PHASE_2.md) adds owner booking for existing animals, consent-based reminder queues, structured consultation notes with signed addenda, specimen recollection, report communication, reviewed prescription fulfilment, visit-linked admissions and an inpatient observation history. Visit diagnostics remain in Continuing care after departure until resolved. Historical register entries and standalone ward orders remain independent.
+
 ## Connected visits
 
 Migration 0012 links a checked-in appointment to its queue token and a role-filtered workspace. Its ten destinations are queue, consultation, lab, imaging, results, prescriptions, dispensing, charges, invoices and receipts. Each uses the existing operational form. A linked encounter appears on the patient chart and can be reviewed without creating a second consultation register entry. Historical standalone work remains separate. Inpatient stays retain their existing admission identity.
@@ -261,7 +265,7 @@ The following are explicitly retained in the product scope, even where they are 
 | Supplier matching, payables and accounting export | `purchasing`, `invoices`, `payments`, `integrations_sync` | Actual accounting integration, chart-of-account/tax mappings and reconciliation |
 | Cash close, deposits, partial payments, refunds and receivables | `payments`, `invoices`, `reports_quality` | Financial ledger invariants, provider evidence, allocations and permissions |
 | Insurance, sponsorship, charity care and wellness entitlements | `insurance`, `wellness_plans`, `clients`, `invoices` | Partner interfaces, accepted terms, allocation and single-use benefit effects |
-| Owner self-service bookings, documents and payment requests | `owner_portal`, `appointments`, `communications`, `payments` | Separate owner authentication/relationship authorization and provider integration |
+| Owner self-service bookings, documents and payment requests | `owner_portal`, `appointments`, `communications`, `payments` | Patient-specific booking and summary codes. A full account portal and payment provider remain external work. |
 | SMS, email, WhatsApp, callbacks and preventive recall campaigns | `communications`, `integrations_sync` | Connected providers, current consent/authority, delivery status and clinical ownership |
 | Video consultations and secure remote attachments | `telehealth`, `integrations_sync`, `records_privacy_documents` | Media provider, jurisdiction review, recording policy and regional processing |
 | Microchip/identity registries and travel forms | `patients`, `travel_certificates`, `integrations_sync` | Actual registry APIs, current route requirements and authorized official issuance |

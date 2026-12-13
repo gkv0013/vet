@@ -534,6 +534,35 @@ class BrowserJourneys(unittest.TestCase):
         p.get_by_label('Observation note').fill('Fictional bedside round')
         p.get_by_role('button', name='Record observations', exact=True).click()
         expect(p.get_by_text('Fictional bedside round',exact=True)).to_be_visible()
+        self.assert_clean()
+
+    def test_16_revise_sign_and_append_to_consultation(self):
+        self.login()
+        p = self.page
+        session = self.api('GET','/auth/me')
+        patient = self.fixture()['animalId']
+        note = self.api('POST','/work/encounter',{'fields': {
+            'branch':session['tenant']['id'], 'patient':patient, 'provider':session['user']['id'],
+            'name':self.prefix + ' Consultation', 'body':'Fictional history'}})
+        url = BASE + '/work/encounter?record=' + note['id']
+        dialog = p.locator('vet-modal')
+        def transition(label, fields):
+            p.goto(url)
+            button = dialog.get_by_role('button', name=label, exact=True)
+            button.click()
+            for caption, text in fields.items():
+                dialog.get_by_label(caption, exact=True).fill(text)
+            expect(dialog.locator('.notice.warning')).to_be_visible()
+            self.click_save(button, '/api/work/encounter')
+            expect(dialog).to_have_count(0)
+        transition('Revise draft', {'Assessment':'Fictional assessment','Reason for revision':'Review completed'})
+        transition('Sign note', {})
+        transition('Add signed addendum', {'Signed addendum':'Fictional correction'})
+        p.goto(url)
+        expect(dialog.get_by_text('Fictional assessment',exact=True)).to_be_visible()
+        expect(dialog.get_by_text('Fictional correction',exact=True)).to_be_visible()
+        expect(dialog.get_by_role('button',name='Revise draft')).to_have_count(0)
+        self.assert_clean()
 
 
 if __name__ == '__main__':

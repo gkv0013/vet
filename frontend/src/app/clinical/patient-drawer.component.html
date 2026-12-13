@@ -70,14 +70,20 @@
           >
           ·
           <a routerLink="/work/result" [queryParams]="{ visit: p.visitId }"
-            >Lab &amp; results</a
+            >Results</a
           >
           ·
-          <a
-            routerLink="/work/prescription"
-            [queryParams]="{ visit: p.visitId }"
-            >Prescriptions</a
+          <a routerLink="/work/lab" [queryParams]="{ visit: p.visitId }"
+            >Lab orders</a
           >
+          @if (role !== "nurse") {
+            ·
+            <a
+              routerLink="/work/prescription"
+              [queryParams]="{ visit: p.visitId }"
+              >Prescriptions</a
+            >
+          }
         </div>
       }
       @switch (activeTab()) {
