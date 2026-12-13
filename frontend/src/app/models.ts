@@ -6,7 +6,15 @@ export type Role =
   | "billing"
   | "inventory";
 export interface Session {
-  user: { id: string; name: string; email: string; role: Role };
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    role: Role;
+    deskBranch?: string;
+    mfa?: boolean;
+    federated?: boolean;
+  };
   tenant: {
     id: string;
     name: string;

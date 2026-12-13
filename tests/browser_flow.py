@@ -565,6 +565,26 @@ class BrowserJourneys(unittest.TestCase):
         self.assert_clean()
 
 
+    def test_17_operations_desk(self):
+        self.login(email='admin@demo.vet')
+        p = self.page
+        p.goto(BASE + '/desk')
+        desk = p.locator('vet-desk')
+        expect(desk.get_by_text('Outstanding now', exact=True)).to_be_visible()
+        desk.get_by_role('button', name='العربية', exact=True).click()
+        expect(desk.locator('section.desk')).to_have_attribute('dir','rtl')
+        desk.get_by_role('button', name='English', exact=True).click()
+        desk.get_by_role('button', name='Staff access', exact=True).click()
+        desk.get_by_role('button', name='Add staff', exact=True).click()
+        expect(p.get_by_role('dialog').get_by_label('Work email')).to_be_visible()
+        p.keyboard.press('Escape')
+        desk.get_by_role('button', name='Country review', exact=True).click()
+        expect(desk.get_by_role('button', name='New tax profile')).to_be_visible()
+        p.set_viewport_size({'width':390, 'height':844})
+        self.assertTrue(desk.evaluate('(el) => el.scrollWidth <= el.clientWidth + 1'))
+        self.assert_clean()
+
+
 if __name__ == '__main__':
     suite=(unittest.defaultTestLoader.loadTestsFromNames(
         ['BrowserJourneys.'+name for name in sys.argv[1:]], module=sys.modules[__name__])

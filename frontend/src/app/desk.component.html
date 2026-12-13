@@ -1,0 +1,667 @@
+<section
+  class="desk"
+  [dir]="lang() ? 'rtl' : 'ltr'"
+  [attr.lang]="lang() ? 'ar' : 'en'"
+>
+  <header class="top">
+    <div>
+      <small>{{ session.tenant.name }}</small>
+      <h1>{{ t("Operations desk", "مكتب العمليات") }}</h1>
+    </div>
+    <div class="buttons">
+      <button type="button" (click)="lang.set(!lang())">
+        {{ t("العربية", "English") }}
+      </button>
+      @if (user.deskBranch) {
+        <span>{{ user.name }}</span
+        ><button (click)="api.logout()">
+          {{ t("Sign out", "تسجيل الخروج") }}
+        </button>
+      }
+    </div>
+  </header>
+  <nav [attr.aria-label]="t('Operations', 'العمليات')">
+    @for (tab of tabs; track tab[0]) {
+      <button [attr.aria-pressed]="section() === tab[0]" (click)="pick(tab[0])">
+        {{ t(tab[1], tab[2]) }}
+      </button>
+    }
+  </nav>
+  @let area = section();
+  @let data = page();
+  <div class="toolbar">
+    <h2>{{ tabName() }}</h2>
+    <div class="buttons">
+      @if (area === "rates" && !user.deskBranch) {
+        <a routerLink="/work/rate">{{
+          t("Manage tariffs", "إدارة التسعير")
+        }}</a>
+      }
+      @if (admin && data) {
+        @if (area === "documents") {
+          <button class="accent" (click)="open('profile')">
+            {{ caption("profile") }}
+          </button>
+        }
+        @if (area === "closings") {
+          <button class="accent" (click)="open('close')">
+            {{ caption("close") }}
+          </button>
+        }
+        @if (area === "access") {
+          <button class="accent" (click)="open('invite')">
+            {{ caption("invite") }}
+          </button>
+        }
+      }
+    </div>
+  </div>
+  @if (area !== "security") {
+    <form class="filters" (ngSubmit)="load()">
+      @if (area !== "access") {
+        @if (!user.deskBranch) {
+          <label
+            >{{ t("Branch", "الفرع")
+            }}<select
+              name="branch"
+              [ngModel]="branch"
+              (ngModelChange)="branch = $event; pick(area, true)"
+            >
+              @for (b of branches(); track b.id) {
+                <option [value]="b.id">{{ b.name }}</option>
+              }
+            </select></label
+          >
+        }
+        @if (area !== "stock") {
+          <label
+            >{{ t("From", "من")
+            }}<input name="from" type="date" [(ngModel)]="from"
+          /></label>
+          <label
+            >{{ t("Through", "حتى")
+            }}<input name="through" type="date" [(ngModel)]="through"
+          /></label>
+        }
+      }
+      <label class="grow"
+        >{{ t("Search", "بحث")
+        }}<input name="search" type="search" maxlength="160" [(ngModel)]="q"
+      /></label>
+      <button class="accent" [disabled]="loading()">
+        {{ t("Apply filters", "تطبيق") }}
+      </button>
+    </form>
+  }
+  @if (error()) {
+    <p class="notice danger" role="alert">{{ error() }}</p>
+  }
+  @if (success()) {
+    <p role="status">{{ success() }}</p>
+  }
+  @if (loading()) {
+    <p role="status">{{ t("Loading…", "جارٍ التحميل…") }}</p>
+  }
+  @if (area === "security") {
+    <div class="panel">
+      <h3>{{ user.name }}</h3>
+      <p>{{ user.email }}</p>
+      @if (user.federated) {
+        <p>
+          {{
+            t(
+              "Managed by your clinic identity provider.",
+              "تتم الإدارة عبر موفر الهوية."
+            )
+          }}
+        </p>
+      } @else if (enrolled()) {
+        <p>{{ t("Authenticator enabled", "المصادقة مفعلة") }}</p>
+      } @else {
+        <button class="accent" (click)="open('begin')">
+          {{ caption("begin") }}
+        </button>
+      }
+    </div>
+    @if (ops(); as status) {
+      <div class="panel">
+        <h3>{{ t("Clinic service health", "حالة الخدمة") }}</h3>
+        <p>
+          {{ t("Idle connections", "الاتصالات المتاحة") }}
+          {{ status.poolIdle }} / {{ status.poolSize }} ·
+          {{ t("Pending events", "الأحداث المعلقة") }}
+          {{ status.pendingInternalEvents }} ·
+          {{ t("Oldest wait (seconds)", "أطول انتظار بالثواني") }}
+          {{ status.oldestPendingSeconds }}
+        </p>
+        <button (click)="load()">{{ t("Refresh", "تحديث") }}</button>
+      </div>
+    }
+  }
+  @if (data) {
+    @if (data.country) {
+      <p class="context">
+        {{ data.country }} · {{ data.currency }} · {{ data.zone }}
+        @if (user.deskBranch) {
+          · {{ branch }}
+        }
+      </p>
+    }
+    @if (data.summary; as summary) {
+      <div class="metrics">
+        @for (item of totals; track item[0]) {
+          <div>
+            <small>{{ t(item[1], item[2]) }}</small
+            ><strong dir="auto">{{ money(summary[item[0]]) }}</strong>
+          </div>
+        }
+      </div>
+      <p class="hint">
+        {{
+          t(
+            "Outstanding balances cover all dates. Period totals cover the entire branch, including rows outside the search.",
+            "الأرصدة المستحقة تشمل كل التواريخ. إجماليات الفترة تشمل كامل الفرع."
+          )
+        }}
+      </p>
+    }
+    @if (area === "documents") {
+      <div class="hint">
+        {{
+          t(
+            "Internal evidence only. No filing, legal validation or prescription issuance.",
+            "توثيق داخلي فقط. لا يتم التقديم أو الاعتماد القانوني أو إصدار وصفات."
+          )
+        }}
+        @if (data.profile; as p) {
+          <b> · {{ p.legalName }} · {{ p.taxId }}</b>
+        } @else {
+          <b>
+            {{
+              t(
+                "A dated branch profile is required.",
+                "يلزم ملف فرع بتاريخ سريان."
+              )
+            }}</b
+          >
+        }
+      </div>
+    }
+    @if (area === "jobs" || area === "sources") {
+      <p class="hint">
+        {{
+          t(
+            "Evaluation only. Use fictional data. Test payments never post receipts. Messages use an approved test number. For labs and claims, exchange FHIR R4 files in the log.",
+            "للتجربة ببيانات وهمية فقط. لا تسجل المدفوعات التجريبية إيصالات. تستخدم الرسائل رقم اختبار. تبادل ملفات المختبر والمطالبات من السجل."
+          )
+        }}
+      </p>
+    }
+    <div class="list">
+      @for (row of data.items; track row.id) {
+        <article>
+          <div class="main">
+            <strong dir="auto">{{ row.label || row.name }}</strong>
+            <small
+              >{{ row.kind }} {{ row.at ? date(row.at) : "" }}
+              {{ row.provider }} {{ row.channel }}</small
+            >
+          </div>
+          <div class="detail">
+            @switch (area) {
+              @case ("balances") {
+                <span>{{ t("Owner", "المالك") }} {{ money(row.owner) }}</span
+                ><span
+                  >{{ t("Insurer", "التأمين") }} {{ money(row.insurer) }}</span
+                >
+              }
+              @case ("trial") {
+                <span>{{ t("Debit", "مدين") }} {{ money(row.debit) }}</span
+                ><span>{{ t("Credit", "دائن") }} {{ money(row.credit) }}</span>
+              }
+              @case ("closings") {
+                <span>{{ row.actor }} · {{ row.note }}</span
+                ><span
+                  >{{ t("Expected", "المتوقع") }} {{ money(row.expected) }} ·
+                  {{ t("Variance", "الفرق") }} {{ money(row.variance) }}</span
+                >
+              }
+              @case ("rates") {
+                <span
+                  >{{ row.base }} {{ row.category }} {{ row.species }}
+                  {{ row.payer }}</span
+                ><span>{{ row.effective }} – {{ row.through || "…" }}</span>
+              }
+              @case ("stock") {
+                <span
+                  >{{ row.product }} · {{ row.quantity }} ×
+                  {{ money(row.unit) }}</span
+                ><span>{{ t("Expiry", "الصلاحية") }} {{ row.expiry }}</span>
+              }
+              @case ("earnings") {
+                <span>{{ row.invoice }}</span>
+              }
+              @case ("documents") {
+                <span>{{ row.route }} {{ row.review }} {{ row.reviewer }}</span>
+                @if (!row.profile) {
+                  <small>{{
+                    t("No profile on issue date", "لا يوجد ملف بتاريخ الإصدار")
+                  }}</small>
+                }
+              }
+              @case ("jobs") {
+                <small
+                  >{{ row.reference }} {{ row.outcome }}
+                  {{ row.providerStatus }} {{ row.reason }}</small
+                >
+                @if (row.url && row.state === "ready") {
+                  <a
+                    [href]="row.url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    >{{ t("Test checkout", "الدفع التجريبي") }}</a
+                  >
+                }
+              }
+              @case ("access") {
+                <span
+                  >{{ row.email }} · {{ row.role }} ·
+                  {{
+                    branchName(row.branch) || t("All branches", "كل الفروع")
+                  }}</span
+                ><small
+                  >{{ row.federated ? "SSO" : row.mfa ? "MFA" : "" }}
+                  {{ t("Sessions", "الجلسات") }} {{ row.sessions }}</small
+                >
+              }
+            }
+          </div>
+          <div class="numbers">
+            @if (row.amount != null) {
+              <strong dir="auto">{{ money(row.amount) }}</strong>
+            }
+            @if (row.state) {
+              <small>{{ row.state }}</small>
+            }
+            @if (area === "access") {
+              <small>{{
+                row.active
+                  ? t("Active", "نشط")
+                  : row.invited
+                    ? t("Invited", "مدعو")
+                    : t("Inactive", "معطل")
+              }}</small>
+            }
+          </div>
+          <div class="buttons">
+            @for (act of actions(row); track act) {
+              <button (click)="open(act, row)">{{ caption(act) }}</button>
+            }
+          </div>
+        </article>
+      } @empty {
+        <div class="empty">
+          {{ t("No matching entries", "لا توجد سجلات مطابقة") }}
+        </div>
+      }
+    </div>
+    <vet-pager
+      [count]="data.items.length"
+      [page]="data.page"
+      [more]="data.more"
+      [busy]="loading()"
+      (go)="load($event)"
+    />
+  }
+  @if (invite()) {
+    <vet-modal (closed)="dismiss()"
+      ><div class="dialog-header">
+        <h2>{{ t("Invitation created", "تم إنشاء الدعوة") }}</h2>
+      </div>
+      <div class="dialog-body">
+        <p>
+          {{
+            t(
+              "Copy now and share privately. This code expires in 24 hours.",
+              "انسخ الرمز الآن وشاركه بأمان. ينتهي خلال ٢٤ ساعة."
+            )
+          }}
+        </p>
+        <code dir="ltr">{{ invite() }}</code
+        ><button type="button" (click)="dismiss()">
+          {{ t("Done", "تم") }}
+        </button>
+      </div></vet-modal
+    >
+  }
+  @if (action(); as act) {
+    <vet-modal (closed)="dismiss()">
+      <div class="dialog-header">
+        <h2>{{ caption(act) }}</h2>
+        <button type="button" (click)="dismiss()">
+          {{ t("Back", "رجوع") }}
+        </button>
+      </div>
+      <form
+        class="dialog-body editor"
+        #editor="ngForm"
+        (ngSubmit)="editor.valid && submit()"
+      >
+        <strong>{{ selected.label || selected.name }}</strong>
+        @if (act === "view" || act === "review") {
+          @if (selected.profile; as p) {
+            <div>
+              <strong>{{ p.legalName }}</strong>
+              <p>{{ p.taxId }} · {{ p.address }}</p>
+            </div>
+          }
+          <p>
+            {{ selected.kind }} · {{ date(selected.at) }}
+            {{ selected.provider }} {{ selected.validUntil }}
+          </p>
+          @for (line of selected.lines; track $index) {
+            <div>
+              {{ line.name }} · {{ line.qty }} × {{ money(line.price) }} ·
+              {{ t("Discount", "خصم") }} {{ money(line.discount) }} ·
+              {{ t("Tax", "ضريبة") }} {{ line.tax }}% · {{ money(line.total) }}
+            </div>
+          }
+          @if (selected.amount != null) {
+            <strong
+              >{{ t("Total", "المجموع") }} {{ money(selected.amount) }} ·
+              {{ t("Tax", "الضريبة") }} {{ money(selected.tax) }}</strong
+            >
+          }
+          <p>
+            {{ selected.route }} {{ selected.review }} {{ selected.reviewer }}
+            {{ selected.note }}
+          </p>
+          <small>{{
+            t("Internal review copy only", "نسخة للمراجعة الداخلية فقط")
+          }}</small>
+        }
+        @switch (act) {
+          @case ("view") {
+            <div class="buttons">
+              <button type="button" (click)="download(selected)">
+                {{ t("Download JSON", "تنزيل JSON") }}</button
+              ><button type="button" (click)="print()">
+                {{ t("Print", "طباعة") }}
+              </button>
+            </div>
+          }
+          @case ("invite") {
+            <label
+              >{{ t("Full name", "الاسم")
+              }}<input
+                required
+                name="name"
+                [(ngModel)]="form.name"
+                maxlength="100"
+            /></label>
+            <label
+              >{{ t("Work email", "البريد الإلكتروني")
+              }}<input
+                required
+                type="email"
+                email
+                name="email"
+                [(ngModel)]="form.email"
+                maxlength="160"
+            /></label>
+            <label
+              >{{ t("Role", "الدور")
+              }}<select name="role" [(ngModel)]="form.role">
+                @for (
+                  roleName of [
+                    "vet",
+                    "nurse",
+                    "reception",
+                    "billing",
+                    "inventory",
+                  ];
+                  track roleName
+                ) {
+                  <option>{{ roleName }}</option>
+                }
+              </select></label
+            >
+            @if (form.role === "inventory" || form.role === "billing") {
+              <label
+                >{{ t("Limit to branch desk", "تقييد بصلاحيات الفرع")
+                }}<select name="scope" [(ngModel)]="form.branch">
+                  <option value="">{{ t("Clinic-wide", "كل الفروع") }}</option>
+                  @for (b of branches(); track b.id) {
+                    <option [value]="b.id">{{ b.name }}</option>
+                  }
+                </select></label
+              >
+            }
+            @if (sso()) {
+              <label
+                >{{
+                  t(
+                    "OIDC subject for SSO only (optional)",
+                    "معرّف الدخول الموحد اختياري"
+                  )
+                }}<input
+                  name="subject"
+                  [(ngModel)]="form.subject"
+                  maxlength="255"
+              /></label>
+            }
+          }
+          @case ("begin") {
+            <label
+              >{{ t("Current password", "كلمة المرور الحالية")
+              }}<input
+                type="password"
+                name="password"
+                required
+                autocomplete="current-password"
+                [(ngModel)]="form.password"
+            /></label>
+          }
+          @case ("confirm") {
+            <p>
+              {{
+                t(
+                  "Enter this key in your authenticator. Choose SHA256, six digits and 30 seconds.",
+                  "أدخل المفتاح في تطبيق المصادقة واختر SHA256 وستة أرقام و٣٠ ثانية."
+                )
+              }}
+            </p>
+            <code dir="ltr">{{ secret() }}</code
+            ><label
+              >{{ t("Code", "الرمز")
+              }}<input
+                name="otp"
+                required
+                pattern="[0-9]{6}"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                [(ngModel)]="form.otp"
+            /></label>
+          }
+          @case ("profile") {
+            <label
+              >{{ t("Registered name", "الاسم المسجل")
+              }}<input name="legalName" required [(ngModel)]="form.legalName"
+            /></label>
+            <label
+              >{{ t("Registered address", "العنوان المسجل")
+              }}<textarea
+                name="address"
+                required
+                [(ngModel)]="form.address"
+                maxlength="500"
+              ></textarea>
+            </label>
+            <label
+              >{{ data?.country }} · {{ t("Tax registration", "الرقم الضريبي")
+              }}<input name="taxId" required [(ngModel)]="form.taxId"
+            /></label>
+            <label
+              >{{ t("Language", "اللغة")
+              }}<select name="locale" [(ngModel)]="form.locale">
+                <option value="en">English</option>
+                <option value="ar">العربية</option>
+              </select></label
+            >
+          }
+          @case ("review") {
+            <label
+              >{{ t("Review route", "مسار المراجعة")
+              }}<select name="route" required [(ngModel)]="form.route">
+                @for (path of paths(); track path) {
+                  <option>{{ path }}</option>
+                }
+              </select></label
+            >
+            @if (selected.kind === "prescription") {
+              <label
+                >{{ t("Professional registration", "التسجيل المهني")
+                }}<input required name="licence" [(ngModel)]="form.licence"
+              /></label>
+            }
+            <label
+              >{{ t("Evidence reference", "مرجع الإثبات")
+              }}<input
+                name="reference"
+                required
+                minlength="2"
+                [(ngModel)]="form.reference"
+                maxlength="300"
+            /></label>
+          }
+          @case ("collect") {
+            <label
+              >{{ t("Method", "وسيلة الدفع")
+              }}<select
+                name="method"
+                [(ngModel)]="form.method"
+                (ngModelChange)="
+                  form.amount =
+                    ($event === 'Insurance'
+                      ? selected.insurer
+                      : selected.owner) || ''
+                "
+              >
+                @for (
+                  m of ["Cash", "Card", "UPI", "Transfer", "Insurance"];
+                  track m
+                ) {
+                  <option>{{ m }}</option>
+                }
+              </select></label
+            ><small>{{
+              t(
+                "Only record funds already received.",
+                "سجّل المبالغ المستلمة فقط."
+              )
+            }}</small>
+          }
+          @case ("close") {
+            <label
+              >{{ t("Opening cash", "النقد الافتتاحي")
+              }}<input
+                name="opening"
+                required
+                inputmode="decimal"
+                pattern="[0-9]+([.][0-9]+)?"
+                [(ngModel)]="form.opening"
+            /></label>
+          }
+          @case ("import") {
+            <label
+              >{{
+                selected.kind === "claim" ? "ClaimResponse" : "DiagnosticReport"
+              }}
+              · FHIR R4<textarea
+                required
+                rows="8"
+                name="resource"
+                [(ngModel)]="form.resource"
+                maxlength="60000"
+                dir="ltr"
+              ></textarea>
+            </label>
+            @if (selected.kind === "diagnostic") {
+              <label
+                >{{ t("Priority", "الأولوية")
+                }}<select name="priority" [(ngModel)]="form.priority">
+                  <option>Routine</option>
+                  <option>Urgent</option>
+                  <option>Critical</option>
+                </select></label
+              >
+            }
+          }
+          @case ("queue") {
+            <p>
+              {{
+                t(
+                  "Queue for test exchange only. Check the exchange log for the next step.",
+                  "إضافة للتبادل التجريبي فقط. راجع سجل التبادل للخطوة التالية."
+                )
+              }}
+            </p>
+          }
+        }
+        @if (act === "profile" || act === "close") {
+          <label
+            >{{
+              act === "profile"
+                ? t("Effective from", "ساري من")
+                : t("Business date", "تاريخ العمل")
+            }}<input type="date" name="day" required [(ngModel)]="form.day"
+          /></label>
+        }
+        @if (["allocate", "collect", "cost", "close"].includes(act)) {
+          <label
+            >{{
+              act === "allocate"
+                ? t("Total funded by insurer", "إجمالي حصة التأمين")
+                : act === "close"
+                  ? t("Counted cash", "النقد الفعلي")
+                  : act === "cost"
+                    ? t("Unit cost", "تكلفة الوحدة")
+                    : t("Amount", "المبلغ")
+            }}
+            · {{ data?.currency
+            }}<input
+              required
+              name="amount"
+              pattern="[0-9]+([.][0-9]+)?"
+              inputmode="decimal"
+              [(ngModel)]="form.amount"
+          /></label>
+        }
+        @if (["allocate", "collect", "cost", "close", "review"].includes(act)) {
+          <label
+            >{{ t("Reference or note", "المرجع أو الملاحظة")
+            }}<textarea
+              name="note"
+              required
+              minlength="2"
+              maxlength="300"
+              [(ngModel)]="form.note"
+            ></textarea>
+          </label>
+        }
+        @if (issue()) {
+          <p class="notice danger" role="alert">{{ issue() }}</p>
+        }
+        @if (act !== "view") {
+          <button
+            class="accent"
+            type="submit"
+            [disabled]="saving() || editor.invalid"
+          >
+            {{ saving() ? t("Saving…", "جارٍ الحفظ…") : caption(act) }}
+          </button>
+        }
+      </form>
+    </vet-modal>
+  }
+</section>

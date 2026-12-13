@@ -218,6 +218,7 @@ pub async fn handle(mut req: Request, next: Next) -> Response {
     };
     tracing::info!(request_id=%id,method=%method,status=response.status().as_u16(),elapsed_ms=started.elapsed().as_millis() as u64,"api request");
     let mut out = wrap(response, &method, &path, &id, v2 || invalid).await;
+    crate::metrics::observe(out.status(), started.elapsed());
     if method == Method::HEAD {
         *out.body_mut() = Body::empty();
     }

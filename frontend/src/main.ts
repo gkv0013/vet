@@ -21,6 +21,11 @@ const routes: Routes = [
     loadComponent: () =>
       import("./app/work.component").then((m) => m.WorkComponent),
   },
+  {
+    path: "desk",
+    loadComponent: () =>
+      import("./app/desk.component").then((m) => m.DeskComponent),
+  },
   { path: "today", component: TodayComponent },
   {
     path: "patient/:id",

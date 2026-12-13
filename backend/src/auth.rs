@@ -56,6 +56,10 @@ pub struct User {
     pub name: String,
     pub email: String,
     pub role: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub desk_branch: Option<Uuid>,
+    pub mfa: bool,
+    pub federated: bool,
 }
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -91,6 +95,9 @@ impl Auth {
 #[derive(sqlx::FromRow)]
 struct SessionRow {
     user_id: Uuid,
+    desk_branch: Option<Uuid>,
+    mfa: bool,
+    federated: bool,
     user_name: String,
     email: String,
     role: String,
@@ -116,7 +123,7 @@ pub async fn from_headers(state: &AppState, headers: &HeaderMap) -> ApiResult<Au
         return Err(ApiError::unauthenticated());
     }
     let session_hash = hash(token);
-    let row=sqlx::query_as::<_,SessionRow>("SELECT u.id user_id,u.name user_name,u.email,u.role,t.id tenant_id,t.name tenant_name,t.code,t.country,t.currency,t.time_zone,s.csrf_token,s.expires_at FROM sessions s JOIN app_users u ON u.id=s.user_id JOIN tenants t ON t.id=u.tenant_id WHERE s.token_hash=$1 AND s.expires_at>now() AND u.active=true")
+    let row=sqlx::query_as::<_,SessionRow>("SELECT u.id user_id,u.desk_branch,u.mfa_nonce IS NOT NULL mfa,u.oidc_subject IS NOT NULL federated,u.name user_name,u.email,u.role,t.id tenant_id,t.name tenant_name,t.code,t.country,t.currency,t.time_zone,s.csrf_token,s.expires_at FROM sessions s JOIN app_users u ON u.id=s.user_id JOIN tenants t ON t.id=u.tenant_id WHERE s.token_hash=$1 AND s.expires_at>now() AND u.active=true")
   .bind(&session_hash).fetch_optional(&state.pool).await?.ok_or_else(ApiError::unauthenticated)?;
     Ok(Auth {
         request_id: None,
@@ -125,6 +132,9 @@ pub async fn from_headers(state: &AppState, headers: &HeaderMap) -> ApiResult<Au
             name: row.user_name,
             email: row.email,
             role: row.role,
+            desk_branch: row.desk_branch,
+            mfa: row.mfa,
+            federated: row.federated,
         },
         tenant: Tenant {
             id: row.tenant_id,
@@ -143,6 +153,14 @@ impl FromRequestParts<AppState> for Auth {
     type Rejection = ApiError;
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> ApiResult<Self> {
         let mut auth = from_headers(state, &parts.headers).await?;
+        if auth.user.desk_branch.is_some()
+            && !matches!(
+                parts.uri.path(),
+                "/api/auth/me" | "/api/auth/logout" | "/api/auth/factor" | "/api/desk"
+            )
+        {
+            return Err(ApiError::forbidden());
+        }
         auth.request_id = parts.extensions.get::<uuid::Uuid>().copied();
         if !matches!(
             parts.method,
@@ -170,10 +188,13 @@ pub struct Login {
     tenant_code: String,
     email: String,
     password: String,
+    #[serde(default)]
+    otp: String,
 }
 fn login_input(input: Value) -> ApiResult<Login> {
     let keys = &["tenantCode", "email", "password"];
-    let body: Login = crate::contract::decode(input, keys, keys)?;
+    let body: Login =
+        crate::contract::decode(input, &["tenantCode", "email", "password", "otp"], keys)?;
     let tenant_code = body.tenant_code.trim().to_lowercase();
     let email = body.email.trim().to_lowercase();
     for (field, value, limit) in [
@@ -197,6 +218,7 @@ fn login_input(input: Value) -> ApiResult<Login> {
         tenant_code,
         email,
         password: body.password,
+        otp: body.otp,
     })
 }
 
@@ -205,6 +227,7 @@ pub async fn login(State(state): State<AppState>, Json(input): Json<Value>) -> A
         tenant_code,
         email,
         password,
+        otp,
     } = login_input(input)?;
     let key = hash(&format!("{tenant_code}:{email}"));
     let mut tx = state.pool.begin().await?;
@@ -227,7 +250,7 @@ pub async fn login(State(state): State<AppState>, Json(input): Json<Value>) -> A
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
-    let row:Option<(Uuid,Uuid,String)>=sqlx::query_as("SELECT u.id,u.tenant_id,u.password_hash FROM app_users u JOIN tenants t ON t.id=u.tenant_id WHERE t.code=$1 AND u.email=$2 AND u.active=true")
+    let row:Option<(Uuid,Uuid,String)>=sqlx::query_as("SELECT u.id,u.tenant_id,u.password_hash FROM app_users u JOIN tenants t ON t.id=u.tenant_id WHERE t.code=$1 AND u.email=$2 AND u.oidc_subject IS NULL AND u.active=true")
   .bind(&tenant_code).bind(&email).fetch_optional(&state.pool).await?;
     let verification_hash = row
         .as_ref()
@@ -256,15 +279,33 @@ pub async fn login(State(state): State<AppState>, Json(input): Json<Value>) -> A
             "Clinic code, email or password is incorrect.",
         ));
     }
-    let (user_id, tenant_id, _) = row.unwrap();
-    let token = random_token();
-    let csrf = random_token();
-    let token_hash = hash(&token);
+    let (user_id, tenant_id, verified_hash) = row.ok_or_else(ApiError::unauthenticated)?;
     let mut tx = db::tenant_tx(&state.pool, tenant_id).await?;
+    let (nonce,step):(Option<Uuid>,Option<i64>)=sqlx::query_as("SELECT mfa_nonce,mfa_step FROM app_users WHERE id=$1 AND tenant_id=$2 AND password_hash=$3 AND active AND oidc_subject IS NULL FOR UPDATE")
+    .bind(user_id).bind(tenant_id).bind(verified_hash).fetch_optional(&mut *tx).await?.ok_or_else(ApiError::unauthenticated)?;
+    if let Some(n) = nonce {
+        let current = crate::access::verify_factor(user_id, n, &otp, step)?;
+        sqlx::query("UPDATE app_users SET mfa_step=$2 WHERE id=$1")
+            .bind(user_id)
+            .bind(current)
+            .execute(&mut *tx)
+            .await?;
+    }
     sqlx::query("DELETE FROM login_attempts WHERE key_hash=$1")
         .bind(&key)
         .execute(&mut *tx)
         .await?;
+    issue_session(&state, tx, user_id).await
+}
+
+pub(crate) async fn issue_session(
+    state: &AppState,
+    mut tx: sqlx::Transaction<'_, sqlx::Postgres>,
+    user_id: Uuid,
+) -> ApiResult<Response> {
+    let token = random_token();
+    let csrf = random_token();
+    let token_hash = hash(&token);
     sqlx::query("INSERT INTO sessions(token_hash,user_id,csrf_token,expires_at) VALUES($1,$2,$3,now()+interval '8 hours')").bind(&token_hash).bind(user_id).bind(&csrf).execute(&mut *tx).await?;
     tx.commit().await?;
     let cookie = format!(
@@ -281,7 +322,7 @@ pub async fn login(State(state): State<AppState>, Json(input): Json<Value>) -> A
         "cookie",
         HeaderValue::from_str(&format!("vet_session={token}")).unwrap(),
     );
-    let auth = from_headers(&state, &internal).await?;
+    let auth = from_headers(state, &internal).await?;
     Ok((headers, Json(auth.response())).into_response())
 }
 pub async fn me(auth: Auth) -> Json<Value> {

@@ -1,0 +1,17 @@
+groups:
+  - name: veterinary
+    rules:
+      - alert: VeterinaryApiUnavailable
+        expr: absent(up{job="veterinary"}) or up{job="veterinary"} == 0
+        for: 1m
+      - alert: VeterinaryServerErrors
+        expr: sum(rate(vet_errors_total[5m])) / clamp_min(sum(rate(vet_requests_total[5m])), 0.01) > 0.01
+        for: 5m
+      - alert: VeterinaryPoolBusy
+        expr: vet_pool_idle == 0 and vet_pool_size > 0
+        for: 2m
+      - alert: VeterinaryDeadlocks
+        expr: increase(vet_deadlocks_total[5m]) > 0
+      - alert: VeterinarySlowRequests
+        expr: increase(vet_slow_total[5m]) > 10
+        for: 2m

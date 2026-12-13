@@ -1,3 +1,4 @@
+import { DeskComponent } from "./desk.component";
 import { OwnerBookingComponent } from "./booking.component";
 import { ClinicSidebarComponent } from "./clinic-sidebar.component";
 import { ModulePathComponent } from "./module-path.component";
@@ -31,6 +32,7 @@ import { PreferencesService } from "./preferences.service";
     RouterOutlet,
     RouterLink,
     ClinicSidebarComponent,
+    DeskComponent,
     ModulePathComponent,
     ReactiveFormsModule,
   ],
@@ -61,6 +63,45 @@ import { PreferencesService } from "./preferences.service";
         <section class="login-panel">
           @if (bookingView()) {
             <vet-owner-booking (back)="bookingView.set(false)" />
+          } @else if (activating()) {
+            <form
+              class="login-form"
+              (submit)="
+                $event.preventDefault(); activate(invite.value, pass.value)
+              "
+            >
+              <h1>Activate staff access</h1>
+              <label
+                >One-time invitation code<input
+                  #invite
+                  required
+                  type="password"
+                  autocomplete="off"
+                  maxlength="100"
+              /></label>
+              <label
+                >Choose password · 12–128 characters<input
+                  #pass
+                  type="password"
+                  autocomplete="new-password"
+                  required
+                  minlength="12"
+                  maxlength="128"
+              /></label>
+              @if (loginError()) {
+                <p class="notice danger" role="alert">{{ loginError() }}</p>
+              }
+              <button class="button primary" [disabled]="loginBusy()">
+                Activate account
+              </button>
+              <button
+                type="button"
+                class="button"
+                (click)="activating.set(false); loginError.set('')"
+              >
+                Back to sign in
+              </button>
+            </form>
           } @else if (ownerView()) {
             <form
               class="login-form"
@@ -141,6 +182,18 @@ import { PreferencesService } from "./preferences.service";
                   autocomplete="current-password"
                   required
               /></label>
+              <label
+                >Authenticator code (if enabled)<input
+                  formControlName="otp"
+                  autocomplete="one-time-code"
+                  inputmode="numeric"
+                  maxlength="6"
+              /></label>
+              @if (activated()) {
+                <p role="status">
+                  Account activated. Sign in with your clinic code and email.
+                </p>
+              }
               @if (loginError()) {
                 <div class="notice danger" role="alert">{{ loginError() }}</div>
               }
@@ -165,6 +218,18 @@ import { PreferencesService } from "./preferences.service";
               >
                 Manage an appointment
               </button>
+              <button
+                class="button block"
+                type="button"
+                (click)="activating.set(true); loginError.set('')"
+              >
+                Activate staff invitation
+              </button>
+              @if (sso()) {
+                <a class="button block" href="/connect/sso"
+                  >Sign in with clinic identity</a
+                >
+              }
               <div class="notice quiet">
                 <strong>Evaluating the local demo?</strong>
                 <p>
@@ -177,6 +242,10 @@ import { PreferencesService } from "./preferences.service";
           }
         </section>
       </div>
+    } @else if (api.session()?.user?.deskBranch) {
+      @defer (on immediate) {
+        <vet-desk />
+      }
     } @else {
       <div
         class="app-shell"
@@ -211,6 +280,9 @@ import { PreferencesService } from "./preferences.service";
             </div>
           </div>
           <v-clinic-sidebar (closed)="closeNav()" />
+          <a class="button" routerLink="/desk" (click)="closeNav()"
+            >Operations desk</a
+          >
           <div class="sidebar-bottom" role="status">
             <span class="tiny-dot" [class.offline]="!store.live()"></span
             >{{ store.live() ? "Live updates" : "Periodic refresh" }}
@@ -396,6 +468,7 @@ export class AppComponent {
     tenantCode: ["demo", Validators.required],
     email: ["", [Validators.required, Validators.email]],
     password: ["", Validators.required],
+    otp: [""],
   });
   readonly ws = inject(Practice);
   readonly finder = signal(false);
@@ -415,7 +488,30 @@ export class AppComponent {
     this.ws.selected.set(p);
     void this.router.navigate(["/patient", p.id]);
   }
+  activating = signal(false);
+  activated = signal(false);
+  sso = signal(false);
+  async activate(code: string, password: string) {
+    if (this.loginBusy()) return;
+    this.loginBusy.set(true);
+    this.loginError.set("");
+    try {
+      await this.api.post("/auth/activate", { code, password });
+      this.activated.set(true);
+      this.activating.set(false);
+    } catch (e) {
+      this.loginError.set(
+        e instanceof Error ? e.message : "Activation failed.",
+      );
+    } finally {
+      this.loginBusy.set(false);
+    }
+  }
   constructor() {
+    void this.api
+      .get<{ sso: boolean }>("/auth/methods")
+      .then((x) => this.sso.set(x.sso))
+      .catch(() => {});
     void this.api.initialize();
     effect(() => {
       const session = this.api.session();
@@ -424,7 +520,7 @@ export class AppComponent {
         this.finder.set(false);
         this.register.set(false);
         this.mobileMenu.set(false);
-        if (session) this.store.start();
+        if (session && !session.user.deskBranch) this.store.start();
         else this.store.stop();
       });
     });
@@ -445,6 +541,8 @@ export class AppComponent {
     try {
       await this.api.login(this.loginForm.getRawValue());
       this.loginForm.controls.password.reset("");
+      this.loginForm.controls.otp.reset("");
+      this.activated.set(false);
     } catch (error) {
       this.loginError.set(
         error instanceof Error ? error.message : "Sign in failed.",

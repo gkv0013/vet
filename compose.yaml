@@ -44,6 +44,9 @@ services:
     environment:
       DATABASE_URL: postgresql://vet_runtime:${VET_DB_PASSWORD}@database:5432/${POSTGRES_DB:-veterinary}
       DEMO_MODE: ${DEMO_MODE:-true}
+      VET_MFA_KEY: ${VET_MFA_KEY:-}
+      VET_BRIDGE_KEY: ${VET_BRIDGE_KEY:-}
+      VET_SSO_KEY: ${VET_SSO_KEY:-}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       API_POOL_SIZE: ${API_POOL_SIZE:-16}
       BIND_ADDR: 0.0.0.0:8080
@@ -135,5 +138,16 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  monitor:
+    profiles: ["monitoring"]
+    image: prom/prometheus:v3.5.0
+    ports: ["127.0.0.1:${MONITOR_PORT:-9090}:9090"]
+    volumes:
+      - ./infra/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - vet_metrics:/prometheus
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
 volumes:
+  vet_metrics:
   veterinary_data:

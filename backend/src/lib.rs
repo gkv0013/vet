@@ -1,11 +1,14 @@
+mod access;
 pub mod api;
 pub mod auth;
 mod contract;
 pub mod db;
+mod desk;
 pub mod domain;
 pub mod error;
 mod hospital;
 mod masters;
+mod metrics;
 mod operations;
 mod page;
 mod practice;
@@ -65,7 +68,7 @@ pub async fn initialize() -> Result<AppState, Box<dyn std::error::Error>> {
     if bypass {
         return Err("DATABASE_URL must use a non-superuser role without BYPASSRLS; use MIGRATION_DATABASE_URL for schema administration".into());
     }
-    let unprotected:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname=ANY(ARRAY['owners','animals','admissions','care_tasks','lab_results','handovers','module_records','master_entries','clinic_entries','clinic_journal','clinic_history','clinical_revisions','booking_access','ward_observations','audit_events','command_receipts','outbox']) AND (NOT c.relrowsecurity OR NOT c.relforcerowsecurity))").fetch_one(&pool).await?;
+    let unprotected:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname=ANY(ARRAY['owners','animals','admissions','care_tasks','lab_results','handovers','module_records','master_entries','clinic_entries','clinic_journal','clinic_history','clinical_revisions','booking_access','ward_observations','desk_records','exchange_jobs','audit_events','command_receipts','outbox']) AND (NOT c.relrowsecurity OR NOT c.relforcerowsecurity))").fetch_one(&pool).await?;
     if unprotected {
         return Err("Tenant business tables must have ENABLE and FORCE ROW LEVEL SECURITY".into());
     }

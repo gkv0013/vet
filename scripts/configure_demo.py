@@ -22,6 +22,8 @@ values = {
     'POSTGRES_PASSWORD': secrets.token_urlsafe(28),
     'VET_DB_PASSWORD': secrets.token_urlsafe(28),
     'DEMO_PASSWORD': demo_password,
+    'VET_MFA_KEY': secrets.token_hex(32),
+    'VET_BRIDGE_KEY': secrets.token_hex(32),
     'DEMO_MODE': 'true',
     'COOKIE_SECURE': 'false',
     'WEB_PORT': '8080',

@@ -33,6 +33,7 @@ export class ApiService {
     tenantCode: string;
     email: string;
     password: string;
+    otp?: string;
   }): Promise<void> {
     this.pendingCommands.clear();
     this.session.set(await this.request<Session>("POST", "/auth/login", body));

@@ -40,6 +40,19 @@ pub fn router(state: AppState) -> Router {
             get(revisions),
         )
         .route("/api/auth/login", post(auth::login))
+        .route(
+            "/api/access",
+            get(crate::access::staff).post(crate::access::manage),
+        )
+        .route(
+            "/api/auth/methods",
+            get(|| async {
+                Json(json!({"sso":std::env::var("VET_SSO_KEY").is_ok_and(|v|v.len()>=32)}))
+            }),
+        )
+        .route("/api/auth/activate", post(crate::access::activate))
+        .route("/api/auth/federated", post(crate::access::federated))
+        .route("/api/auth/factor", post(crate::access::factor))
         .route("/api/auth/me", get(auth::me))
         .route("/api/auth/logout", post(auth::logout))
         .route("/api/staff", get(staff))
@@ -92,6 +105,9 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/audit", get(audit))
         .route("/api/audit/{id}/detail", get(audit_detail))
+        .route("/api/internal/metrics", get(crate::metrics::scrape))
+        .route("/api/desk", get(crate::desk::list).post(crate::desk::save))
+        .route("/api/internal/exchange", post(crate::desk::broker))
         .route("/api/operations", get(operations))
         .route("/api/events", get(events))
         .fallback(|| async { ApiError::missing() })
@@ -1443,7 +1459,7 @@ async fn operations(State(s): State<AppState>, a: Auth) -> ApiResult<Json<Value>
     .await?;
     tx.commit().await?;
     Ok(Json(
-        json!({"oldestPendingSeconds":lag,"poolSize":s.pool.size(),"poolIdle":s.pool.num_idle(),"pendingInternalEvents":pending,"processedInternalEvents":processed,"externalIntegrationsConnected":false}),
+        json!({"requests":crate::metrics::summary(),"oldestPendingSeconds":lag,"poolSize":s.pool.size(),"poolIdle":s.pool.num_idle(),"pendingInternalEvents":pending,"processedInternalEvents":processed,"externalIntegrationsConnected":false}),
     ))
 }
 async fn events(

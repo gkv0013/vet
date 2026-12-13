@@ -1148,6 +1148,47 @@ class ApiIntegrationTests(unittest.TestCase):
         self.call("nurse","POST","/api/work/result",dict(id=result["id"],version=2,move="communicated",reason="Called owner"))
         self.assertNotIn(stay["id"],[p["id"] for p in self.call("vet","GET","/api/follow-ups")])
 
+    def test_089_operations_access_and_mfa(self):
+        import base64
+        import hmac
+        branch = self.clients["admin"].tenant["id"]
+        other = self.clients["other_admin"].tenant["id"]
+        self.call("vet", "GET", "/api/access?page=0&size=5", expected=403)
+        for section in ("balances", "rates", "stock", "earnings", "trial", "closings", "sources", "jobs", "documents"):
+            result = self.call("admin", "GET", f"/api/desk?section={section}&size=1")
+            self.assertLessEqual(len(result["items"]), 1)
+            self.assertEqual(result["branch"], branch)
+        email = self.prefix + "@desk.example"
+        body = dict(action="invite", name="Desk Tester", email=email, role="billing", branch=branch)
+        key = str(uuid.uuid4())
+        invite = self.call("admin", "POST", "/api/access", body, key=key)
+        self.assertNotIn("code", self.call("admin", "POST", "/api/access", body, key=key))
+        user = ApiClient(self.base)
+        activation = dict(code=invite["code"], password=str(uuid.uuid4()))
+        self.assertEqual(user.request("POST", "/api/auth/activate", activation).status, 200)
+        self.assertNotEqual(user.request("POST", "/api/auth/activate", activation).status, 200)
+        user.login(self.tenant_code, email, activation["password"])
+        self.assertEqual(user.user["deskBranch"], branch)
+        self.assertEqual(user.request("GET", "/api/desk?section=trial").status, 200)
+        self.assertEqual(user.request("GET", "/api/owners").status, 403)
+        self.assertIn(user.request("GET", "/api/desk?section=trial&branch="+other).status, (400,403,404))
+        if self.settings.get("VET_MFA_KEY"):
+            factor = "/api/auth/factor"
+            begin = user.request("POST", factor, dict(action="begin", password=activation["password"]))
+            self.assertEqual(begin.status, 200)
+            secret = begin.body["secret"]
+            seed = base64.b32decode(secret+"="*(-len(secret)%8))
+            digest = hmac.digest(seed, (int(time.time())//30).to_bytes(8, "big"), "sha256")
+            offset = digest[-1] & 15
+            otp = f"{(int.from_bytes(digest[offset:offset+4],'big')&0x7fffffff)%1000000:06d}"
+            self.assertEqual(user.request("POST", factor, dict(action="confirm", otp=otp)).status, 200)
+            login = dict(tenantCode=self.tenant_code, email=email, password=activation["password"], otp=otp)
+            self.assertNotEqual(ApiClient(self.base).request("POST", "/api/auth/login", login).status, 200)
+        row = self.call("admin", "GET", "/api/access?page=0&size=10&q="+email)["items"][0]
+        self.assertEqual(row["id"], invite["id"])
+        self.call("admin", "POST", "/api/access", dict(action="disable", id=row["id"], version=row["version"]))
+        self.assertEqual(user.request("GET", "/api/auth/me").status, 401)
+
     def test_089_pharmacy_alerts_lots_and_partial_supply(self):
         patient = self.animal()
         branch = self.clients["admin"].tenant["id"]
