@@ -57,8 +57,44 @@ export class ChartComponent {
       )?.record,
   );
   private seq = 0;
+  private controller?: AbortController;
+  private page = 0;
+  readonly loadingMore = signal(false);
+  async older() {
+    const chart = this.chart();
+    if (!chart?.more || this.loadingMore()) return;
+    const seq = this.seq;
+    this.loadingMore.set(true);
+    this.error.set("");
+    try {
+      const next = await this.api.get<Chart>(
+        "/animals/" +
+          chart.patient.id +
+          "/chart?size=200&page=" +
+          (this.page + 1),
+        this.controller?.signal,
+      );
+      if (seq !== this.seq) return;
+      if (next.revision !== chart.revision) {
+        await this.load(chart.patient.id);
+        this.error.set(
+          "The timeline changed. The latest records have been refreshed.",
+        );
+        return;
+      }
+      this.page++;
+      this.chart.set({ ...next, events: [...chart.events, ...next.events] });
+    } catch (e) {
+      if (seq === this.seq) this.error.set(message(e));
+    } finally {
+      if (seq === this.seq) this.loadingMore.set(false);
+    }
+  }
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.seq++);
+    inject(DestroyRef).onDestroy(() => {
+      this.seq++;
+      this.controller?.abort();
+    });
     inject(ActivatedRoute)
       .paramMap.pipe(takeUntilDestroyed())
       .subscribe((p) => {
@@ -70,13 +106,20 @@ export class ChartComponent {
   }
   async load(id: string) {
     const seq = ++this.seq;
+    this.controller?.abort();
+    this.controller = new AbortController();
+    this.loadingMore.set(false);
+    this.page = 0;
     this.error.set("");
     if (!isId(id)) {
       this.error.set("This patient link is invalid.");
       return;
     }
     try {
-      const c = await this.api.get<Chart>("/animals/" + id + "/chart");
+      const c = await this.api.get<Chart>(
+        "/animals/" + id + "/chart",
+        this.controller.signal,
+      );
       if (seq === this.seq) {
         this.chart.set(c);
         this.ws.selected.set(c.patient);

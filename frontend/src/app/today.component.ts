@@ -1,3 +1,4 @@
+import { completePages } from "./paging";
 import {
   Component,
   computed,
@@ -92,18 +93,29 @@ export class TodayComponent {
       this.revision();
       this.store.lastSync();
       let stale = false;
-      clean(() => (stale = true));
+      const controller = new AbortController();
+      clean(() => {
+        stale = true;
+        controller.abort();
+      });
       if (untracked(this.loaded) !== day) {
         this.loading.set(true);
         this.visits.set([]);
         this.more.set(false);
       }
-      void this.ws.api
-        .get<Page<Visit>>("/schedule/" + day)
+      void completePages(
+        (i) =>
+          this.ws.api.get<Page<Visit>>(
+            "/schedule/" + day + "?size=500&page=" + i,
+            controller.signal,
+          ),
+        (x) => x.items,
+        controller.signal,
+      )
         .then((x) => {
           if (stale) return;
           this.visits.set(x.items);
-          this.more.set(x.more);
+          this.more.set(false);
           this.loaded.set(day);
           this.error.set("");
         })

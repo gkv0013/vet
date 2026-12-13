@@ -90,7 +90,8 @@
         ><input
           type="search"
           [ngModel]="recordSearch()"
-          (ngModelChange)="recordSearch.set($event)"
+          (ngModelChange)="list.search($event)"
+          maxlength="200"
           placeholder="Title, state or record details" /></label
       ><span class="filter-summary"
         >{{ filteredRecords().length }}
@@ -103,6 +104,9 @@
         Refresh
       </button>
     </div>
+    @if (list.error()) {
+      <div role="alert" class="notice danger">{{ list.error() }}</div>
+    }
     @if (recordsLoading()) {
       <div class="loading">Loading saved records…</div>
     } @else {
@@ -169,6 +173,14 @@
         </table>
       </div>
     }
+    <vet-pager
+      [page]="list.page()"
+      [more]="list.more()"
+      [count]="list.rows().length"
+      [busy]="list.busy()"
+      [changed]="list.changed()"
+      (go)="list.load($event)"
+    />
   </section>
   @if (detail(); as record) {
     <vet-modal (closed)="detail.set(null)"
@@ -184,6 +196,9 @@
             @if (
               canWrite &&
               canSetState(record.status) &&
+              !history.busy() &&
+              !history.error() &&
+              (!hasSignature() || api.session()?.user?.role === "vet") &&
               !(booking && record.status === "completed")
             ) {
               <button class="button small" (click)="startRecord(record)">
@@ -207,6 +222,44 @@
               >View audit trail →</a
             >
           </div>
+          @if (historyEnabled()) {
+            @if (history.busy()) {
+              <p role="status">Checking signed versions…</p>
+            }
+            @if (history.error()) {
+              <div role="alert" class="notice danger">
+                {{ history.error() }}
+              </div>
+            }
+            @if (history.rows().length) {
+              <h3>Signed versions</h3>
+              @for (rev of history.rows(); track rev.version) {
+                <details style="margin-block: 10px; overflow-wrap: anywhere">
+                  <summary>
+                    Version {{ rev.version }} · {{ label(rev.status) }} ·
+                    {{ rev.actor || "Signer unavailable" }} · {{ fmt(rev.at) }}
+                  </summary>
+                  <p>
+                    <strong>{{ rev.title }}</strong> · {{ rev.reason }}
+                  </p>
+                  @for (field of module.fields; track field.key) {
+                    <div>
+                      <strong>{{ field.label }}</strong>
+                      {{ rev.data[field.key] ?? "—" }}
+                    </div>
+                  }
+                </details>
+              }
+              <vet-pager
+                [page]="history.page()"
+                [more]="history.more()"
+                [count]="history.rows().length"
+                [busy]="history.busy()"
+                [changed]="history.changed()"
+                (go)="history.load($event)"
+              />
+            }
+          }
           <div class="record-data">
             @for (field of module.fields; track field.key) {
               <div>
@@ -293,7 +346,8 @@
                 </div>
               } @else if (field.key === "branch_id" && booking) {
                 <label
-                  >{{ caption(field.label) }}<select
+                  >{{ caption(field.label)
+                  }}<select
                     data-field="branch_id"
                     [formControlName]="field.key"
                   >
@@ -310,7 +364,8 @@
                 stringValue(field.key) === api.session()?.tenant?.id
               ) {
                 <label
-                  >{{ caption(field.label) }}<input
+                  >{{ caption(field.label)
+                  }}<input
                     type="text"
                     data-field="branch_id"
                     [value]="api.session()?.tenant?.name"
@@ -426,13 +481,32 @@
                 required
               >
                 @for (state of module.states; track state) {
-                  @if (canSetState(state)) {
+                  @if (
+                    canSetState(state) &&
+                    (!hasSignature() ||
+                      allowedAfterSignature[module.id].includes(state))
+                  ) {
                     <option [value]="state">{{ label(state) }}</option>
                   }
                 }
               </select></label
             >
           </div>
+          @if (hasSignature()) {
+            <label
+              >Reason for amendment
+              <textarea
+                required
+                maxlength="500"
+                [value]="reason()"
+                (input)="reason.set($any($event.target).value)"
+              ></textarea>
+            </label>
+            <p class="muted small">
+              This creates a new signed version. Previous versions remain
+              available.
+            </p>
+          }
           @if (formError()) {
             <div class="notice danger" role="alert">{{ formError() }}</div>
           }

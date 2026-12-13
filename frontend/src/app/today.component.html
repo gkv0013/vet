@@ -122,9 +122,6 @@
         }
       </select>
     </div>
-    @if (more()) {
-      <p class="notice warning">First 500 appointments shown for this day.</p>
-    }
     @if (error()) {
       <div role="alert" class="notice danger">
         {{ error() }}

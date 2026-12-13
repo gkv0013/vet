@@ -50,7 +50,7 @@ pub async fn initialize() -> Result<AppState, Box<dyn std::error::Error>> {
     let pool = PgPoolOptions::new()
         .max_connections(std::env::var("API_POOL_SIZE").ok().and_then(|n| n.parse::<u32>().ok()).unwrap_or(16).clamp(2,128))
         .after_connect(|conn,_| Box::pin(async move {
-            sqlx::raw_sql("SET statement_timeout='15s'; SET lock_timeout='3s'; SET idle_in_transaction_session_timeout='20s'").execute(conn).await?;
+            sqlx::query("SELECT set_config('statement_timeout','15s',false),set_config('lock_timeout','3s',false),set_config('idle_in_transaction_session_timeout','20s',false)").execute(conn).await?;
             Ok(())
         }))
         .acquire_timeout(std::time::Duration::from_secs(8))

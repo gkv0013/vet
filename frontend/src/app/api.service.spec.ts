@@ -1,4 +1,5 @@
 import "@angular/compiler";
+import { completePages } from "./paging";
 import { Injector } from "@angular/core";
 import {
   HttpClient,
@@ -205,5 +206,40 @@ describe("API version 2", () => {
     expect(conflict.requestId).toBe("r2");
     expect(conflict.issues[0].field).toBe("data.starts_at");
     expect(conflict.message).not.toMatch(/refresh/i);
+  });
+});
+
+describe("Paged clinical reads", () => {
+  it("cancels obsolete searches at the HTTP subscription", async () => {
+    const { api, replies } = client();
+    const ctl = new AbortController();
+    const result = api.get("/owners?page=0", ctl.signal);
+    expect(replies[0].observed).toBe(true);
+    ctl.abort();
+    await expect(result).rejects.toBeDefined();
+    expect(replies[0].observed).toBe(false);
+  });
+  it("restarts a changed snapshot without mixing revisions", async () => {
+    const input = [
+      { revision: 1, more: true, items: [0] },
+      { revision: 2, more: false, items: [2] },
+      { revision: 2, more: true, items: [1] },
+      { revision: 2, more: false, items: [2] },
+    ];
+    const result = await completePages(
+      async () => input.shift()!,
+      (x) => x.items,
+      new AbortController().signal,
+    );
+    expect(result.items).toEqual([1, 2]);
+  });
+  it("rejects a broken continuation", async () => {
+    await expect(
+      completePages(
+        async (i) => ({ revision: 1, more: true, items: i ? [] : [1] }),
+        (x) => x.items,
+        new AbortController().signal,
+      ),
+    ).rejects.toThrow(/incomplete/);
   });
 });

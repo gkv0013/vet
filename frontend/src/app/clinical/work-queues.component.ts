@@ -1,3 +1,4 @@
+import { PagedList, PagerComponent } from "../paging";
 import { PetComponent } from "../art.component";
 import { Component, computed, inject, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
@@ -158,7 +159,7 @@ export class AttentionComponent {
 @Component({
   selector: "vet-follow-ups",
   standalone: true,
-  imports: [PetComponent, PatientDrawerComponent],
+  imports: [PetComponent, PatientDrawerComponent, PagerComponent],
   template: `
     <div class="page-heading">
       <div>
@@ -178,6 +179,14 @@ export class AttentionComponent {
         {{ error() }}
       </div>
     }
+    <vet-pager
+      [page]="list.page()"
+      [more]="list.more()"
+      [count]="list.rows().length"
+      [busy]="list.busy()"
+      [changed]="list.changed()"
+      (go)="list.load($event)"
+    />
     <div class="notice quiet" style="margin-bottom:20px">
       These patients are no longer occupying a bed. Open Care to reconcile
       outstanding tasks or Diagnostics to review or communicate a report.
@@ -236,7 +245,13 @@ export class AttentionComponent {
           </article>
         } @empty {
           <div class="panel empty-state">
-            <h3>No continuing-care items returned</h3>
+            <h3>
+              {{
+                error()
+                  ? "Continuing care unavailable"
+                  : "No continuing-care items on this page"
+              }}
+            </h3>
             <p>
               Unresolved care and diagnostic work after departure appear here.
             </p>
@@ -255,31 +270,21 @@ export class AttentionComponent {
 })
 export class FollowUpsComponent {
   readonly api = inject(ApiService);
-  readonly patients = signal<Admission[]>([]);
+  readonly list = new PagedList<Admission>();
+  readonly patients = this.list.rows;
+  readonly loading = this.list.busy;
+  readonly error = this.list.error;
   readonly selected = signal<string | null>(null);
-  readonly loading = signal(false);
-  readonly error = signal("");
   readonly label = label;
   constructor() {
+    this.list.reset("/follow-ups");
     void this.load();
   }
-  fmt(value: string | null): string {
-    return dateText(value, this.api.session()?.tenant.timeZone ?? "UTC", true);
+  load() {
+    return this.list.load(this.list.page());
   }
-  async load(): Promise<void> {
-    this.loading.set(true);
-    this.error.set("");
-    try {
-      this.patients.set(await this.api.get<Admission[]>("/follow-ups"));
-    } catch (error) {
-      this.error.set(
-        error instanceof Error
-          ? error.message
-          : "Continuing-care records unavailable.",
-      );
-    } finally {
-      this.loading.set(false);
-    }
+  fmt(value: string | null) {
+    return dateText(value, this.api.session()?.tenant.timeZone ?? "UTC", true);
   }
 }
 

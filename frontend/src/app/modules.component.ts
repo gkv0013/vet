@@ -1,3 +1,4 @@
+import { PagedList, PagerComponent } from "./paging";
 import { ApiError, ApiIssuesDirective } from "./api-contract";
 import { masterFields } from "./master-catalog";
 import { MasterOptionsComponent } from "./master-options.component";
@@ -80,6 +81,7 @@ type FieldValue = string | number | boolean | null;
   selector: "vet-modules",
   standalone: true,
   imports: [
+    PagerComponent,
     ApiIssuesDirective,
     MasterOptionsComponent,
     RegisterComponent,
@@ -178,6 +180,15 @@ export class ModulesComponent implements OnDestroy {
   }
   showRecord(record: ModuleRecord) {
     this.detail.set(record);
+    this.history.reset(
+      "/modules/" + record.moduleId + "/records/" + record.id + "/revisions",
+    );
+    this.hasSignature.set(false);
+    if (this.historyEnabled())
+      void this.history.load().then(() => {
+        if (this.detail()?.id === record.id)
+          this.hasSignature.set(this.history.rows().length > 0);
+      });
     this.names.set({});
     for (const [key, value] of Object.entries(record.data)) {
       const kind = lookup(key);
@@ -205,12 +216,39 @@ export class ModulesComponent implements OnDestroy {
     }
   }
 
-  private loadGeneration = 0;
+  readonly list = new PagedList<ModuleRecord>();
+  readonly history = new PagedList<
+    ModuleRecord & { actor: string | null; at: string; reason: string }
+  >();
+  readonly reason = signal("");
+  readonly hasSignature = signal(false);
+  readonly historyEnabled = computed(() =>
+    ["consultations", "prescriptions", "travel_certificates"].includes(
+      this.current()?.id ?? "",
+    ),
+  );
+  readonly allowedAfterSignature: Record<string, string[]> = {
+    consultations: ["amended", "closed"],
+    prescriptions: [
+      "authorized",
+      "partially_fulfilled",
+      "fulfilled",
+      "expired",
+      "cancelled",
+    ],
+    travel_certificates: [
+      "signed",
+      "endorsement_pending",
+      "issued",
+      "revalidation_required",
+      "cancelled",
+    ],
+  };
   readonly current = signal<ModuleDefinition | null>(null);
-  readonly records = signal<ModuleRecord[]>([]);
-  readonly recordSearch = signal("");
+  readonly filteredRecords = this.list.rows;
+  readonly recordSearch = this.list.query;
   readonly loading = signal(true);
-  readonly recordsLoading = signal(false);
+  readonly recordsLoading = this.list.busy;
   readonly error = signal("");
   readonly fieldError = signal<ApiError | null>(null);
   readonly formError = signal("");
@@ -231,16 +269,7 @@ export class ModulesComponent implements OnDestroy {
     }),
     data: new FormRecord<FormControl<FieldValue>>({}),
   });
-  readonly filteredRecords = computed(() => {
-    const q = this.recordSearch().toLowerCase().trim();
-    return this.records().filter(
-      (r) =>
-        !q ||
-        `${r.title} ${r.status} ${Object.values(r.data).join(" ")}`
-          .toLowerCase()
-          .includes(q),
-    );
-  });
+
   get zone(): string {
     return this.api.session()?.tenant.timeZone ?? "UTC";
   }
@@ -275,7 +304,6 @@ export class ModulesComponent implements OnDestroy {
     this.opening++;
     this.changes?.unsubscribe();
     this.subscription?.unsubscribe();
-    this.loadGeneration++;
   }
   async load(): Promise<void> {
     this.loading.set(true);
@@ -288,13 +316,14 @@ export class ModulesComponent implements OnDestroy {
         const id = params.get("module");
         const module = catalog.find((m) => m.id === id) ?? null;
         this.opening++;
-        this.loadGeneration++;
-        this.recordsLoading.set(false);
+
         this.changes?.unsubscribe();
         this.adding.set(false);
         this.current.set(module);
         this.success.set("");
-        this.records.set([]);
+        this.list.reset(module ? "/modules/" + module.id + "/records" : "");
+        this.hasSignature.set(false);
+        this.history.reset("");
         this.detail.set(null);
         this.editor.set(false);
         this.recordSearch.set("");
@@ -315,23 +344,8 @@ export class ModulesComponent implements OnDestroy {
       this.loading.set(false);
     }
   }
-  async loadRecords(): Promise<void> {
-    const module = this.current();
-    if (!module) return;
-    const generation = ++this.loadGeneration;
-    this.recordsLoading.set(true);
-    this.error.set("");
-    try {
-      const records = await this.api.get<ModuleRecord[]>(
-        `/modules/${module.id}/records`,
-      );
-      if (generation === this.loadGeneration) this.records.set(records);
-    } catch (error) {
-      if (generation === this.loadGeneration)
-        this.error.set(this.message(error));
-    } finally {
-      if (generation === this.loadGeneration) this.recordsLoading.set(false);
-    }
+  loadRecords() {
+    return this.list.load();
   }
   coreRoute(m: ModuleDefinition): string | null {
     return ["clients", "patients"].includes(m.id)
@@ -381,6 +395,8 @@ export class ModulesComponent implements OnDestroy {
     this.detail.set(null);
     this.error.set("");
     this.editing.set(record);
+    this.reason.set("");
+    if (!record) this.hasSignature.set(false);
     const params = this.route.snapshot.queryParamMap;
     const draft =
       !record && params.has("create")
@@ -488,7 +504,9 @@ export class ModulesComponent implements OnDestroy {
         validators: [Validators.maxLength(200)],
       }),
       status: new FormControl(
-        record?.status ??
+        (this.hasSignature() && module.id === "consultations"
+          ? "amended"
+          : record?.status) ??
           draft?.value.status ??
           (this.walk ? "arrived" : module.states[0]),
         {
@@ -567,10 +585,22 @@ export class ModulesComponent implements OnDestroy {
           data[field.key] = value;
       }
       const record = this.editing();
+      if (record && this.hasSignature() && !this.reason().trim()) {
+        this.formError.set("Explain why you are amending this signed record.");
+        return;
+      }
       const saved = record
         ? await this.api.put<ModuleRecord>(
             `/modules/${module.id}/records/${record.id}`,
-            { version: record.version, title: v.title, status: v.status, data },
+            {
+              version: record.version,
+              title: v.title,
+              status: v.status,
+              data,
+              ...(this.hasSignature()
+                ? { amendmentReason: this.reason().trim() }
+                : {}),
+            },
           )
         : await this.api.post<ModuleRecord>(`/modules/${module.id}/records`, {
             title: v.title,

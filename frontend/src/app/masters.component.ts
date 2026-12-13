@@ -48,26 +48,21 @@ export class MastersComponent implements OnDestroy {
   readonly status = signal("all");
   readonly page = signal(0);
   readonly size = 20;
-  readonly activeCount = computed(
-    () => this.rows().filter((r) => r.active).length,
-  );
-  readonly filtered = computed(() => {
-    const q = this.query().trim().toLowerCase(),
-      status = this.status();
-    return this.rows().filter(
-      (row) =>
-        (status === "all" || row.active === (status === "active")) &&
-        (!q ||
-          [row.code, row.name, row.parentName, row.notes].some((v) =>
-            v?.toLowerCase().includes(q),
-          )),
-    );
-  });
+  readonly activeCount = signal(0);
+  readonly total = signal(0);
+  readonly all = signal(0);
   readonly offset = computed(() => this.page() * this.size);
-  readonly visible = computed(() =>
-    this.filtered().slice(this.offset(), this.offset() + this.size),
-  );
+  readonly visible = this.rows;
   readonly loading = signal(false);
+  private controller?: AbortController;
+  private timer?: ReturnType<typeof setTimeout>;
+  change(page = 0, delay = 0) {
+    this.sequence++;
+    clearTimeout(this.timer);
+    this.controller?.abort();
+    this.loading.set(true);
+    this.timer = setTimeout(() => void this.load(page), delay);
+  }
   readonly saving = signal(false);
   readonly error = signal("");
   readonly feedback = signal("");
@@ -91,6 +86,8 @@ export class MastersComponent implements OnDestroy {
       });
   }
   ngOnDestroy() {
+    clearTimeout(this.timer);
+    this.controller?.abort();
     this.sequence++;
   }
   resetFilters() {
@@ -98,7 +95,10 @@ export class MastersComponent implements OnDestroy {
     this.status.set("all");
     this.page.set(0);
   }
-  async load() {
+  async load(page = 0) {
+    clearTimeout(this.timer);
+    this.controller?.abort();
+    const controller = (this.controller = new AbortController());
     const token = ++this.sequence,
       session = this.api.session(),
       list = this.list();
@@ -106,17 +106,38 @@ export class MastersComponent implements OnDestroy {
     this.loading.set(true);
     this.error.set("");
     this.feedback.set("");
-    const fetchRows = (key: string) =>
-      this.api.get<MasterRow[]>("/masters/" + key);
+    const params = new URLSearchParams({
+      page: String(page),
+      size: String(this.size),
+      q: this.query().trim(),
+      status: this.status(),
+    });
     try {
-      const [rows, parents] = await Promise.all([
-        fetchRows(list.key),
-        list.parent && this.admin() ? fetchRows(list.parent) : [],
+      const [data, parents] = await Promise.all([
+        this.api.get<{
+          items: MasterRow[];
+          all: number;
+          total: number;
+          active: number;
+        }>("/masters/" + list.key + "?" + params, controller.signal),
+        list.parent && this.admin() && !this.parents().length
+          ? this.api.get<MasterRow[]>(
+              "/masters/" + list.parent,
+              controller.signal,
+            )
+          : this.parents(),
       ]);
       if (token !== this.sequence || session !== this.api.session()) return;
-      this.rows.set(rows);
+      if (!data.items.length && page > 0) {
+        await this.load(0);
+        return;
+      }
+      this.rows.set(data.items);
+      this.activeCount.set(data.active);
+      this.total.set(data.total);
+      this.all.set(data.all);
       this.parents.set(parents);
-      this.page.set(0);
+      this.page.set(page);
     } catch (e) {
       if (token === this.sequence) this.error.set(message(e));
     } finally {
@@ -197,19 +218,13 @@ export class MastersComponent implements OnDestroy {
           })
         : await this.api.post<MasterRow>(path, data);
       if (token !== this.sequence || session !== this.api.session()) return;
-      this.rows.update((rows) =>
-        [...rows.filter((r) => r.id !== saved.id), saved].sort((a, b) =>
-          a.name.localeCompare(b.name),
-        ),
-      );
-      if (!this.filtered().some((r) => r.id === saved.id)) this.resetFilters();
-      this.page.set(
-        Math.floor(
-          this.filtered().findIndex((r) => r.id === saved.id) / this.size,
-        ),
-      );
-      this.feedback.set(saved.name + (row ? " updated." : " added."));
       this.draft.set(null);
+      this.saving.set(false);
+      this.resetFilters();
+      this.query.set(saved.code);
+      await this.load();
+      if (session === this.api.session() && list === this.list())
+        this.feedback.set(saved.name + (row ? " updated." : " added."));
     } catch (e) {
       if (token === this.sequence) {
         this.fieldError.set(e instanceof ApiError ? e : null);

@@ -29,6 +29,7 @@ export interface Entry {
   record: ModuleRecord | null;
 }
 export interface Chart {
+  revision?: string;
   patient: Pet;
   events: Entry[];
   more: boolean;
@@ -39,6 +40,7 @@ export interface Visit extends ModuleRecord {
   species: string | null;
 }
 export interface Page<T> {
+  revision?: string;
   items: T[];
   more: boolean;
 }
@@ -203,14 +205,20 @@ export class Practice {
     owners = false,
     ownerId?: string,
     animalId?: string,
+    signal?: AbortSignal,
   ) {
-    return this.api.post<Page<T>>("/directory/search", {
-      q,
-      page,
-      owners,
-      ownerId,
-      animalId,
-    });
+    return this.api.post<Page<T>>(
+      "/directory/search",
+      {
+        q,
+        page,
+        owners,
+        ownerId,
+        animalId,
+      },
+      undefined,
+      signal,
+    );
   }
   async byId(id: string, kind: PickKind) {
     if (kind === "staff") return this.team().find((s) => s.id === id);
@@ -239,6 +247,7 @@ export class Directory<T extends Pet | Client = Pet> {
   private practice = inject(Practice);
   private seq = 0;
   private timer?: ReturnType<typeof setTimeout>;
+  private controller?: AbortController;
   readonly query = signal("");
   readonly rows = signal<T[]>([]);
   readonly page = signal(0);
@@ -248,11 +257,14 @@ export class Directory<T extends Pet | Client = Pet> {
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       this.seq++;
+      this.controller?.abort();
       clearTimeout(this.timer);
     });
   }
   load(q = "", page = 0, owners = false, ownerId?: string, delay = 0) {
     const seq = ++this.seq;
+    this.controller?.abort();
+    const controller = (this.controller = new AbortController());
     clearTimeout(this.timer);
     this.query.set(q);
     this.busy.set(true);
@@ -267,6 +279,8 @@ export class Directory<T extends Pet | Client = Pet> {
           page,
           owners,
           ownerId,
+          undefined,
+          controller.signal,
         );
         if (seq === this.seq) {
           this.rows.set(data.items);

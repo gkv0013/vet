@@ -1,5 +1,6 @@
+import { PagedList, PagerComponent } from "./paging";
 import { IconComponent } from "./art.component";
-import { Component, computed, inject, signal } from "@angular/core";
+import { Component, inject, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, RouterLink } from "@angular/router";
 import { ApiService } from "./api.service";
@@ -10,7 +11,7 @@ import { PreferencesService } from "./preferences.service";
 @Component({
   selector: "vet-audit",
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, PagerComponent],
   template: `
     <div class="page-heading">
       <div>
@@ -36,14 +37,14 @@ import { PreferencesService } from "./preferences.service";
           >Find an event<input
             type="search"
             [ngModel]="search()"
-            (ngModelChange)="search.set($event)"
+            (ngModelChange)="list.search($event)"
+            maxlength="200"
             placeholder="Actor, action, record ID or detail" /></label
         ><span class="filter-summary"
-          >{{ filtered().length }} of {{ events().length }} returned
-          events</span
+          >{{ filtered().length }} events on this page</span
         >
         @if (search()) {
-          <button class="button small" (click)="search.set('')">
+          <button class="button small" (click)="list.search('')">
             Clear filter
           </button>
         }
@@ -78,6 +79,11 @@ import { PreferencesService } from "./preferences.service";
                     ><span class="sub-value" style="overflow-wrap:anywhere">{{
                       event.entityId
                     }}</span>
+                    @if (event.requestId) {
+                      <small class="sub-value" style="overflow-wrap:anywhere"
+                        >Request {{ event.requestId }}</small
+                      >
+                    }
                   </td>
                 </tr>
               } @empty {
@@ -96,12 +102,17 @@ import { PreferencesService } from "./preferences.service";
           </table>
         </div>
       }
+      <vet-pager
+        [page]="list.page()"
+        [more]="list.more()"
+        [count]="list.rows().length"
+        [busy]="list.busy()"
+        [changed]="list.changed()"
+        (go)="list.load($event)"
+      />
       <div class="board-footer">
         <span>Times shown in {{ api.session()!.tenant.timeZone }}.</span
-        ><span
-          >The latest bounded event list is shown; this is not a full archival
-          export.</span
-        >
+        ><span>Search covers the full clinic audit history.</span>
       </div>
     </section>
   `,
@@ -109,41 +120,24 @@ import { PreferencesService } from "./preferences.service";
 export class AuditComponent {
   readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
-  readonly events = signal<AuditEvent[]>([]);
-  readonly search = signal(
-    this.route.snapshot.queryParamMap.get("entity") ?? "",
-  );
-  readonly loading = signal(false);
-  readonly error = signal("");
+  readonly list = new PagedList<AuditEvent>();
+  readonly filtered = this.list.rows;
+  readonly search = this.list.query;
+  readonly loading = this.list.busy;
+  readonly error = this.list.error;
   readonly label = label;
-  readonly filtered = computed(() => {
-    const q = this.search().toLowerCase().trim();
-    return this.events().filter(
-      (e) =>
-        !q ||
-        [e.actor, e.action, e.entityType, e.entityId, e.summary].some((v) =>
-          v?.toLowerCase().includes(q),
-        ),
-    );
-  });
   constructor() {
+    this.list.reset(
+      "/audit",
+      this.route.snapshot.queryParamMap.get("entity") ?? "",
+    );
     void this.load();
   }
-  fmt(iso: string): string {
+  fmt(iso: string) {
     return dateText(iso, this.api.session()?.tenant.timeZone ?? "UTC", true);
   }
-  async load(): Promise<void> {
-    this.loading.set(true);
-    this.error.set("");
-    try {
-      this.events.set(await this.api.get<AuditEvent[]>("/audit"));
-    } catch (error) {
-      this.error.set(
-        error instanceof Error ? error.message : "Audit events unavailable.",
-      );
-    } finally {
-      this.loading.set(false);
-    }
+  load() {
+    return this.list.load();
   }
 }
 

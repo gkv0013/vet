@@ -4,7 +4,7 @@ import {
   HttpErrorResponse,
   HttpHeaders,
 } from "@angular/common/http";
-import { firstValueFrom } from "rxjs";
+import { firstValueFrom, fromEvent, takeUntil } from "rxjs";
 import { Session } from "./models";
 
 import { ApiError, apiFailure } from "./api-contract";
@@ -37,11 +37,16 @@ export class ApiService {
     this.pendingCommands.clear();
     this.session.set(null);
   }
-  get<T>(path: string): Promise<T> {
-    return this.request<T>("GET", path);
+  get<T>(path: string, signal?: AbortSignal): Promise<T> {
+    return this.request<T>("GET", path, undefined, undefined, signal);
   }
-  post<T>(path: string, body: unknown, key?: string): Promise<T> {
-    return this.request<T>("POST", path, body, key);
+  post<T>(
+    path: string,
+    body: unknown,
+    key?: string,
+    signal?: AbortSignal,
+  ): Promise<T> {
+    return this.request<T>("POST", path, body, key, signal);
   }
   put<T>(path: string, body: unknown): Promise<T> {
     return this.request<T>("PUT", path, body);
@@ -54,7 +59,9 @@ export class ApiService {
     path: string,
     body?: unknown,
     key?: string,
+    signal?: AbortSignal,
   ): Promise<T> {
+    signal?.throwIfAborted();
     let headers = new HttpHeaders();
     if (method !== "GET" && this.session())
       headers = headers.set("X-CSRF-Token", this.session()!.csrfToken);
@@ -66,18 +73,27 @@ export class ApiService {
         ? `${this.session()?.user.id}:${path}:${JSON.stringify(body)}`
         : null;
     if (command) {
+      if (
+        !this.pendingCommands.has(command) &&
+        this.pendingCommands.size >= 128
+      )
+        throw new Error(
+          "Too many unconfirmed saves. Check recent activity before signing in again.",
+        );
       const commandKey =
         key ?? this.pendingCommands.get(command) ?? crypto.randomUUID();
       this.pendingCommands.set(command, commandKey);
       headers = headers.set("Idempotency-Key", commandKey);
     }
     try {
+      const request = this.http.request<T>(method, `/api${path}`, {
+        body,
+        headers,
+        withCredentials: true,
+        timeout: 30000,
+      });
       const response = await firstValueFrom(
-        this.http.request<T>(method, `/api${path}`, {
-          body,
-          headers,
-          withCredentials: true,
-        }),
+        signal ? request.pipe(takeUntil(fromEvent(signal, "abort"))) : request,
       );
       if (command) this.pendingCommands.delete(command);
       return response;

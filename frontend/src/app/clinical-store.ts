@@ -1,4 +1,5 @@
 import { Injectable, inject, signal } from "@angular/core";
+import { completePages } from "./paging";
 import { ApiService } from "./api.service";
 import { Admission, Whiteboard } from "./models";
 
@@ -19,6 +20,7 @@ export class ClinicalStore {
   private debounce: ReturnType<typeof setTimeout> | null = null;
   private offset = 0;
   private generation = 0;
+  private controller?: AbortController;
   now(): number {
     return Date.now() + this.offset;
   }
@@ -43,6 +45,7 @@ export class ClinicalStore {
   }
   stop(): void {
     this.generation++;
+    this.controller?.abort();
     this.source?.close();
     this.source = null;
     if (this.timer) clearInterval(this.timer);
@@ -63,11 +66,28 @@ export class ClinicalStore {
     this.busy.set(true);
     const generation = this.generation;
     try {
-      const data = await this.api.get<Whiteboard>("/whiteboard");
+      const controller = (this.controller = new AbortController());
+      const { first: data, items } = await completePages(
+        (i) =>
+          this.api.get<Whiteboard>(
+            i ? "/whiteboard?page=" + i + "&size=500" : "/whiteboard",
+            controller.signal,
+          ),
+        (x) => x.patients,
+        controller.signal,
+      );
+      if (
+        data.total != null &&
+        (data.total !== items.length ||
+          new Set(items.map((r) => r.id)).size !== data.total)
+      )
+        throw new Error(
+          "The inpatient census is incomplete. Refresh before relying on this view.",
+        );
       if (generation !== this.generation) return;
-      this.patients.set(data.patients ?? []);
+      this.patients.set(items);
       this.total.set(data.total ?? data.patients.length);
-      this.truncated.set(data.truncated ?? false);
+      this.truncated.set(false);
       this.offset = Date.parse(data.serverTime) - Date.now();
       this.clock.set(Date.now() + this.offset);
       this.lastSync.set(Date.parse(data.serverTime));

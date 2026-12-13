@@ -9,7 +9,7 @@
         <p>
           {{ activeCount() }} active
           @if (admin()) {
-            · {{ rows().length - activeCount() }} inactive
+            · {{ all() - activeCount() }} inactive
           } @else {
             · View only
           }
@@ -53,7 +53,8 @@
             aria-label="Search entries"
             placeholder="Search by code, name or notes"
             [value]="query()"
-            (input)="query.set($any($event.target).value); page.set(0)"
+            maxlength="200"
+            (input)="query.set($any($event.target).value); change(0, 250)"
         /></label>
         @if (admin()) {
           <div class="master-filter" role="group" aria-label="Filter by status">
@@ -61,7 +62,7 @@
               <button
                 type="button"
                 [attr.aria-pressed]="status() === s"
-                (click)="status.set(s); page.set(0)"
+                (click)="status.set(s); change()"
               >
                 {{ s }}
               </button>
@@ -71,11 +72,15 @@
       </div>
       @if (loading()) {
         <p class="empty-state" role="status">Loading {{ def.title }}…</p>
-      } @else if (!filtered().length) {
+      } @else if (!total()) {
         <div class="empty-state">
           @if (query() || status() !== "all") {
             <h2>No matching entries</h2>
-            <button type="button" class="button" (click)="resetFilters()">
+            <button
+              type="button"
+              class="button"
+              (click)="resetFilters(); change()"
+            >
               Clear filters
             </button>
           } @else {
@@ -189,22 +194,22 @@
         <footer class="master-pages">
           <span aria-live="polite"
             >{{ offset() + 1 }}–{{ offset() + visible().length }} of
-            {{ filtered().length }}</span
+            {{ total() }}</span
           >
-          @if (filtered().length > size) {
+          @if (total() > size) {
             <button
               class="button"
               type="button"
               [disabled]="!page()"
-              (click)="page.set(page() - 1)"
+              (click)="change(page() - 1)"
             >
               Previous
             </button>
             <button
               class="button"
               type="button"
-              [disabled]="offset() + size >= filtered().length"
-              (click)="page.set(page() + 1)"
+              [disabled]="offset() + size >= total()"
+              (click)="change(page() + 1)"
             >
               Next
             </button>

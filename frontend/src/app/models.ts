@@ -1,5 +1,10 @@
 export type Role =
-  "admin" | "vet" | "nurse" | "reception" | "billing" | "inventory";
+  | "admin"
+  | "vet"
+  | "nurse"
+  | "reception"
+  | "billing"
+  | "inventory";
 export interface Session {
   user: { id: string; name: string; email: string; role: Role };
   tenant: {
@@ -115,6 +120,7 @@ export interface Whiteboard {
   total?: number;
   limit?: number;
   truncated?: boolean;
+  more?: boolean;
 }
 export interface ModuleField {
   key: string;
@@ -151,6 +157,8 @@ export interface ModuleRecord {
   updatedAt: string;
 }
 export interface AuditEvent {
+  actorId?: string;
+  requestId?: string;
   id: string;
   at: string;
   actor: string;

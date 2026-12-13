@@ -147,7 +147,17 @@
           </div>
         </div>
         @if (c.more) {
-          <div class="notice warning">Showing the 200 most recent events.</div>
+          <div class="notice quiet">
+            Showing {{ c.events.length }} recent events.
+            <button
+              class="link-button"
+              type="button"
+              (click)="older()"
+              [disabled]="loadingMore()"
+            >
+              {{ loadingMore() ? "Loading…" : "Load older events" }}
+            </button>
+          </div>
         }
         @for (e of entries(); track $index) {
           <div class="history-item">
