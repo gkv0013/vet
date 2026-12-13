@@ -44,6 +44,39 @@ ROLLBACK;
              data=sql.encode())
 
 
+def wait_ready(operation):
+    deadline = time.monotonic() + 50
+    last = "no response"
+    while time.monotonic() < deadline:
+        try:
+            with urllib.request.urlopen("http://127.0.0.1:8080/api/ready", timeout=2) as result:
+                if result.status == 200:
+                    return
+                last = str(result.status)
+        except OSError as err:
+            last = str(err)
+        time.sleep(1)
+    services = compose("ps", "--format", "{{.Service}} {{.State}} {{.Health}}").decode()
+    raise RuntimeError(f"Readiness failed after {operation} ({last}). Services: {services}")
+
+
+def replace_api():
+    # Reserve the original IP until a new API replica has joined the network.
+    # The CI job removes both replicas with the rest of its disposable stack.
+    original, = compose("ps", "-q", "api").decode().split()
+    web = compose("ps", "-q", "web")
+    compose("up", "-d", "--no-deps", "--no-recreate", "--scale", "api=2", "api")
+    replicas = set(compose("ps", "-q", "api").decode().split())
+    if len(replicas) != 2 or original not in replicas:
+        raise RuntimeError("Failed to create a replacement API replica")
+    subprocess.run(["docker", "stop", "--time", "2", original], check=True,
+                   stdout=subprocess.PIPE, timeout=30, cwd=ROOT)
+    wait_ready("API address change")
+    if web != compose("ps", "-q", "web"):
+        raise RuntimeError("Web container changed during API replacement")
+    print("API replacement verified through the original proxy", flush=True)
+
+
 def drill():
     if os.environ.get("GITHUB_ACTIONS") != "true":
         raise RuntimeError("Restart and restore checks are restricted to the disposable CI stack.")
@@ -65,16 +98,8 @@ pg_restore -U "$POSTGRES_USER" -1 -e -d "$1" "$d"/*.dump''', destination,
         assert original and original == database(counts, destination, data=check), "Restore mismatch"
         print(f"Fresh database restore verified in {time.monotonic()-start:.2f}s", flush=True)
         compose("restart", "worker", "api")
-        for _ in range(50):
-            try:
-                with urllib.request.urlopen("http://127.0.0.1:8080/api/ready", timeout=2) as result:
-                    if result.status == 200:
-                        break
-            except OSError:
-                pass
-            time.sleep(1)
-        else:
-            raise RuntimeError("Readiness did not recover")
+        wait_ready("worker and API restart")
+        replace_api()
         assert original == database(counts, data=check), "Restart changed saved records"
         print("API restart and record counts verified")
     finally:
