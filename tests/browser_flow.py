@@ -290,15 +290,30 @@ class BrowserJourneys(unittest.TestCase):
 
     def test_04_stale_snapshot_error_and_recovery(self):
         self.login()
-        self.page.route('**/api/whiteboard',lambda route:route.fulfill(status=503,content_type='application/json',
-                       body=json.dumps({'error':{'code':'test_outage','message':'Controlled test outage'}})))
-        self.page.get_by_role('button',name='Refresh',exact=True).click()
-        expect(self.page.get_by_text('Updates are unavailable.',exact=True)).to_be_visible()
-        expect(self.page.get_by_role('button',name='Rocky',exact=True)).to_be_visible()
-        expect(self.page.get_by_text(re.compile('Showing the last successful snapshot'))).to_be_visible()
-        self.page.unroute('**/api/whiteboard')
-        self.page.get_by_role('button',name='Refresh',exact=True).click()
-        expect(self.page.get_by_text('Updates are unavailable.',exact=True)).not_to_be_visible()
+        outage = True
+
+        def respond(route):
+            if not outage:
+                return route.continue_()
+            route.fulfill(status=503, headers={'X-API-Version': '2', 'X-Request-ID': 'test-outage'},
+                          json={'success': False, 'code': 'SERVICE_UNAVAILABLE', 'errors': [],
+                                'message': 'Controlled test outage', 'requestId': 'test-outage'})
+
+        self.page.route('**/api/whiteboard', respond)
+        refresh = self.page.get_by_role('button', name='Refresh', exact=True)
+        alert = self.page.get_by_role('alert').filter(has_text='Updates are unavailable.')
+        with self.page.expect_response('**/api/whiteboard') as failed:
+            refresh.click()
+        self.assertEqual(failed.value.status, 503)
+        expect(alert).to_contain_text('Controlled test outage')
+        expect(alert).to_contain_text('Showing the last successful snapshot')
+        expect(self.page.get_by_role('button', name='Rocky', exact=True)).to_be_visible()
+        outage = False
+        with self.page.expect_response('**/api/whiteboard') as restored:
+            refresh.click()
+        self.assertEqual(restored.value.status, 200)
+        expect(alert).not_to_be_visible()
+        expect(refresh).to_be_enabled()
         self.assert_clean()
 
     def test_05_tenant_switch_clears_old_data_and_no_stored_session(self):
@@ -356,7 +371,10 @@ class BrowserJourneys(unittest.TestCase):
         page.locator('.page-switcher a[href="/modules?module=invoices"]').click()
         expect(page.locator('.branch-children .chosen span').first).to_have_text('Billing desk')
         expect(page.locator('.page-switcher [aria-current="page"]')).to_contain_text('Invoices & credits')
-        expect(page.get_by_text('Your vet role has read access', exact=False)).to_be_visible()
+        access = page.locator('.register-info')
+        expect(access).to_contain_text('View only')
+        access.get_by_text('About this register', exact=True).click()
+        expect(access.get_by_text('Your role can review records here.', exact=False)).to_be_visible()
         expect(page.locator('.page-content .heading-actions .primary')).to_have_count(0)
         self.open_page('inpatient', 'kennels')
         page.reload(wait_until='domcontentloaded')

@@ -293,7 +293,7 @@
                 </div>
               } @else if (field.key === "branch_id" && booking) {
                 <label
-                  >Branch<select
+                  >{{ caption(field.label) }}<select
                     data-field="branch_id"
                     [formControlName]="field.key"
                   >
@@ -310,7 +310,7 @@
                 stringValue(field.key) === api.session()?.tenant?.id
               ) {
                 <label
-                  >Branch<input
+                  >{{ caption(field.label) }}<input
                     type="text"
                     data-field="branch_id"
                     [value]="api.session()?.tenant?.name"

@@ -11,7 +11,13 @@
     </p>
   </div>
   <div class="heading-actions">
-    <button class="button" (click)="store.refresh()" [disabled]="store.busy()">
+    <button
+      class="button"
+      aria-label="Refresh"
+      [attr.aria-busy]="store.busy()"
+      (click)="store.refresh()"
+      [disabled]="store.busy()"
+    >
       <v-icon name="refresh" />{{ store.busy() ? "Refreshing…" : "Refresh" }}
     </button>
     @if (canAdmit) {
