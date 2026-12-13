@@ -1,5 +1,6 @@
 import { ApiError, ApiIssuesDirective } from "./api-contract";
-import { Component, computed, inject, signal } from "@angular/core";
+import { PagedList, PagerComponent, completePages } from "./paging";
+import { Component, computed, inject, signal, DestroyRef } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, RouterLink } from "@angular/router";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
@@ -108,7 +109,8 @@ type Store = {
   forms: Record<string, Form>;
   rows: Entry[];
   masters: { kind: string; name: string; id: string; amount: number | null }[];
-  history: { id: string; actor: string; at: string; state: string }[];
+  more: boolean;
+  revision: string;
   slots: Slot[];
   stock: { branch: string; lot: string; available: number }[];
   journal: Posting[];
@@ -166,6 +168,7 @@ const related: Record<string, string[]> = {
   selector: "vet-work",
   standalone: true,
   imports: [
+    PagerComponent,
     ApiIssuesDirective,
     FormsModule,
     RouterLink,
@@ -406,10 +409,32 @@ export class WorkComponent {
             : 0,
       ),
   );
-  readonly history = computed(
-    () =>
-      this.store()?.history.filter((h) => h.id === this.selected()?.id) ?? [],
-  );
+  readonly historyList = new PagedList<{
+    id: string;
+    actor: string;
+    at: string;
+    state: string;
+  }>();
+  readonly history = this.historyList.rows;
+  readonly page = signal(0);
+  readonly size = 50;
+  readonly resultCount = computed(() => {
+    switch (this.kind()) {
+      case "journal":
+        return this.journal().length;
+      case "balance":
+        return this.stock().length;
+      case "slots":
+        return this.openings().length;
+      case "report":
+        return 0;
+      default:
+        return this.list().length;
+    }
+  });
+  visible<T>(rows: T[]) {
+    return rows.slice(this.page() * this.size, (this.page() + 1) * this.size);
+  }
   readonly openings = computed(() =>
     (this.store()?.slots ?? []).filter(
       (x) =>
@@ -481,7 +506,12 @@ export class WorkComponent {
   draft: Record<string, string> = {};
   lines: Line[] = [];
   private request = 0;
+  private controller?: AbortController;
   constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      this.request++;
+      this.controller?.abort();
+    });
     combineLatest([this.route.paramMap, this.route.queryParamMap])
       .pipe(takeUntilDestroyed())
       .subscribe(([p, params]) => {
@@ -502,16 +532,34 @@ export class WorkComponent {
         void this.load(params.get("record"));
       });
   }
+  private async workspace(signal: AbortSignal) {
+    const query = new URLSearchParams({ section: this.kind() });
+    if (this.kind() === "slots") query.set("day", this.day());
+    // Lookups and financial totals need a single consistent revision.
+    const { first, items } = await completePages(
+      (page) => this.api.get<Store>("/work?" + query + "&page=" + page, signal),
+      (part) => [part],
+      signal,
+    );
+    for (const next of items.slice(1)) {
+      first.rows.push(...next.rows);
+      first.stock.push(...next.stock);
+      first.journal.push(...next.journal);
+      first.masters.push(...next.masters);
+    }
+    return first;
+  }
   async load(recordId: string | null = null) {
+    this.controller?.abort();
+    const controller = (this.controller = new AbortController());
+    this.page.set(0);
     const id = ++this.request;
     this.busy.set(true);
     this.error.set("");
     try {
       const visitId = this.route.snapshot.queryParamMap.get("visit");
       const [store, visit] = await Promise.all([
-        this.api.get<Store>(
-          "/work" + (this.kind() === "slots" ? "?day=" + this.day() : ""),
-        ),
+        this.workspace(controller.signal),
         visitId ? this.loadVisit(visitId) : Promise.resolve(null),
       ]);
       if (id === this.request) {
@@ -745,12 +793,15 @@ export class WorkComponent {
     if (this.saving()) return;
     this.editing.set(false);
     this.selected.set(null);
+    this.historyList.reset("");
     this.action.set(null);
     this.fieldError.set(null);
     this.editorError.set("");
   }
   review(r: Entry, move: Move | null = null) {
     this.selected.set(r);
+    this.historyList.reset("/work/" + r.id + "/history");
+    void this.historyList.load();
     this.action.set(move);
     this.fieldError.set(null);
     this.editorError.set("");

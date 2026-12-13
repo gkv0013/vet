@@ -75,14 +75,16 @@ Appointments, consultation notes, prescriptions, surgery, anesthesia, dentistry,
 
 The worker processes internal outbox bookkeeping only. Actual external labs, imaging, WhatsApp/email/SMS, video, card payments, insurers, government services and AI models are disconnected. No real messages, payments, prescriptions or tax submissions were performed.
 
-## Known bounds
+## Current paging behavior and remaining bounds
+
+The results above describe the earlier evaluation. Use the verification run for each new commit to check its actual test results.
 
 | Surface | Current bound / behavior |
 | --- | --- |
-| IP census | First 500 active stays with total/limit/truncated and visible incomplete-census warning |
-| Continuing care | First 500 returned stays; server pagination is future work |
-| Owners, animals, each module register | First 1,000 records; server pagination/search must precede larger deployment |
-| Audit feed | Latest 500 returned events; not an archival export |
+| IP census | The client assembles paged admissions and checks distinct IDs and total before publishing a census |
+| Continuing care | Paged with an explicit continuation and change warning |
+| Owners, animals, each module register | Server paging and filtering with a stable ID tie-breaker. Legacy array reads retain their limits |
+| Audit feed | Paged history searchable by record, actor and request ID. Legacy reads return 500 events |
 | Care occurrences | Up to 2,000 per admission; 1–48 occurrences per schedule request |
 | Request / generic document | Request body 64 KiB; generic data 50 KB; title 200 characters; text fields 10,000 characters |
 | Accounts and deployment | Seeded demo roles and two tenants; no production provisioning UI, branch policy engine or external identity adapter |

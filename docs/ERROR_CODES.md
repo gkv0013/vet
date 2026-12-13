@@ -2,6 +2,17 @@
 
 The code identifies a condition independent of the display language. The HTTP status is authoritative. The Angular client retains the request ID for support. Error responses never contain a saved entity. The codes below are for version 2.
 
+## Paging, clinical signatures and service recovery
+
+| HTTP | Code | Recovery |
+| --- | --- | --- |
+| 400 | INVALID_PAGE, INVALID_PAGE_SIZE, INVALID_SEARCH, INVALID_FILTER, INVALID_SECTION | Correct the indicated field. Invalid query syntax returns INVALID_REQUEST. |
+| 400 | AMENDMENT_REASON_REQUIRED | Include the reason for changing a signed record. |
+| 409 | SIGNED_RECORD_LOCKED | Keep the patient and use an allowed amendment state. |
+| 429 | RATE_LIMITED | Wait for Retry-After when supplied. Sign-in throttling has a separate window. |
+| 503 | NOT_READY, DATABASE_BUSY, DATABASE_UNAVAILABLE | Retry reads with a delay. Confirm writes before resubmission. |
+| 504 | REQUEST_TIMEOUT | Check the outcome and reuse the same command key for the identical action. |
+
 ## Recovery examples
 
 | Code | Action |

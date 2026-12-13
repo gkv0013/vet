@@ -67,6 +67,7 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/masters/{kind}/{id}", put(crate::masters::update))
         .route("/api/work", get(crate::operations::list))
+        .route("/api/work/{id}/history", get(crate::operations::history))
         .route("/api/work/{kind}", post(crate::operations::save))
         .route("/api/branches", get(crate::operations::branches))
         .route("/api/owner-summary", post(crate::operations::summary))

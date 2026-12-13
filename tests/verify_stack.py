@@ -54,10 +54,11 @@ def drill():
         sql = re.sub(r"(?m)^\\ir (.+)$", lambda m: (ROOT / "tests" / m[1]).read_text(), runner)
         database('psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" "$1"', destination, data=sql.encode())
         start = time.monotonic()
-        database('''d=$(mktemp)
-trap 'rm -f "$d"' EXIT
-pg_dump -Fc -U "$POSTGRES_USER" -f "$d" "$POSTGRES_DB"
-pg_restore -U "$POSTGRES_USER" -1 -e -d "$1" "$d"''', destination)
+        database('''d=$(mktemp -d)
+export BACKUP_DIR="$d" PGUSER="$POSTGRES_USER" PGDATABASE="$POSTGRES_DB"
+sh -s -- --once
+pg_restore -U "$POSTGRES_USER" -1 -e -d "$1" "$d"/*.dump''', destination,
+                 data=(ROOT / "infra/backup.sh").read_bytes())
         check = b"SELECT (SELECT count(*) FROM audit_events),(SELECT count(*) FROM clinical_revisions),(SELECT count(*) FROM owners),(SELECT count(*) FROM module_records),(SELECT count(*) FROM pg_policies WHERE schemaname='public');"
         counts = 'psql -X -At -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" "${1:-$POSTGRES_DB}"'
         original = database(counts, data=check)

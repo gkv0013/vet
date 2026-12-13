@@ -232,6 +232,17 @@ BEGIN
  ASSERT jsonb_array_length(w->'history')>jsonb_array_length(w->'rows');
  ASSERT jsonb_array_length(w->'journal')>=10;
  ASSERT (SELECT count(DISTINCT kind) FROM clinic_entries)=53;
+ w:=clinic_workspace_page(t,adm,period,'journal',0,5);
+ ASSERT jsonb_array_length(w->'journal')=5 AND jsonb_array_length(w->'rows')=5;
+ ASSERT NOT EXISTS (SELECT FROM jsonb_array_elements(w->'rows') AS first_page(row_data),
+    jsonb_array_elements(clinic_workspace_page(t,adm,period,'journal',5,5)->'rows') AS second_page(row_data)
+    WHERE first_page.row_data->>'id'=second_page.row_data->>'id');
+ w:=clinic_workspace_page(t,adm,period,'balance',0,200);
+ ASSERT w->'journal'='[]' AND jsonb_array_length(w->'stock')>0;
+ w:=clinic_workspace_page(t,nurse,period,'invoice',0,200);
+ ASSERT NOT EXISTS(SELECT FROM jsonb_array_elements(w->'rows') y WHERE y->>'kind'='invoice' AND y->'detail'->'lines'->0?'commission');
+ BEGIN PERFORM clinic_workspace_page(t,nurse,period,'payroll',0,50); RAISE EXCEPTION 'Private form';
+ EXCEPTION WHEN SQLSTATE 'P4003' THEN NULL; END;
  w:=clinic_workspace(t,nurse,period);
  ASSERT NOT (w->'forms'?'payroll') AND NOT (w->'forms'?'earning') AND w->'journal'='[]';
  ASSERT NOT EXISTS(SELECT FROM jsonb_array_elements(w->'rows') y WHERE y->>'kind'='invoice' AND y->'detail'->'lines'->0?'commission');

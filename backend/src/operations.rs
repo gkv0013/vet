@@ -19,6 +19,8 @@ use uuid::Uuid;
 #[serde(deny_unknown_fields)]
 pub struct Filter {
     day: Option<NaiveDate>,
+    page: Option<u32>,
+    section: Option<String>,
 }
 
 pub async fn list(
@@ -26,6 +28,43 @@ pub async fn list(
     a: Auth,
     Query(filter): Query<Filter>,
 ) -> ApiResult<Json<Value>> {
+    if filter.page.is_some() || filter.section.is_some() {
+        let section = filter
+            .section
+            .filter(|x| !x.is_empty() && x.len() <= 64)
+            .ok_or_else(|| {
+                ApiError::invalid("section", "INVALID_SECTION", "Choose a workspace.")
+            })?;
+        let number = filter.page.unwrap_or_default();
+        if number > 1_000_000 {
+            return Err(ApiError::invalid(
+                "page",
+                "INVALID_PAGE",
+                "Choose a smaller page.",
+            ));
+        }
+        const SIZE: usize = 200;
+        let (mut tx, revision) = crate::page::snapshot(&s.pool, a.tenant.id).await?;
+        let mut doc: Value = sqlx::query_scalar("SELECT clinic_workspace_page($1,$2,$3,$4,$5,$6)")
+            .bind(a.tenant.id)
+            .bind(a.user.id)
+            .bind(filter.day)
+            .bind(section)
+            .bind(i64::from(number) * SIZE as i64)
+            .bind((SIZE + 1) as i32)
+            .fetch_one(&mut *tx)
+            .await?;
+        tx.commit().await?;
+        let mut more = false;
+        for key in ["rows", "journal", "stock", "masters"] {
+            let rows = doc[key].as_array_mut().ok_or_else(ApiError::internal)?;
+            more |= rows.len() > SIZE;
+            rows.truncate(SIZE);
+        }
+        doc["more"] = json!(more);
+        doc["revision"] = json!(revision.to_string());
+        return Ok(Json(doc));
+    }
     let mut tx = db::tenant_tx(&s.pool, a.tenant.id).await?;
     let doc: Value = sqlx::query_scalar("SELECT clinic_workspace($1,$2,$3)")
         .bind(a.tenant.id)
@@ -35,6 +74,24 @@ pub async fn list(
         .await?;
     tx.commit().await?;
     Ok(Json(doc))
+}
+
+pub async fn history(
+    State(s): State<AppState>,
+    a: Auth,
+    Path(id): Path<Uuid>,
+    Query(filter): Query<crate::page::Filter>,
+) -> ApiResult<Json<Value>> {
+    let p = filter.validate(50, false, false)?;
+    let (mut tx, revision) = crate::page::snapshot(&s.pool, a.tenant.id).await?;
+    let items=sqlx::query_scalar("SELECT jsonb_build_object('id',h.entry_id,'actor',u.name,'actorId',u.id,'state',h.after_state,'at',h.created)
+        FROM clinic_history h JOIN clinic_entries e ON e.tenant_id=h.tenant_id AND e.id=h.entry_id
+        JOIN app_users u ON u.tenant_id=h.tenant_id AND u.id=h.actor
+        WHERE h.tenant_id=$1 AND h.entry_id=$2 AND (clinic_form()->e.kind->'read') ? $3
+        ORDER BY h.id DESC LIMIT $4 OFFSET $5")
+        .bind(a.tenant.id).bind(id).bind(a.user.role).bind(p.limit+1).bind(p.offset).fetch_all(&mut *tx).await?;
+    tx.commit().await?;
+    Ok(p.result(items, revision))
 }
 
 pub async fn branches(State(s): State<AppState>, a: Auth) -> ApiResult<Json<Vec<Value>>> {

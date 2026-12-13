@@ -210,6 +210,22 @@ describe("API version 2", () => {
 });
 
 describe("Paged clinical reads", () => {
+  it("deduplicates concurrent master reads only in the same session", async () => {
+    const { api, replies, request } = client();
+    const one = api.get("/masters/breeds"),
+      two = api.get("/masters/breeds");
+    expect(request).toHaveBeenCalledTimes(1);
+    api.session.set({ ...session });
+    const other = api.get("/masters/breeds");
+    expect(request).toHaveBeenCalledTimes(2);
+    replies[0].next(["one"]);
+    replies[1].next(["two"]);
+    expect(await Promise.all([one, two, other])).toEqual([
+      ["one"],
+      ["one"],
+      ["two"],
+    ]);
+  });
   it("cancels obsolete searches at the HTTP subscription", async () => {
     const { api, replies } = client();
     const ctl = new AbortController();

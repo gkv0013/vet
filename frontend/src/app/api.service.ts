@@ -13,6 +13,11 @@ export { ApiError } from "./api-contract";
 export class ApiService {
   private readonly http = inject(HttpClient);
   private readonly pendingCommands = new Map<string, string>();
+  // Share only overlapping reference reads. Each signed-in session has its own cache.
+  private readonly lookups = new WeakMap<
+    Session,
+    Map<string, Promise<unknown>>
+  >();
   readonly session = signal<Session | null>(null);
   readonly ready = signal(false);
   async initialize(): Promise<void> {
@@ -38,7 +43,19 @@ export class ApiService {
     this.session.set(null);
   }
   get<T>(path: string, signal?: AbortSignal): Promise<T> {
-    return this.request<T>("GET", path, undefined, undefined, signal);
+    const session = this.session();
+    if (!session || signal || !/^\/masters\/[a-z_]+$/.test(path))
+      return this.request<T>("GET", path, undefined, undefined, signal);
+    const current =
+      this.lookups.get(session) ?? new Map<string, Promise<unknown>>();
+    this.lookups.set(session, current);
+    const pending = current.get(path);
+    if (pending) return pending as Promise<T>;
+    const data = this.request<T>("GET", path).finally(() =>
+      current.delete(path),
+    );
+    current.set(path, data);
+    return data;
   }
   post<T>(
     path: string,
@@ -62,6 +79,7 @@ export class ApiService {
     signal?: AbortSignal,
   ): Promise<T> {
     signal?.throwIfAborted();
+    const sessionAtStart = this.session();
     let headers = new HttpHeaders();
     if (method !== "GET" && this.session())
       headers = headers.set("X-CSRF-Token", this.session()!.csrfToken);
@@ -95,10 +113,16 @@ export class ApiService {
       const response = await firstValueFrom(
         signal ? request.pipe(takeUntil(fromEvent(signal, "abort"))) : request,
       );
-      if (command) this.pendingCommands.delete(command);
+      if (method !== "GET" && path.startsWith("/masters/") && sessionAtStart)
+        this.lookups.delete(sessionAtStart);
+      if (command && sessionAtStart === this.session())
+        this.pendingCommands.delete(command);
       return response;
     } catch (error) {
-      if (error instanceof HttpErrorResponse) {
+      if (
+        error instanceof HttpErrorResponse &&
+        sessionAtStart === this.session()
+      ) {
         if (command && error.status >= 400 && error.status < 500)
           this.pendingCommands.delete(command);
         if (error.status === 401 && path !== "/auth/login") {

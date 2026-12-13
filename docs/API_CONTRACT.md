@@ -1,5 +1,18 @@
 # Veterinary Workspace API contract
 
+## Paged reads and signed records
+
+Rebuild the API, worker and web client together with migrations 0014 and 0015.
+
+- `GET /api/owners`, `/animals`, `/modules/{moduleId}/records`, `/audit`, `/follow-ups` and `/modules/{moduleId}/records/{id}/revisions` accept zero-based `page` and `size` from 1 to 500. Specify either for `{items,page,size,more,revision}`. Explicit pages default to 50. Omitting all filters preserves legacy arrays with their original bounds. Directory search retains its own 24-row contract.
+- Owner, animal, register, audit and master lists support literal `q` searches up to 200 characters before paging. Master pages return `items,total,all,active,more,revision` and accept `status=all|active|inactive`. Inactive entries are visible to administrators only. Never log search terms or include clinical text in monitoring labels.
+- Whiteboard, patient timeline and day schedule accept the same page and size inputs. Retain their original collection keys and use `more` for continuation. Default first responses contain up to 500, 200 and 500 items respectively. Use the same size for all pages. Compare the revision on each read. If it changes, begin a fresh traversal. Revision is a change indicator, not a durable snapshot token. Only an unchanged dataset guarantees stable offset traversal.
+- `GET /api/work?section={kind}&page=0` returns up to 200 items per collection. Page zero contains form definitions and requested day slots. Fetch additional chunks while `more` is true. Only the selected workspace gets full detail, with role-based redaction. Read selected entry history via `GET /api/work/{id}/history?page=0`. Unpaged workspace clients retain the legacy response.
+- Register read permissions apply to lists, details and timeline summaries. Clinical groups permit administrator, veterinarian and nurse. Finance permits administrator, billing and veterinarian. Stock permits administrator, inventory and veterinarian. Governance permits administrator. Other catalog groups retain authenticated clinic access. Write rules remain separate.
+- After a consultation is signed, use amended or closed for changes. Authorized prescriptions and signed certificates retain their later lifecycle states. A veterinarian must provide `amendmentReason` of 1–500 characters on each subsequent update. The patient cannot change. Every signed version stores its own title, status, data, reason, time, signer and request reference. Pre-upgrade signatures retain their known values without an inferred signer. The revision endpoint permits clinical staff and administrators.
+- New audit entries have `actorId` and `requestId` in addition to the display name. Older entries can have null identifiers. `/api/ready` returns HTTP 503 if a database read cannot complete within two seconds. The administrator operations endpoint reports pool size, idle connections and oldest pending outbox age in seconds.
+
+
 ## Version 2
 
 The Angular client sends `X-API-Version: 2` to every JSON endpoint under `/api/`. Requests keep their resource-specific bodies. Send `Content-Type: application/json` when there is a JSON body. Use the session cookie and CSRF token as described below. Continue to send the same idempotency key for a retry of an unconfirmed command. A request ID identifies a single HTTP attempt and is never an idempotency key.
@@ -108,7 +121,7 @@ Every request uses the authenticated clinic. The API obtains the time zone and c
 
 - `GET /api/health` -> `{status,version}` (no secret diagnostics).
 - `GET /api/staff` -> `{id,name,email,role}[]` for active staff in the current tenant. Assignments must resolve to eligible staff; display names are used by this first release.
-- `GET /api/whiteboard` -> `{patients: admission[],serverTime,revision}`. Includes every active admission even with no tasks, care plan, or assigned clinician.
+- `GET /api/whiteboard` -> `{patients: admission[],serverTime,revision}`. Covers active admissions across pages even with no tasks, care plan, or assigned clinician.
 - `GET /api/owners`; `POST /api/owners` body `{name,phone,email,notes}`.
 - `GET /api/animals`; `POST /api/animals` body `{ownerId,name,species,breed,sex,birthDate,weightKg,microchip,alerts}`.
 - `POST /api/admissions` body `{animalId,ward,bed,reason,attending,nurse}` -> admission. condition defaults to not_assessed. Prevent duplicate active animal admission and occupied ward/bed in one tenant. Unknown bed is allowed as an explicit blank pending assignment.
@@ -134,7 +147,7 @@ Every request uses the authenticated clinic. The API obtains the time zone and c
 - `GET /api/modules` -> the array in docs/module-catalog.json.
 - `GET /api/modules/{moduleId}/records` -> `{id,moduleId,title,status,data,version,createdAt,updatedAt}[]`.
 - `POST /api/modules/{moduleId}/records` body `{title,status,data}` -> record.
-- `PUT /api/modules/{moduleId}/records/{id}` body `{version,title,status,data}` -> record.
+- `PUT /api/modules/{moduleId}/records/{id}` body `{version,title,status,data,amendmentReason?}` -> record.
 - Validate allowed module IDs, states, field names/types/required fields from the catalog on the server. Audit every change. Generic records are registry/workflow documentation only: they must never authorize prescriptions, claim medicine administration, settle payments, issue a fiscal invoice, sign certificates, change stock ledgers, or write audit entries.
 - The UI must state that specialized external integrations are not connected. Show specific record forms for each module, meaningful detail and history, and explicit workflow stages. No dead placeholder buttons.
 

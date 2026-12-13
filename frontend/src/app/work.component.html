@@ -127,7 +127,7 @@
         <input
           type="search"
           [ngModel]="query()"
-          (ngModelChange)="query.set($event)"
+          (ngModelChange)="page.set(0); query.set($event)"
           aria-label="Search records"
           placeholder="Search records"
         />
@@ -136,7 +136,7 @@
         <select
           aria-label="Filter by branch"
           [ngModel]="branch()"
-          (ngModelChange)="branch.set($event)"
+          (ngModelChange)="page.set(0); branch.set($event)"
         >
           <option value="">All branches</option>
           @for (b of sites(); track b.id) {
@@ -148,7 +148,7 @@
         <select
           aria-label="Filter by status"
           [ngModel]="status()"
-          (ngModelChange)="status.set($event)"
+          (ngModelChange)="page.set(0); status.set($event)"
         >
           <option value="">All statuses</option>
           @for (state of states(); track $index) {
@@ -162,17 +162,30 @@
           }}<input
             type="date"
             [ngModel]="day()"
-            (ngModelChange)="day.set($event); kind() === 'slots' && load()"
+            (ngModelChange)="
+              page.set(0); day.set($event); kind() === 'slots' && load()
+            "
         /></label>
       }
       @if (busy()) {
         <span role="status">Updating…</span>
       }
     </div>
+    <vet-pager
+      [page]="page()"
+      [count]="
+        resultCount() - page() * size > size
+          ? size
+          : resultCount() - page() * size
+      "
+      [more]="(page() + 1) * size < resultCount()"
+      [busy]="busy()"
+      (go)="page.set($event)"
+    />
     @switch (kind()) {
       @case ("slots") {
         <div class="slot-grid">
-          @for (x of openings(); track $index) {
+          @for (x of visible(openings()); track $index) {
             <a class="slot" routerLink="/modules" [queryParams]="booking(x)"
               ><small>{{ name(x.branch) }} · {{ x.minutes }} min</small
               ><strong>{{ stamp(x.starts) }}</strong
@@ -221,7 +234,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (j of journal(); track j.id) {
+              @for (j of visible(journal()); track j.id) {
                 <tr>
                   <td data-column="Posted">{{ stamp(j.created) }}</td>
                   <td data-column="Reference">
@@ -258,7 +271,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (b of stock(); track $index) {
+              @for (b of visible(stock()); track $index) {
                 <tr>
                   <td data-column="Batch">
                     <button class="link" (click)="review(b.row)">
@@ -304,7 +317,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (r of list(); track r.id) {
+              @for (r of visible(list()); track r.id) {
                 <tr>
                   <td data-column="Reference">
                     <button class="link" (click)="review(r)">
@@ -762,7 +775,20 @@
             >
           }
           <details>
-            <summary>History · {{ history().length }}</summary>
+            <summary>History · {{ history().length }} shown</summary>
+            @if (historyList.error()) {
+              <p role="alert" class="notice danger">
+                {{ historyList.error() }}
+              </p>
+            }
+            <vet-pager
+              [page]="historyList.page()"
+              [more]="historyList.more()"
+              [count]="historyList.rows().length"
+              [busy]="historyList.busy()"
+              [changed]="historyList.changed()"
+              (go)="historyList.load($event)"
+            />
             @for (h of history(); track $index) {
               <p>{{ stamp(h.at) }} · {{ h.actor }} · {{ h.state }}</p>
             }

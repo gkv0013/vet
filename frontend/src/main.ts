@@ -4,18 +4,7 @@ import { apiContract } from "./app/api-contract";
 import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { provideRouter, Routes, withInMemoryScrolling } from "@angular/router";
 import { AppComponent } from "./app/app.component";
-import { WhiteboardComponent } from "./app/clinical/whiteboard.component";
-import { RegistryComponent } from "./app/registry.component";
-import {
-  AttentionComponent,
-  FollowUpsComponent,
-  ShiftSummaryComponent,
-} from "./app/clinical/work-queues.component";
-import { ModulesComponent } from "./app/modules.component";
-import { AuditComponent, SettingsComponent } from "./app/workspace.component";
-
 import { TodayComponent } from "./app/today.component";
-import { ChartComponent } from "./app/chart.component";
 const routes: Routes = [
   {
     path: "masters",
@@ -33,16 +22,60 @@ const routes: Routes = [
       import("./app/work.component").then((m) => m.WorkComponent),
   },
   { path: "today", component: TodayComponent },
-  { path: "patient/:id", component: ChartComponent },
+  {
+    path: "patient/:id",
+    loadComponent: () =>
+      import("./app/chart.component").then((m) => m.ChartComponent),
+  },
   { path: "", redirectTo: "today", pathMatch: "full" },
-  { path: "whiteboard", component: WhiteboardComponent },
-  { path: "registry", component: RegistryComponent },
-  { path: "attention", component: AttentionComponent },
-  { path: "follow-ups", component: FollowUpsComponent },
-  { path: "shift", component: ShiftSummaryComponent },
-  { path: "modules", component: ModulesComponent },
-  { path: "audit", component: AuditComponent },
-  { path: "settings", component: SettingsComponent },
+  {
+    path: "whiteboard",
+    loadComponent: () =>
+      import("./app/clinical/whiteboard.component").then(
+        (m) => m.WhiteboardComponent,
+      ),
+  },
+  {
+    path: "registry",
+    loadComponent: () =>
+      import("./app/registry.component").then((m) => m.RegistryComponent),
+  },
+  {
+    path: "attention",
+    loadComponent: () =>
+      import("./app/clinical/work-queues.component").then(
+        (m) => m.AttentionComponent,
+      ),
+  },
+  {
+    path: "follow-ups",
+    loadComponent: () =>
+      import("./app/clinical/work-queues.component").then(
+        (m) => m.FollowUpsComponent,
+      ),
+  },
+  {
+    path: "shift",
+    loadComponent: () =>
+      import("./app/clinical/work-queues.component").then(
+        (m) => m.ShiftSummaryComponent,
+      ),
+  },
+  {
+    path: "modules",
+    loadComponent: () =>
+      import("./app/modules.component").then((m) => m.ModulesComponent),
+  },
+  {
+    path: "audit",
+    loadComponent: () =>
+      import("./app/workspace.component").then((m) => m.AuditComponent),
+  },
+  {
+    path: "settings",
+    loadComponent: () =>
+      import("./app/workspace.component").then((m) => m.SettingsComponent),
+  },
   { path: "**", redirectTo: "today" },
 ];
 bootstrapApplication(AppComponent, {

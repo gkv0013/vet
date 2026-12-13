@@ -2,6 +2,10 @@
 
 Veterinary Workspace uses Angular, Rust/Axum, Tokio, SQLx and PostgreSQL. **27 modules and 54 submodules** contain 60 registers, 10 original workflow pages, 26 master lists and 57 new operational pages. This evaluation build uses fictional records.
 
+## Verifying changes and recovering the demo
+
+Use [the release checklist](docs/RELEASE_CHECKS.md) for automated tests, operating limits, backup setup and a recovery drill. The app remains an evaluation build. Migrations 0014 and 0015 add clinical revision history and paged workspace queries. Read [the updated API contract](docs/API_CONTRACT.md) before integrating a client.
+
 ## API and validation update
 
 The Angular app uses [API version 2](docs/API_CONTRACT.md) and the [error code registry](docs/ERROR_CODES.md). Rebuild the API and web client together. Migration 0013 adds structured rule codes and field paths without rewriting earlier migrations or existing records. The launcher and older integrations can still use version 1. Verification commands and examples are in the API contract.

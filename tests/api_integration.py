@@ -114,6 +114,10 @@ class ApiClient:
     def request(self, method: str, path: str, body: Any = None, *,
                 csrf: bool = True, csrf_token: str | None = None,
                 key: str | None = None, timeout: int = 20, api_version: int | None = None) -> ApiResponse:
+        # The CI proxy limits each source to 60 requests per second. Pace the
+        # sequential suite while retaining the concurrent write tests.
+        if os.environ.get("VET_COMPOSE_CHECK")=="1":
+            time.sleep(0.022)
         headers = {"Accept": "application/json"}
         if api_version is not None:
             headers["X-API-Version"] = str(api_version)
@@ -616,6 +620,17 @@ class ApiIntegrationTests(unittest.TestCase):
         other = self.call("other_admin", "POST", "/api/owners", body, key=key)
         self.assertNotEqual(first["id"], other["id"])
 
+    def test_026_parallel_replay_commits_one_owner_and_one_audit_event(self) -> None:
+        key = str(uuid.uuid4())
+        data = {"name": self.new_name("retry")}
+        clients = [self.clients["admin"].clone() for _ in range(4)]
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            responses = list(pool.map(lambda c: c.request("POST", "/api/owners", data, key=key), clients))
+        self.assertTrue(all(x.status in (200,201) for x in responses))
+        self.assertEqual(len({x.body["id"] for x in responses}),1)
+        events = self.call("admin","GET","/api/audit?page=0&q="+responses[0].body["id"])
+        self.assertEqual(len(events["items"]),1)
+
     def test_030_result_lifecycle_requires_veterinary_review(self) -> None:
         admission = self.encounter()
         result = self.result(admission)
@@ -968,6 +983,32 @@ class ApiIntegrationTests(unittest.TestCase):
         self.assertEqual(event["actorId"],self.clients["vet"].user["id"])
         self.assertTrue(event["requestId"])
         self.assertEqual(event["requestId"],history[0]["requestId"])
+
+    def test_089_workspace_projection_and_bounded_parallel_reads(self) -> None:
+        for role in ("admin","vet","nurse","billing","inventory","reception"):
+            original = self.call(role,"GET","/api/work")
+            section = next(iter(original["forms"]))
+            page = self.call(role,"GET",f"/api/work?section={section}&page=0")
+            self.assertEqual(original["forms"],page["forms"])
+            self.assertLessEqual(len(page["rows"]),200)
+            self.assertNotIn("history",page)
+            if page["rows"]:
+                row_id = page["rows"][0]["id"]
+                events = self.call(role,"GET","/api/work/"+row_id+"/history?page=0")
+                self.assertTrue(all(x["id"]==row_id for x in events["items"]))
+        self.call("nurse","GET","/api/work?section=payroll&page=0",expected=403)
+        def read(idx: int) -> float:
+            client = self.clients[("admin","vet","nurse","other_admin")[idx%4]].clone()
+            start = time.monotonic()
+            response = client.request("GET","/api/whiteboard?page=0&size=25",api_version=2)
+            self.assertEqual(response.status,200)
+            self.assertLessEqual(len(response.body["data"]["patients"]),25)
+            return (time.monotonic()-start)*1000
+        time.sleep(2)
+        with ThreadPoolExecutor(max_workers=16) as pool:
+            timings = sorted(pool.map(read, range(64)))
+        print(f"Parallel read smoke test, 16 workers and 64 requests, p95 {timings[60]:.1f}ms, max {timings[-1]:.1f}ms")
+        time.sleep(1)
 
     def test_090_database_rls_with_restricted_connection(self) -> None:
         if os.environ.get("VET_COMPOSE_CHECK") == "1":
