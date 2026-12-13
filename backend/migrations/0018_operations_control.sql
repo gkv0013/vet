@@ -42,9 +42,10 @@ CREATE TABLE exchange_jobs(
  FOREIGN KEY(tenant_id,source_id) REFERENCES clinic_entries(tenant_id,id),
  FOREIGN KEY(tenant_id,actor) REFERENCES app_users(tenant_id,id)
 );
+CREATE INDEX exchange_source ON exchange_jobs(tenant_id,source_id,source_version) WHERE state<>'cancelled';
 CREATE UNIQUE INDEX one_submission ON exchange_jobs(tenant_id,kind,source_id,source_version) WHERE state<>'cancelled';
 CREATE UNIQUE INDEX exchange_external_ref ON exchange_jobs(tenant_id,kind,(result->>'reference')) WHERE result?'reference';
-CREATE INDEX exchange_pick ON exchange_jobs(tenant_id,available_at) WHERE state IN ('queued','working');
+CREATE INDEX exchange_pick ON exchange_jobs(tenant_id,kind,available_at,id) WHERE state IN ('queued','working','ready');
 CREATE INDEX exchange_list ON exchange_jobs(tenant_id,branch,created DESC,id);
 DO $$
 DECLARE tab text;
@@ -101,10 +102,9 @@ END $$;
 CREATE TRIGGER check_payment_split BEFORE INSERT ON clinic_entries FOR EACH ROW WHEN (NEW.kind='payment') EXECUTE FUNCTION desk_payment_guard();
 
 CREATE FUNCTION desk_price(t uuid,b uuid,lot_id uuid) RETURNS numeric LANGUAGE sql STABLE AS $$
- SELECT CASE WHEN l.currency=clinic_currency(t,b) THEN (l.detail->>'unitCost')::numeric
+ SELECT CASE WHEN l.currency=clinic_currency(t,b) THEN l.amount/nullif(l.quantity,0)
    ELSE (SELECT amount FROM desk_records d WHERE d.tenant_id=t AND d.branch=b AND d.kind='cost' AND d.source_id=l.id) END
- FROM (SELECT e.id,e.currency,e.detail||jsonb_build_object('unitCost',e.amount/nullif(e.quantity,0)) AS detail
-       FROM clinic_entries e WHERE e.tenant_id=t AND e.id=lot_id AND e.kind='lot') l
+ FROM clinic_entries l WHERE l.tenant_id=t AND l.id=lot_id AND l.kind='lot'
 $$;
 
 -- A received lot is valued at actual cost. Never relabel a foreign price in local currency.
@@ -213,6 +213,47 @@ CREATE FUNCTION desk_profile(t uuid,b uuid,d date) RETURNS jsonb LANGUAGE sql ST
  SELECT detail||jsonb_build_object('effective',business_day,'id',id) FROM desk_records
  WHERE tenant_id=t AND branch=b AND kind='profile' AND business_day<=d ORDER BY business_day DESC,created DESC,id LIMIT 1
 $$;
+-- UBL review copy only. Keep the captured decimal amounts and exclude owner and patient data.
+CREATE FUNCTION desk_invoice_xml(doc clinic_entries,profile jsonb,issue date) RETURNS text LANGUAGE sql STABLE AS $$
+ WITH invoice AS (
+   SELECT doc.currency AS cur, doc.detail AS data, doc.amount AS gross,
+     (doc.detail->>'taxTotal')::numeric AS tax, (doc.detail->>'paid')::numeric AS paid)
+ SELECT xmlelement(name "Invoice",
+  xmlattributes('urn:oasis:names:specification:ubl:schema:xsd:Invoice-2' AS "xmlns",
+   'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2' AS "xmlns:cbc",
+   'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2' AS "xmlns:cac"),
+  xmlelement(name "cbc:UBLVersionID",'2.1'),
+  xmlelement(name "cbc:ID",doc.label),xmlelement(name "cbc:UUID",doc.id),
+  xmlelement(name "cbc:IssueDate",issue),xmlelement(name "cbc:InvoiceTypeCode",'380'),
+  xmlelement(name "cbc:Note",'Fictional data. Internal review only.'),
+  xmlelement(name "cbc:DocumentCurrencyCode",cur),
+  xmlelement(name "cac:AccountingSupplierParty",xmlelement(name "cac:Party",
+   xmlelement(name "cac:PartyName",xmlelement(name "cbc:Name",profile->>'legalName')),
+   xmlelement(name "cac:PostalAddress",
+    xmlelement(name "cac:AddressLine",xmlelement(name "cbc:Line",profile->>'address')),
+    xmlelement(name "cac:Country",xmlelement(name "cbc:IdentificationCode",profile->>'market'))),
+   xmlelement(name "cac:PartyTaxScheme",xmlelement(name "cbc:CompanyID",profile->>'taxId'),
+    xmlelement(name "cac:TaxScheme",xmlelement(name "cbc:ID",CASE WHEN profile->>'market'='IN' THEN 'GST' ELSE 'VAT' END))))),
+  xmlelement(name "cac:AccountingCustomerParty",xmlelement(name "cac:Party",
+    xmlelement(name "cac:PartyName",xmlelement(name "cbc:Name",'Fictional customer')))),
+  xmlelement(name "cac:TaxTotal",xmlelement(name "cbc:TaxAmount",xmlattributes(cur AS "currencyID"),tax)),
+  xmlelement(name "cac:LegalMonetaryTotal",
+   xmlelement(name "cbc:LineExtensionAmount",xmlattributes(cur AS "currencyID"),gross-tax),
+   xmlelement(name "cbc:TaxExclusiveAmount",xmlattributes(cur AS "currencyID"),gross-tax),
+   xmlelement(name "cbc:TaxInclusiveAmount",xmlattributes(cur AS "currencyID"),gross),
+   xmlelement(name "cbc:PrepaidAmount",xmlattributes(cur AS "currencyID"),paid),
+   xmlelement(name "cbc:PayableAmount",xmlattributes(cur AS "currencyID"),gross-paid)),
+  (SELECT xmlagg(xmlelement(name "cac:InvoiceLine",
+    xmlelement(name "cbc:ID",pos),xmlelement(name "cbc:InvoicedQuantity",xmlattributes('C62' AS "unitCode"),line->>'qty'),
+    xmlelement(name "cbc:LineExtensionAmount",xmlattributes(cur AS "currencyID"),line->>'net'),
+    xmlelement(name "cac:TaxTotal",xmlelement(name "cbc:TaxAmount",xmlattributes(cur AS "currencyID"),line->>'tax')),
+    xmlelement(name "cac:Item",xmlelement(name "cbc:Name",line->>'name')),
+    xmlelement(name "cac:Price",xmlelement(name "cbc:PriceAmount",xmlattributes(cur AS "currencyID"),
+     round((line->>'net')::numeric/(line->>'qty')::numeric,6)))) ORDER BY pos)
+    FROM jsonb_array_elements(data->'lines') WITH ORDINALITY AS lines(line,pos)))::text
+ FROM invoice
+$$;
+
 CREATE FUNCTION desk_documents(t uuid,b uuid,who uuid,cmd jsonb) RETURNS jsonb LANGUAGE plpgsql AS $$
 DECLARE
  role_name text:=desk_guard(t,b,who); market text:=desk_country(t,b); zone text:=desk_zone(t,b);
@@ -241,6 +282,13 @@ BEGIN
      'Reload this document.','P4009','VERSION_CONFLICT','version');
    d:=(document.created AT TIME ZONE zone)::date;
    PERFORM clinic_require(desk_profile(t,b,d) IS NOT NULL,'Set up this branch first.','P4009','PROFILE_REQUIRED','branch');
+   IF action='invoiceXml' THEN
+     PERFORM clinic_require(document.kind='invoice' AND role_name IN ('admin','billing'),'Select a billing document.','P4003','FORBIDDEN');
+     SELECT detail->'profile' INTO payload FROM desk_records WHERE tenant_id=t AND branch=b AND source_id=document.id
+       AND kind='review' AND detail->>'version'=document.version::text;
+     PERFORM clinic_require(FOUND,'Review this invoice version first.','P4009','REVIEW_MISSING','id');
+     RETURN jsonb_build_object('id',document.id,'xml',desk_invoice_xml(document,payload,d));
+   END IF;
    IF document.kind='prescription' THEN
      PERFORM clinic_require(role_name='vet' AND document.provider=who AND document.state IN ('authorised','partial','filled'),'Prescriber review required.','P4003','FORBIDDEN');
      PERFORM clinic_require(cmd->>'route'='Prescriber' AND length(btrim(document.detail->>'route'))>0 AND length(btrim(document.detail->>'frequency'))>0
@@ -325,7 +373,7 @@ BEGIN
        WHEN 'earnings' THEN jsonb_build_object('invoice',i.label)
        WHEN 'documents' THEN jsonb_build_object('review',report.detail->>'reference','route',report.detail->>'route','reviewer',reviewer.name,
          'profile',coalesce(report.detail->'profile',desk_profile(t,b,(e.created AT TIME ZONE zone)::date)),'tax',e.detail->>'taxTotal',
-         'validUntil',e.detail->>'through','lines',(SELECT jsonb_agg(line-ARRAY['commission','rule','basis']) FROM jsonb_array_elements(e.detail->'lines') line),
+         'validUntil',e.detail->>'through','administration',e.detail->>'route','frequency',e.detail->>'frequency','licence',report.detail->>'licence','lines',(SELECT jsonb_agg(line-ARRAY['commission','rule','basis']) FROM jsonb_array_elements(e.detail->'lines') line),
          'note',report.detail->>'note')
        ELSE jsonb_build_object('channel',e.detail->>'method','due',e.starts) END
    FROM clinic_entries e
@@ -337,6 +385,7 @@ BEGIN
    LEFT JOIN desk_records report ON report.tenant_id=t AND report.source_id=e.id AND report.kind='review' AND report.detail->>'version'=e.version::text
    LEFT JOIN app_users reviewer ON reviewer.tenant_id=t AND reviewer.id=report.actor
    WHERE e.tenant_id=t AND e.branch=b AND strpos(lower(concat_ws(' ',e.label,u.name,m.name,i.label)),search)>0
+   AND (section<>'sources' OR NOT EXISTS (SELECT FROM exchange_jobs j WHERE j.tenant_id=t AND j.source_id=e.id AND j.source_version=e.version AND j.state<>'cancelled'))
    AND (section='rates' OR (e.created>=floor_at AND e.created<ceil_at))
    AND CASE section
       WHEN 'earnings' THEN e.kind='earning'

@@ -2,6 +2,23 @@
 
 The code identifies a condition independent of the display language. The HTTP status is authoritative. The Angular client retains the request ID for support. Error responses never contain a saved entity. The codes below are for version 2.
 
+## Operations and access
+
+| Code | Recovery |
+| --- | --- |
+| FACTOR_NOT_CONFIGURED, SSO_DISABLED | Ask the site operator to configure the matching provider or key. |
+| FACTOR_EXPIRED, FACTOR_REQUIRED | Restart expired setup or enter a fresh authenticator code. |
+| INVALID_PASSWORD, INVALID_EMAIL, INVALID_BRANCH, ACCOUNT_CHANGED | Verify staff details or refresh the staff page. |
+| BRANCH_FORBIDDEN, ACTION_FORBIDDEN | Use the assigned branch and permitted action. |
+| PAYER_BALANCE_EXCEEDED, ALLOCATION_INVALID, PAYMENT_METHOD_INVALID, NO_OWNER_BALANCE | Refresh balances and verify receipts for both payers. |
+| LOT_COST_REQUIRED, LOT_ALREADY_VALUED | Review the receiving branch and its recorded unit cost. |
+| PERIOD_CLOSED, INVALID_DATE_RANGE | Select an open date or shorten the range. |
+| PROFILE_REQUIRED, PROFILE_INCOMPLETE, PROFILE_DATE_CONFLICT, REGISTRATION_FORMAT, MARKET_UNSUPPORTED | Verify the branch, registration format and effective date. |
+| REVIEW_MISSING, REVIEW_REQUIRED, ALREADY_REVIEWED, FILING_ROUTE_INVALID, INVALID_IRN, PRESCRIPTION_REVIEW_REQUIRED | Check the exact document version, route and external evidence. |
+| EXCHANGE_EXISTS, SOURCE_CHANGED, LEASE_EXPIRED | Inspect the current source and job before continuing. |
+| INVALID_RESOURCE, RESOURCE_ID_INVALID, REPORT_MISMATCH, CLAIM_MISMATCH | Verify response format, uniqueness, patient and original resource. |
+| INVALID_PROVIDER_RECEIPT, CHECKOUT_MISMATCH, INVALID_CHECKOUT | Reconcile the test provider response. Never book a test payment. |
+
 ## Hospital workflows
 
 | HTTP | Code | Recovery |

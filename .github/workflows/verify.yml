@@ -41,10 +41,22 @@ jobs:
       - uses: actions/checkout@v4
       - name: Generate isolated local demo secrets
         run: python scripts/configure_demo.py --quiet
+      - name: Check adapter contracts and profiles
+        run: |
+          python -m unittest discover -s tests -p test_sandbox.py
+          docker compose --profile '*' config --quiet
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends restic
       - name: Build and start isolated stack
         run: docker compose up --build -d
       - name: Exercise real API
-        run: python scripts/run_api_tests.py --wait 180
+        run: python scripts/run_api_tests.py --wait 180 --desk-load-seconds 15
+      - name: Verify optional containers without provider connections
+        run: |
+          docker compose --profile identity --profile sandbox build identity sandbox
+          docker compose run --rm --no-deps sandbox python -c 'import sandbox'
+          docker compose run --rm --no-deps identity python -c 'import os, secrets; os.environ.update(OIDC_ISSUER="https://issuer.example", PUBLIC_ORIGIN="https://clinic.example", OIDC_TENANT="demo", OIDC_CLIENT_ID="example", OIDC_CLIENT_SECRET="example", VET_SSO_KEY=secrets.token_hex(32), OIDC_STATE_KEY=secrets.token_hex(32)); import identity; assert identity.app.test_client().get("/connect/callback").status_code == 403'
+          docker compose run --rm --no-deps --entrypoint /bin/promtool monitor check config /etc/prometheus/prometheus.yml
       - name: Install browser test runtime
         run: |
           python -m pip install -r tests/requirements.txt

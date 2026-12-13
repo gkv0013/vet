@@ -4,6 +4,10 @@
 
 This catalog contains **60 modules, 607 tailored fields and 12 functional groups**, mapped to every **F01–F50** workflow in the Global Veterinary App Blueprint. It is a coverage and implementation contract, not a statement that all listed workflows are clinically validated or production complete.
 
+## Operations desk
+
+Migration 0018 adds a separate permission-aware [operations desk](OPERATIONS_DESK.md) at `/desk`. It uses existing invoices, tariffs, commissions, lots and signed clinical workflows. It supports split receipts, costing, trial balance, cash counts, country review evidence, staff provisioning and isolated test exchanges. The 60 documentation registers retain their original meaning. A stored evidence reference or successful offline exchange does not demonstrate provider acceptance.
+
 ## Hospital workflows
 
 [Phase 2](PHASE_2.md) adds owner booking for existing animals, consent-based reminder queues, structured consultation notes with signed addenda, specimen recollection, report communication, reviewed prescription fulfilment, visit-linked admissions and an inpatient observation history. Visit diagnostics remain in Continuing care after departure until resolved. Historical register entries and standalone ward orders remain independent.

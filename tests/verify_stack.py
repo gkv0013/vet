@@ -1,5 +1,9 @@
 """Extra verification for the disposable CI Compose project. No host DB port required."""
 import os
+import secrets
+import sys
+import tempfile
+import hashlib
 import re
 import subprocess
 import time
@@ -77,9 +81,24 @@ def replace_api():
     print("API replacement verified through the original proxy", flush=True)
 
 
+def encrypted_drill():
+    with tempfile.TemporaryDirectory() as temp:
+        work = Path(temp)
+        key = work / "key"
+        key.write_bytes(secrets.token_hex(32).encode())
+        key.chmod(0o600)
+        env = dict(os.environ, RESTIC_REPOSITORY=str(work / "repository"), RESTIC_PASSWORD_FILE=str(key))
+        archive = work / "sample.dump"
+        archive.write_bytes(database('pg_dump -Fc --no-password -U "$POSTGRES_USER" "$POSTGRES_DB"'))
+        archive.with_suffix(".dump.sha256").write_text(hashlib.sha256(archive.read_bytes()).hexdigest())
+        subprocess.run(["restic", "init"], check=True, env=env)
+        subprocess.run([sys.executable, str(ROOT / "scripts/archive.py"), str(archive)], check=True, env=env)
+
+
 def drill():
     if os.environ.get("GITHUB_ACTIONS") != "true":
         raise RuntimeError("Restart and restore checks are restricted to the disposable CI stack.")
+    encrypted_drill()
     destination = "verify_" + uuid.uuid4().hex
     database('createdb -U "$POSTGRES_USER" "$1"', destination)
     try:

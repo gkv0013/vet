@@ -138,6 +138,48 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  sandbox:
+    profiles: ["sandbox"]
+    build:
+      context: .
+      dockerfile: infra/Dockerfile.bridge
+      target: sandbox
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      VET_BRIDGE_KEY: ${VET_BRIDGE_KEY:-}
+      TEST_TENANT: ${TEST_TENANT:-}
+      STRIPE_TEST_KEY: ${STRIPE_TEST_KEY:-}
+      TEST_RETURN_URL: ${TEST_RETURN_URL:-}
+      META_TEST_APPROVED: ${META_TEST_APPROVED:-}
+      META_VERSION: ${META_VERSION:-}
+      META_TEST_PHONE_ID: ${META_TEST_PHONE_ID:-}
+      META_TEST_TOKEN: ${META_TEST_TOKEN:-}
+      META_TEST_TO: ${META_TEST_TO:-}
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+
+  identity:
+    profiles: ["identity"]
+    build:
+      context: .
+      dockerfile: infra/Dockerfile.bridge
+      target: identity
+    environment:
+      VET_SSO_KEY: ${VET_SSO_KEY:-}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
+      OIDC_TENANT: ${OIDC_TENANT:-}
+      OIDC_STATE_KEY: ${OIDC_STATE_KEY:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+
   monitor:
     profiles: ["monitoring"]
     image: prom/prometheus:v3.5.0

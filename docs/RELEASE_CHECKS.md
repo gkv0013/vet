@@ -20,6 +20,12 @@ The backup service is opt-in. Use a private, writable `backups` directory mounte
 
 For recovery, verify the checksum before restoring. Prepare an empty isolated PostgreSQL 17 database with the same owner and runtime roles as the source. Use `pg_restore --single-transaction --exit-on-error --dbname=<empty_recovery_database> <verified_archive>`. Check policy counts, tenant separation under the restricted role, signed history, audit rows, patient counts and application readiness. Compare against the source and record elapsed time and the latest recoverable event. Never overwrite a live clinic during a drill.
 
+## Operations acceptance
+
+Run `python -m unittest discover -s tests -p test_sandbox.py` without credentials. The disposable workflow also checks the optional images, Prometheus rules, isolated encrypted archive restore and the branch desk in Chromium. The synthetic database cases include four registration profiles, ledger balance, a reviewed UBL export, duplicate and stale exchanges, the unsigned diagnostic review and claim submission.
+
+The 15-second desk sample reads six projections at up to 40 requests per second. It captures p95, p99, database deadlock delta, process memory and a query plan. Repeat with `python scripts/run_api_tests.py --desk-load-seconds 1800` on the default disposable local demo only. This command writes test fixtures. Compare several runs at representative data volumes. A short run cannot establish capacity or the absence of memory leaks.
+
 ## Before clinical deployment
 
 Set approved retention, encrypted off-host storage, independent access controls, alert routing and recovery targets. Test restoration from that off-host copy. Agree on expected peak concurrency and acceptable tail latency. Exercise sustained multi-clinic traffic, overload and recovery in staging, including simultaneous same-slot bookings, interrupted saves and long browser sessions. Record error rates, p95 and p99 latency, deadlocks, memory growth and pool waits. Validate the role matrix and signed-record workflows with the clinic. Production traffic, alert delivery and external disaster recovery require evidence from that environment.

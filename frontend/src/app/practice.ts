@@ -186,7 +186,7 @@ export class Practice {
     this.catalogRequest = undefined;
     this.menuError.set("");
     this.error.set("");
-    if (!this.api.session()) return;
+    if (!this.api.session() || this.api.session()?.user.deskBranch) return;
     void this.loadCatalog().catch(() => {
       /* The navigation displays the retry option. */
     });

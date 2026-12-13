@@ -357,13 +357,16 @@
           }
           <p>
             {{ selected.kind }} · {{ date(selected.at) }}
-            {{ selected.provider }} {{ selected.validUntil }}
+            {{ selected.provider }} {{ selected.administration }}
+            {{ selected.frequency }} {{ selected.validUntil }}
+            {{ selected.licence }}
           </p>
           @for (line of selected.lines; track $index) {
             <div>
               {{ line.name }} · {{ line.qty }} × {{ money(line.price) }} ·
               {{ t("Discount", "خصم") }} {{ money(line.discount) }} ·
-              {{ t("Tax", "ضريبة") }} {{ line.tax }}% · {{ money(line.total) }}
+              {{ t("Tax", "ضريبة") }} {{ money(line.tax) }} ·
+              {{ money(line.total) }}
             </div>
           }
           @if (selected.amount != null) {
@@ -571,6 +574,16 @@
                 pattern="[0-9]+([.][0-9]+)?"
                 [(ngModel)]="form.opening"
             /></label>
+          }
+          @case ("invoiceXml") {
+            <p>
+              {{
+                t(
+                  "Download an unsigned UBL 2.1 review copy with a fictional customer. This does not submit a filing.",
+                  "تنزيل نسخة مراجعة غير موقعة لعميل افتراضي دون تقديم رسمي."
+                )
+              }}
+            </p>
           }
           @case ("import") {
             <label

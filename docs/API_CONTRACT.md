@@ -1,8 +1,25 @@
 # Veterinary Workspace API contract
 
+## Branch operations and staff access
+
+Migration 0018 adds the following endpoints. Use the existing version 2 envelope. The authenticated access and desk commands require a UUID Idempotency-Key and session CSRF token. Use a new key for a changed intent. Auth endpoints have their own single-use codes. Keep them out of logs, URLs and persistent client storage.
+
+| Route | Contract |
+| --- | --- |
+| GET /api/auth/methods | Returns the SSO enabled flag. |
+| POST /api/auth/activate | One-time staff invitation `code` and new `password` of 12–128 characters. Then sign in normally. |
+| POST /api/auth/factor | With CSRF, `begin` requires the current password. Confirm the returned key within ten minutes using `action=confirm` and a six-digit string `otp`. Other sessions are revoked on confirmation. |
+| GET /api/access | Admin only. Request page, size and q for a staff page with versions and active session counts. |
+| POST /api/access | Admin uses `action=invite` with name, email, role and optional branch ID or OIDC subject. Other actions use id and version. Invitation codes are returned once and excluded from replay. |
+| GET /api/desk | Requires section. Optional branch, from, through, q, page and size. Size defaults to 25, maximum 100. Dates use the branch time zone and include both endpoints. Default 30 days, maximum 366. Returns items, more, page, size, revision, branch context, optional profile and summary. |
+| POST /api/desk | Requires branch, action and current id/version except for profile and close. Submit money as decimal strings. See [action details](OPERATIONS_DESK.md). |
+| GET /api/operations | Administrator request, connection and internal queue counters. |
+
+Internal endpoints are blocked by the web proxy. API services expose `/api/internal/metrics` to the private monitoring network. The sandbox worker and identity service each use independent bearer secrets for `/api/internal/exchange` and `/api/auth/federated`. Never publish the API port directly.
+
 ## Hospital workflows
 
-Rebuild the API, worker and web client together through migration 0017. Use the version 2 envelope described below. Authenticated writes require the session CSRF token and a fresh UUID Idempotency-Key for each new command. Retry the same command with the original key.
+Rebuild the API, worker and web client together through migration 0018. Use the version 2 envelope described below. Authenticated writes require the session CSRF token and a fresh UUID Idempotency-Key for each new command. Retry the same command with the original key.
 
 | Endpoint | Request and response |
 | --- | --- |
@@ -113,7 +130,7 @@ Every request uses the authenticated clinic. The API obtains the time zone and c
 
 ## Authentication
 
-- `POST /api/auth/login` body `{tenantCode,email,password}` -> `{user,tenant,csrfToken}` and HttpOnly session cookie. Passwords are Argon2 hashes, sessions are server-side. Login is rate limited. Login credentials are development seed data only when DEMO_MODE=true.
+- `POST /api/auth/login` body `{tenantCode,email,password,otp?}` -> `{user,tenant,csrfToken}` and HttpOnly session cookie. Passwords are Argon2 hashes, sessions are server-side. Login is rate limited. Login credentials are development seed data only when DEMO_MODE=true.
 - `GET /api/auth/me` -> same shape, or 401.
 - `POST /api/auth/logout` with X-CSRF-Token -> 204.
 - `user`: `{id,name,email,role}`; role admin|vet|nurse|reception|billing|inventory.

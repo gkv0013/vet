@@ -37,6 +37,8 @@ BEGIN
  BEGIN PERFORM desk_finance(t,t,a,cmd); RAISE EXCEPTION 'Day closed twice'; EXCEPTION WHEN SQLSTATE 'P4009' THEN NULL; END;
  PERFORM desk_documents(t,t,a,jsonb_build_object('action','profile','taxId','32AAAAA1234A1Z5','day',d,'locale','en','legalName','Example','address','Demo only'));
  PERFORM desk_documents(t,t,a,jsonb_build_object('action','review','id',bill,'version',4,'route','GST review','reference','demo','note','Fictional'));
+ v:=desk_documents(t,t,a,jsonb_build_object('action','invoiceXml','id',bill,'version',4));
+ ASSERT xml_is_well_formed_document(v->>'xml') AND v->>'xml' LIKE '%<cbc:PayableAmount currencyID="INR">90%';
  job:=desk_exchange(t,t,a,jsonb_build_object('action','queue','id',bill,'version',4));
  v:=desk_broker(t,'{"action":"take","kind":"payment"}');
  ASSERT (v->>'amountMinor')::bigint=9000;
@@ -58,6 +60,37 @@ BEGIN
  BEGIN PERFORM desk_exchange(t,t,vet,jsonb_set(cmd,'{resource,subject,reference}','"Patient/wrong"'));RAISE EXCEPTION 'Wrong patient';EXCEPTION WHEN SQLSTATE 'P4000' THEN NULL;END;
  PERFORM desk_exchange(t,t,vet,cmd);
  ASSERT EXISTS(SELECT FROM clinic_entries WHERE kind='result' AND state='review' AND ref=x);
+ PERFORM set_config('app.actor_id',a::text,true);
+ x:=pg_temp.add_item('claim',jsonb_build_object('ref',bill,'name','Example Claim','amount',12));
+ PERFORM pg_temp.advance(x,'authorised');
+ job:=desk_exchange(t,t,a,jsonb_build_object('action','queue','id',x,'version',2));
+ cmd:=jsonb_build_object('action','export','id',job->>'id','version',1);
+ v:=desk_exchange(t,t,a,cmd)->'resource';
+ ASSERT v->>'resourceType'='Claim' AND v#>>'{patient,reference}'='Patient/'||pet::text;
+ cmd:=cmd||jsonb_build_object('action','import','resource',jsonb_build_object(
+  'resourceType','ClaimResponse','id','example-02','status','active','use','claim','outcome','complete','patient',v->'patient',
+  'type',v->'type','created',now(),'insurer',jsonb_build_object('reference','Organization/example'),
+  'request',jsonb_build_object('reference','Claim/'||x::text)));
+ PERFORM desk_exchange(t,t,a,cmd);
+ ASSERT EXISTS(SELECT FROM clinic_entries WHERE id=x AND state='submitted');
+ x:=pg_temp.add_item('message',jsonb_build_object('branch',t,'patient',pet,'start',now()+interval '1 hour','method','WhatsApp',
+   'authority','Permission','name','Demo test','body','Example'));
+ PERFORM desk_exchange(t,t,a,jsonb_build_object('action','queue','id',x,'version',1));
+ ASSERT desk_broker(t,'{"action":"take","kind":"whatsapp"}')='{}'::jsonb;
+ UPDATE exchange_jobs SET available_at=now() WHERE source_id=x;
+ v:=desk_broker(t,'{"action":"take","kind":"whatsapp"}');
+ ASSERT v->>'kind'='whatsapp' AND NOT v?'patient' AND NOT v?'body';
+ PERFORM desk_broker(t,v||'{"action":"accepted","reference":"wamid.example"}');
+ ASSERT EXISTS(SELECT FROM clinic_entries WHERE id=x AND state='queued');
+ x:=pg_temp.add_item('branch','{"name":"Dubai test","country":"AE","currency":"AED","language":"Bilingual"}');
+ FOR e IN SELECT * FROM clinic_entries WHERE kind='branch' AND currency IN ('GBP','AED','SAR') LOOP
+    q:=CASE e.currency WHEN 'SAR' THEN '300000000000003' WHEN 'AED' THEN '100000000000003' ELSE 'GB123456789' END;
+    cmd:=jsonb_build_object('action','profile','taxId',q,'day',d,'locale',CASE WHEN e.currency='GBP' THEN 'en' ELSE 'ar' END,'legalName','Demo','address','Example only');
+    BEGIN PERFORM desk_documents(t,e.id,a,cmd||'{"taxId":"x"}');RAISE EXCEPTION 'Invalid registration';EXCEPTION WHEN SQLSTATE 'P4000' THEN NULL; END;
+    PERFORM desk_documents(t,e.id,a,cmd);
+    ASSERT desk_profile(t,e.id,d)->>'taxId'=q AND desk_profile(t,e.id,d-1) IS NULL;
+ END LOOP;
+ ASSERT (SELECT count(DISTINCT detail->>'market') FROM desk_records WHERE kind='profile')=4;
  PERFORM set_config('app.tenant_id','22222222-2222-4222-8222-222222222222',true);
  ASSERT NOT EXISTS(SELECT FROM desk_records) AND NOT EXISTS(SELECT FROM exchange_jobs);
  RAISE NOTICE 'Verified desk postings, currency boundaries, review, checkout, diagnostic exchange and isolation.';

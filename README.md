@@ -2,6 +2,12 @@
 
 Veterinary Workspace uses Angular, Rust/Axum, Tokio, SQLx and PostgreSQL. **27 modules and 54 submodules** contain 60 registers, 10 original workflow pages, 26 master lists and 57 new operational pages. This evaluation build uses fictional records.
 
+## Operations, access and international evaluation
+
+Open **Operations desk** from the sidebar, or go to [the local desk](http://localhost:8080/desk). The desk includes staff access, MFA, receivables, tariffs, commissions, stock valuation, cash close, trial balances, country reviews and exchange jobs. Each role sees its permitted sections. The Arabic toggle applies to the desk. Existing clinic workflows are still available under their original modules.
+
+Rebuild the stack together for migration 0018. Read the [setup and acceptance guide](docs/OPERATIONS_DESK.md) before enabling optional services. The default installation never submits data to providers or authorities. Continue to use fictional records.
+
 ## Phase 2 hospital workflows
 
 Start on **Today**, check in the patient and choose **Open visit**. From the same visit you can revise a consultation, request tests, review reports, authorise a prescription and admit the animal. Open **Observations** in the inpatient record to chart measurements. For owner booking, issue a private code from the patient chart.
@@ -24,7 +30,7 @@ Run **Start-Veterinary.cmd** to rebuild the web and API containers and apply mig
 - [Base tariffs](http://localhost:8080/masters/tariffs) → [Price rules](http://localhost:8080/work/rate) → [Estimates and invoices](http://localhost:8080/work/invoice)
 - [Commission rules](http://localhost:8080/work/rule) → [Earnings](http://localhost:8080/work/earning) → [Journal](http://localhost:8080/work/journal)
 
-Use the [operations guide](docs/OPERATIONS.md) for setup, every new page, regional pricing and verification limits. Existing registers retain their documentation purpose. Only explicit workflow actions issue internal invoices, post selected journal entries and move stock. External settlement, messaging, insurance, laboratory and statutory integrations require separate work. Use fictional records only.
+Use the [operations guide](docs/OPERATIONS.md) for setup, every new page, regional pricing and verification limits. Existing registers retain their documentation purpose. Only explicit workflow actions issue internal invoices, post selected journal entries and move stock. The optional sandbox bridge and file exchanges require explicit setup and provider acceptance. Use fictional records only.
 
 ## Set up a clinic
 
@@ -105,7 +111,7 @@ Choose clinic code **`demo`** for the India-configured demonstration or **`demo2
 | `billing@demo.vet` | Billing | Finance registers |
 | `inventory@demo.vet` | Inventory | Stock and purchasing registers |
 
-Administrator access does not confer clinical authority. The local release uses password sessions; production OIDC/SSO, MFA, account provisioning and professional credential verification are separate rollout work.
+Administrator access does not confer clinical authority. Use Staff access to invite users and My security to enrol an authenticator. The optional OIDC broker requires a configured provider and verified MFA. Professional credentials require separate verification.
 
 Do not regenerate `.env` while retaining an existing database volume: changing the file does not automatically rotate database or seeded account passwords. Back up and migrate credentials deliberately. Do not use `docker compose down -v` with records you intend to keep; it removes the database volume.
 
@@ -215,6 +221,6 @@ This writes a PostgreSQL custom-format dump and SHA-256 checksum under the priva
 
 ## Release boundaries
 
-The following remain explicit delivery work: clinician usability/clinical validation; reviewed translations; production accounts/SSO/MFA; a full owner account portal, credentialed electronic signatures and external prescribing networks, fiscal/financial/stock ledgers; real provider/device integrations; branch-level permissions beyond tenant isolation; country-specific review; high-load and multi-region testing; accessible-use review with representative users; and operational monitoring/recovery targets.
+Before rollout, validate clinical usability, professional credentials, translations, regulatory workflows, ledger reconciliation, external providers and devices. Branch-specific roles currently cover the operations desk for billing and inventory. Other staff access is clinic-wide. The full owner portal, external prescribing, electronic signatures, multi-region capacity, representative accessibility testing and independent recovery drills remain open.
 
 Current list and occurrence limits are documented in the test report. This is a first executable foundation, with a broad module map and tested core flows, rather than evidence that every listed specialist operation has been implemented to production depth.

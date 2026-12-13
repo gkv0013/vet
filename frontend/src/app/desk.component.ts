@@ -54,6 +54,9 @@ interface Entry extends Partial<Branch> {
   route?: string;
   tax?: string;
   validUntil?: string;
+  administration?: string;
+  frequency?: string;
+  licence?: string;
   lines?: {
     name: string;
     qty: string;
@@ -122,6 +125,7 @@ const commands: Record<string, [string, string]> = {
   close: ["Close day", "إقفال اليوم"],
   profile: ["New tax profile", "ملف ضريبي جديد"],
   review: ["Record evidence", "تسجيل الإثبات"],
+  invoiceXml: ["UBL review XML", "نسخة مراجعة UBL"],
   view: ["Preview", "عرض"],
   queue: ["Queue", "إضافة للطابور"],
   export: ["Export FHIR", "تصدير FHIR"],
@@ -317,7 +321,11 @@ export class DeskComponent {
       case "stock":
         return row.unit == null ? ["cost"] : [];
       case "documents":
-        return row.review || !row.profile ? ["view"] : ["view", "review"];
+        return row.review && row.kind === "invoice"
+          ? ["view", "invoiceXml"]
+          : row.review || !row.profile
+            ? ["view"]
+            : ["view", "review"];
       case "sources":
         return ["queue"];
       case "jobs":
@@ -401,6 +409,7 @@ export class DeskComponent {
         body["resource"] = JSON.parse(this.form["resource"]);
       const result = await this.api.post<{
         resource?: unknown;
+        xml?: string;
         secret?: string;
         code?: string;
       }>(
@@ -419,6 +428,7 @@ export class DeskComponent {
       }
       if (action === "confirm") this.enrolled.set(true);
       if (result.resource) this.download(result.resource);
+      if (result.xml) this.download(result.xml);
       this.action.set("");
       this.invite.set(result.code || "");
       this.success.set(
@@ -440,11 +450,14 @@ export class DeskComponent {
     }
   }
   download(data: unknown) {
+    const xml = typeof data === "string";
     const link = document.createElement("a");
     link.href = URL.createObjectURL(
-      new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
+      new Blob([xml ? data : JSON.stringify(data, null, 2)], {
+        type: xml ? "application/xml" : "application/json",
+      }),
     );
-    link.download = "review-" + this.selected.id + ".json";
+    link.download = "review-" + this.selected.id + (xml ? ".xml" : ".json");
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 5000);
   }

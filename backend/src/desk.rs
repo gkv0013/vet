@@ -147,6 +147,7 @@ fn validate(body: &Value) -> ApiResult<&'static str> {
             &["day", "locale", "taxId", "legalName", "address"],
         ),
         "review" => ("documents", &["reference", "route", "licence", "note"]),
+        "invoiceXml" => ("documents", &[]),
         "queue" | "export" | "cancel" | "retry" => ("exchange", &[]),
         "import" => ("exchange", &["resource", "priority"]),
         _ => {

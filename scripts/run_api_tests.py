@@ -12,6 +12,7 @@ import urllib.request
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--base-url', default='http://127.0.0.1:8080')
 parser.add_argument('--env-file', type=Path, default=Path(__file__).resolve().parents[1] / '.env')
+parser.add_argument('--desk-load-seconds', type=int, default=0, help="Local demo only. Set to 5 through 7200 seconds.")
 parser.add_argument('--wait', type=int, default=30)
 args = parser.parse_args()
 env = os.environ.copy()
@@ -36,5 +37,10 @@ ci_stack = env.get('GITHUB_ACTIONS') == 'true' and args.base_url.rstrip('/') == 
 if ci_stack:
     env['VET_COMPOSE_CHECK'] = '1'
 subprocess.run([sys.executable, str(root / 'tests' / 'api_integration.py')], env=env, cwd=root, check=True)
+if args.desk_load_seconds:
+    if args.base_url.rstrip('/') != 'http://127.0.0.1:8080':
+        sys.exit('Run the desk sampler only on the disposable default demo.')
+    subprocess.run([sys.executable, str(root / 'tests' / 'desk_load.py'), '--seconds',
+                    str(args.desk_load_seconds)], env=env, cwd=root, check=True)
 if ci_stack:
     subprocess.run([sys.executable, str(root / 'tests' / 'verify_stack.py')], env=env, cwd=root, check=True)
