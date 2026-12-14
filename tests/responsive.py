@@ -12,6 +12,14 @@ def check_widths(page, name, failures=None):
           for (const el of [root, modal, modal?.querySelector('.dialog-body')]) {
             if (el && el.scrollWidth > el.clientWidth + 1) issues.push(el.tagName+' overflow '+(el.scrollWidth-el.clientWidth));
           }
+          for(const card of document.querySelectorAll('.attention-item')) {
+            const b = card.getBoundingClientRect();
+            if(b.left < -1 || b.right > root.clientWidth+1 || card.scrollWidth > card.clientWidth+1)
+              issues.push('patient card overflow');
+            const action = card.querySelector(':scope > button');
+            if(action && root.clientWidth <= 540 && action.getBoundingClientRect().height < 44)
+              issues.push('small patient card action');
+          }
           const scope = modal || document.querySelector('.page-content') || document;
           for (const el of scope.querySelectorAll('input:not([type=hidden]),select,textarea,button')) {
             const r = el.getBoundingClientRect();

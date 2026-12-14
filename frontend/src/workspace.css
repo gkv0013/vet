@@ -2891,3 +2891,69 @@ vet-shift-summary .stat:nth-child(4) {
 @media (forced-colors: active) {
  :is(button,a)[aria-pressed="true"], a[aria-current="page"] {outline:2px solid Highlight;outline-offset:-3px}
 }
+
+/* A long ward, task or result must wrap inside its own card. Grid's implicit
+   auto minimum otherwise makes the whole page wider than the phone. */
+vet-attention,
+vet-follow-ups {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.attention-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+.attention-item,
+.attention-item > div,
+.attention-item .row > *,
+.attention-item .reason-list > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.attention-item :is(.pill, .link-button, .muted) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media screen and (max-width: 540px) {
+  .attention-list .attention-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 14px;
+  }
+  .attention-item .row {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 6px 10px;
+  }
+  .attention-item .row v-pet {
+    width: 40px;
+    height: 40px;
+  }
+  .attention-item .row .link-button {
+    min-height: 44px;
+    width: 100%;
+  }
+  .attention-item .row > span {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  .attention-item .reason-list .pill {
+    font-size: 12px;
+    text-align: start;
+  }
+  .attention-item a.pill,
+  .attention-item > .button {
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .attention-item > div > :is(.reason-list, p) {
+    margin-inline-start: 0;
+  }
+  vet-attention .check-label {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
