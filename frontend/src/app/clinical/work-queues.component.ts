@@ -385,7 +385,7 @@ export class FollowUpsComponent {
             <strong>{{ 'Handover:' | tr }}</strong>
             {{ p.handover
                 ? p.handover.fromStaff +
-                  " → " +
+                  (language.rtl() ? " ← " : " → ") +
                   p.handover.toStaff +
                   " · " +
                   (p.handover.acceptedAt ? ("accepted" | tr) : ("awaiting acceptance" | tr))
@@ -449,7 +449,7 @@ export class ShiftSummaryComponent {
         )
       : "Not synchronized";
   }
-  private readonly language = inject(PreferencesService);
+  readonly language = inject(PreferencesService);
   translatedReasons(p: Admission): string {
     return this.reasons(p).map(reason => this.language.text(reason))
       .join(this.language.rtl() ? "، " : "; ");

@@ -1,4 +1,5 @@
-import { provideZonelessChangeDetection } from "@angular/core";
+import { PreferencesService } from "./app/preferences.service";
+import { inject, provideAppInitializer, provideZonelessChangeDetection } from "@angular/core";
 import { bootstrapApplication } from "@angular/platform-browser";
 import { apiContract } from "./app/api-contract";
 import { provideHttpClient, withInterceptors } from "@angular/common/http";
@@ -86,6 +87,7 @@ const routes: Routes = [
 bootstrapApplication(AppComponent, {
   providers: [
     provideZonelessChangeDetection(),
+    provideAppInitializer(() => inject(PreferencesService).restore()),
     provideHttpClient(withInterceptors([apiContract])),
     provideRouter(
       routes,

@@ -1,3 +1,4 @@
+import { PreferencesService } from "./preferences.service";
 import { TranslatePipe } from "./translate.pipe";
 import { BookingAccessComponent } from "./booking.component";
 import { completePages } from "./paging";
@@ -139,9 +140,10 @@ export class TodayComponent {
   move(n: number) {
     this.ws.day.set(dayOffset(this.day(), n));
   }
+  private readonly language = inject(PreferencesService);
   caption(date: string, short = false) {
     return new Intl.DateTimeFormat(
-      typeof document !== "undefined" && document.documentElement.lang === "ar" ? "ar-EG-u-ca-gregory-nu-latn" : "en-GB",
+      this.language.rtl() ? "ar-EG-u-ca-gregory-nu-latn" : "en-GB",
       short
         ? { weekday: "short", timeZone: "UTC" }
         : { month: "long", year: "numeric", timeZone: "UTC" },
@@ -153,7 +155,7 @@ export class TodayComponent {
   clinicianName(v: Visit) {
     return (
       this.ws.team().find((s) => s.id === v.data["clinician_id"])?.name ??
-      "Unassigned"
+      this.language.text("Unassigned")
     );
   }
   async checkIn(v: Visit) {

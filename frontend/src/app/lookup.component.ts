@@ -1,3 +1,4 @@
+import { PreferencesService } from "./preferences.service";
 import { TranslatePipe } from "./translate.pipe";
 import {
   Component,
@@ -40,6 +41,7 @@ export class LookupComponent {
   readonly selected = signal<Choice | null>(null);
   readonly search = new Directory<Pet | Client>();
   readonly practice = inject(Practice);
+  private readonly language = inject(PreferencesService);
   readonly opened = signal(false);
   readonly resolving = signal(false);
   readonly error = signal("");
@@ -103,7 +105,7 @@ export class LookupComponent {
     this.chosen.emit(x);
   }
   details(x: Choice) {
-    if ("role" in x) return x.role;
+    if ("role" in x) return this.language.text(x.role);
     if ("species" in x)
       return [x.species, x.ownerName, x.phone, x.id.slice(0, 8)]
         .filter(Boolean)

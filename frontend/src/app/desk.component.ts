@@ -221,7 +221,8 @@ export class DeskComponent {
   readonly user = this.session.user;
   readonly role = this.user.role;
   readonly admin = this.role === "admin";
-  readonly lang = inject(PreferencesService).rtl;
+  readonly preferences = inject(PreferencesService);
+  readonly lang = this.preferences.rtl;
   readonly tabs = sections.filter(([id]) => {
     switch (id) {
       case "visits":
@@ -621,7 +622,13 @@ export class DeskComponent {
   readonly tools = ["products","visits","team","materials","remittance",...this.feeds];
   factLine(row: Entry) {
     const f = row.facts;
-    return f ? [f["category"], f["value"], f["reference"], row.due, f["seconds"] != null ? f["seconds"]+" s" : "", row.kind==="grossPay" ? f["amount"]+" / h" : ""].filter(Boolean).join(" · ") : "";
+    if (!f) return "";
+    return [
+      this.preferences.text(String(f["category"] ?? "")),
+      f["value"], f["reference"], row.due,
+      f["seconds"] != null ? f["seconds"] + this.t(" s", " ث") : "",
+      row.kind === "grossPay" ? f["amount"] + this.t(" / h", " / ساعة") : "",
+    ].filter(Boolean).join(" · ");
   }
   time(value: string) {
     return new Intl.DateTimeFormat(this.lang() ? "ar" : "en-GB", { timeZone: this.page()?.zone, timeStyle:"short" }).format(new Date(value));

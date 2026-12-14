@@ -258,7 +258,7 @@ export class AuditComponent {
             <button
               class="button settings-language"
               [attr.lang]="preferences.rtl() ? 'en' : 'ar'"
-              (click)="preferences.rtl.set(!preferences.rtl())"
+              [disabled]="preferences.loading()" (click)="preferences.toggle()"
             >
               {{ preferences.rtl() ? 'English' : 'العربية' }}
             </button>

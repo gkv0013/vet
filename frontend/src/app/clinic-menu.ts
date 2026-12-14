@@ -1,4 +1,3 @@
-import { arabicTitle } from "./navigation-ar";
 import { PreferencesService } from "./preferences.service";
 import { financeViews } from "./accounting";
 import { workGroups, workAccess, workActions } from "./work-menu";
@@ -547,8 +546,13 @@ export function createMenu(
   return menuSections(modules).flatMap((group) => group.areas);
 }
 
+// Apply only to menu search. User names, record contents and API keys stay exact.
+function menuWords(value: string): string {
+  return value.toLowerCase().replace(/[\u0640\u064b-\u065f\u0670]/g, "").replace(/[آأإٱ]/g, "ا");
+}
+
 export function searchMenu(modules: ClinicModule[], query: string) {
-  const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const words = menuWords(query).trim().split(/\s+/).filter(Boolean);
   if (!words.length) return modules;
   return modules
     .map((area) => ({
@@ -612,18 +616,25 @@ export class ClinicNavigation {
     ),
     { initialValue: this.router.parseUrl(this.router.url) },
   );
-  readonly rtl = inject(PreferencesService).rtl;
-  label(text: string) { return this.rtl() ? arabicTitle(text) : text; }
+  private readonly preferences = inject(PreferencesService);
+  readonly rtl = this.preferences.rtl;
+  label(text: string) { return this.preferences.text(text); }
   readonly modules = computed(() => {
     const modules = createMenu(this.ws.catalog(), this.ws.role() ?? "reception");
     if (!this.rtl()) return modules;
     return modules.map(area => ({
-      ...area, title: arabicTitle(area.title),
+      ...area, title: this.label(area.title),
       sections: area.sections.map(section=>({
-        ...section, title: arabicTitle(section.title),
+        ...section, title: this.label(section.title),
         pages: section.pages.map(page=>({
-          ...page, title: arabicTitle(page.title),
-          keywords: [page.keywords,arabicTitle(area.title),arabicTitle(section.title),arabicTitle(page.title)].join(" "),
+          ...page, title: this.label(page.title),
+          keywords: menuWords([
+            page.keywords,
+            this.label(area.title),
+            this.label(section.title),
+            this.label(page.title),
+            page.definition ? this.label(page.definition.name) : "",
+          ].join(" ")),
         })),
       })),
     }));

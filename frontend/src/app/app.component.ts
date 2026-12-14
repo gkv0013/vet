@@ -38,6 +38,12 @@ import { PreferencesService } from "./preferences.service";
     ReactiveFormsModule,
   ],
   template: `
+    @if (preferences.failed()) {
+      <div class="notice danger" role="alert">
+        <span lang="ar" dir="rtl">تعذر تحميل العربية. تحقق من الاتصال وحاول مجددًا.</span>
+        <span lang="en" dir="ltr">Arabic could not load. Check the connection and try again.</span>
+      </div>
+    }
     @if (!api.ready()) {
       <div class="boot">
         <span class="brand-mark">v</span>
@@ -62,7 +68,7 @@ import { PreferencesService } from "./preferences.service";
         </section>
         <section class="login-panel">
           <button type="button" class="button subtle language-action"
-                [attr.lang]="rtl() ? 'en' : 'ar'" (click)="rtl.set(!rtl())">
+                [attr.lang]="rtl() ? 'en' : 'ar'" [disabled]="preferences.loading()" (click)="preferences.toggle()">
               {{ rtl() ? 'English' : 'العربية' }}
             </button>
           @if (bookingView()) {
@@ -358,7 +364,7 @@ import { PreferencesService } from "./preferences.service";
               </div>
             }
             <button type="button" class="button subtle language-action"
-                [attr.lang]="rtl() ? 'en' : 'ar'" (click)="rtl.set(!rtl())">
+                [attr.lang]="rtl() ? 'en' : 'ar'" [disabled]="preferences.loading()" (click)="preferences.toggle()">
               {{ rtl() ? 'English' : 'العربية' }}
             </button>
             <a
@@ -511,7 +517,8 @@ export class AppComponent {
         ?.focus({ preventScroll: true }),
     );
   }
-  readonly rtl = inject(PreferencesService).rtl;
+  readonly preferences = inject(PreferencesService);
+  readonly rtl = this.preferences.rtl;
   readonly loginForm = this.fb.nonNullable.group({
     tenantCode: ["demo", Validators.required],
     email: ["", [Validators.required, Validators.email]],

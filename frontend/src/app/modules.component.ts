@@ -623,7 +623,7 @@ export class ModulesComponent implements OnDestroy {
       if (!record && this.route.snapshot.queryParamMap.has("create")) {
         if (this.booking) {
           this.ws.day.set(String(v.data["starts_at"]).slice(0, 10));
-          this.ws.notice.set(v.title + " · " + label(v.status));
+          this.ws.notice.set(v.title + " · " + this.language.text(label(v.status)));
           await this.router.navigate(["/today"], { replaceUrl: true });
           return;
         }
