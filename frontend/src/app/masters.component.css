@@ -91,7 +91,7 @@
   font-size: 13px;
 }
 .master-pages span {
-  margin-right: auto;
+  margin-inline-end: auto;
 }
 .master-parent::first-letter {
   text-transform: uppercase;

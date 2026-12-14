@@ -1,3 +1,4 @@
+import { TranslatePipe } from "./translate.pipe";
 import { Component, computed, inject, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { ClinicNavigation, searchMenu } from "./clinic-menu";
@@ -6,7 +7,7 @@ import { IconComponent } from "./art.component";
 @Component({
   selector: "v-module-directory",
   standalone: true,
-  imports: [RouterLink, IconComponent],
+  imports: [TranslatePipe, RouterLink, IconComponent],
   templateUrl: "./module-directory.component.html",
 })
 export class ModuleDirectoryComponent {

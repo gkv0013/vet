@@ -1,17 +1,19 @@
+import { TranslatePipe } from "./translate.pipe";
 import { Component, DestroyRef, inject, signal } from "@angular/core";
 import { maxStudyBytes, readImage } from "./local-media";
 
 @Component({
+  imports: [TranslatePipe],
   selector: "vet-image-preview",
   standalone: true,
   template: `
     <section class="summary">
-      <label>Preview a fictional DICOM image
+      <label>{{ 'Preview a fictional DICOM image' | tr }}
         <input type="file" accept=".dcm,application/dicom" (change)="load($event, image)" />
       </label>
-      <small>Local preview only. Check the file matches this case. No upload, attachment, measurements or diagnostic interpretation.</small>
-      <p role="status">{{ status() }}</p>
-      <canvas #image width="0" height="0" aria-label="Local monochrome preview"></canvas>
+      <small>{{ 'Local preview only. Check the file matches this case. No upload, attachment, measurements or diagnostic interpretation.' | tr }}</small>
+      <p role="status">{{ status() | tr }}</p>
+      <canvas #image width="0" height="0" [attr.aria-label]="'Local monochrome preview' | tr"></canvas>
     </section>
   `,
   styles: [`canvas { max-width:100%; height:auto; display:block } input {max-width:100%}

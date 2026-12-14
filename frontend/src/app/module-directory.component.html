@@ -5,21 +5,19 @@
         ><v-icon [name]="department.icon"
       /></span>
     }
-    <h1>{{ area()?.title || "All modules" }}</h1>
+    <h1>{{ (area()?.title || "All modules") | tr }}</h1>
     <p aria-live="polite">
       @if (!area()) {
-        {{ visible().length }} modules ·
+        {{ visible().length }} {{ 'modules ·' | tr }}
       }
-      {{ sections().length }} submodules · {{ count() }} pages
+      {{ sections().length }} {{ 'submodules ·' | tr }} {{ count() }} {{ 'pages' | tr }}
     </p>
   </div>
   <label class="menu-search"
     ><v-icon name="search" /><input
       type="search"
-      aria-label="Find a module or page"
-      [placeholder]="
-        area() ? 'Find a page in ' + area()!.title : 'Search all pages'
-      "
+      [attr.aria-label]="'Find a module or page' | tr"
+      [placeholder]="area() ? ('Find a page in ' | tr) + area()!.title : ('Search all pages' | tr)"
       [value]="search()"
       (input)="find($any($event.target).value)"
   /></label>
@@ -29,17 +27,15 @@
 </div>
 @if (nav.unknownArea()) {
   <p class="notice warning">
-    That module is unavailable. Choose another module below.
+    {{ 'That module is unavailable. Choose another module below.' | tr }}
   </p>
 }
 @if (area()?.id === "masters") {
   <p class="notice quiet">
     @if (viewOnly()) {
-      View active entries for your clinic. Ask an administrator to update these
-      lists.
+      {{ 'View active entries for your clinic. Ask an administrator to update these lists.' | tr }}
     } @else {
-      Manage the values your team uses across the clinic. Changes leave
-      previously saved records intact.
+      {{ 'Manage the values your team uses across the clinic. Changes leave previously saved records intact.' | tr }}
     }
   </p>
 }
@@ -48,7 +44,7 @@
     <section
       class="directory-group"
       [attr.data-module]="a.id"
-      [attr.aria-label]="a.title"
+      [attr.aria-label]="a.title | tr"
     >
       @if (!area()) {
         <h2>
@@ -57,7 +53,7 @@
             [routerLink]="nav.hub(a).path"
             [queryParams]="nav.hub(a).params"
             ><span class="module-emblem"><v-icon [name]="a.icon" /></span
-            >{{ a.title }}<v-icon name="arrow"
+            >{{ a.title | tr }}<v-icon name="arrow"
           /></a>
         </h2>
       }
@@ -92,12 +88,12 @@
                   [routerLink]="p.path"
                   [queryParams]="p.params"
                   [attr.data-page]="p.id"
-                  [attr.title]="p.definition?.name || p.title"
+                  [attr.title]="(p.definition?.name || p.title) | tr"
                 >
-                  <span>{{ p.title }}</span>
+                  <span>{{ p.title | tr }}</span>
                   @if (p.readOnly) {
                     <span class="view-only"
-                      ><v-icon name="lock" />View only</span
+                      ><v-icon name="lock" />{{ 'View only' | tr }}</span
                     >
                   }
                   <v-icon name="chevron" />
@@ -110,21 +106,20 @@
     </section>
   } @empty {
     <div class="empty-state panel">
-      <h2>No pages found</h2>
-      <p>Try a shorter name or clear the search.</p>
+      <h2>{{ 'No pages found' | tr }}</h2>
+      <p>{{ 'Try a shorter name or clear the search.' | tr }}</p>
       <button type="button" class="button" (click)="find('')">
-        Clear search
+        {{ 'Clear search' | tr }}
       </button>
       @if (area()) {
-        <a class="button" routerLink="/modules">All modules</a>
+        <a class="button" routerLink="/modules">{{ 'All modules' | tr }}</a>
       }
     </div>
   }
 </div>
 @if (area()?.id !== "masters") {
   <p class="directory-foot">
-    Registers document work. Invoicing, payments, prescribing and stock posting
-    require separate actions.
-    <a routerLink="/settings">Workspace information</a>
+    {{ 'Registers document work. Invoicing, payments, prescribing and stock posting require separate actions.' | tr }}
+    <a routerLink="/settings">{{ 'Workspace information' | tr }}</a>
   </p>
 }

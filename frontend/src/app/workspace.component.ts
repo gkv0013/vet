@@ -1,3 +1,4 @@
+import { TranslatePipe } from "./translate.pipe";
 import { PagedList, PagerComponent } from "./paging";
 import { IconComponent } from "./art.component";
 import { Component, inject, signal } from "@angular/core";
@@ -11,15 +12,14 @@ import { PreferencesService } from "./preferences.service";
 @Component({
   selector: "vet-audit",
   standalone: true,
-  imports: [FormsModule, PagerComponent],
+  imports: [TranslatePipe, FormsModule, PagerComponent],
   template: `
     <div class="page-heading">
       <div>
-        <div class="eyebrow">TRACEABILITY</div>
-        <h1>Activity & audit</h1>
+        <div class="eyebrow">{{ 'TRACEABILITY' | tr }}</div>
+        <h1>{{ 'Activity &amp; audit' | tr }}</h1>
         <p>
-          Recorded actions with who performed them and when. Audit records are
-          read-only.
+          {{ 'Recorded actions with who performed them and when. Audit records are read-only.' | tr }}
         </p>
       </div>
       <button
@@ -27,42 +27,42 @@ import { PreferencesService } from "./preferences.service";
         (click)="closeDetail(); load()"
         [disabled]="loading()"
       >
-        Refresh
+        {{ 'Refresh' | tr }}
       </button>
     </div>
     @if (error()) {
       <div class="notice danger" role="alert" style="margin-bottom:18px">
-        {{ error() }}
+        {{ error() | tr }}
       </div>
     }
     <section class="panel">
       <div class="toolbar">
         <label class="search"
-          >Find an event<input
+          >{{ 'Find an event' | tr }}<input
             type="search"
             [ngModel]="search()"
             (ngModelChange)="closeDetail(); list.search($event)"
             maxlength="200"
-            placeholder="Actor, action, record ID or summary" /></label
+            [placeholder]="'Actor, action, record ID or summary' | tr" /></label
         ><span class="filter-summary"
-          >{{ filtered().length }} events on this page</span
+          >{{ filtered().length }} {{ 'events on this page' | tr }}</span
         >
         @if (search()) {
           <button class="button small" (click)="closeDetail(); list.search('')">
-            Clear filter
+            {{ 'Clear filter' | tr }}
           </button>
         }
       </div>
       @if (loading()) {
-        <div class="loading">Loading recorded actions…</div>
+        <div class="loading">{{ 'Loading recorded actions…' | tr }}</div>
       } @else {
         <div class="table-scroll">
           <table class="data-table">
             <thead>
               <tr>
-                <th scope="col">When / who</th>
-                <th scope="col">Action</th>
-                <th scope="col">Details</th>
+                <th scope="col">{{ 'When / who' | tr }}</th>
+                <th scope="col">{{ 'Action' | tr }}</th>
+                <th scope="col">{{ 'Details' | tr }}</th>
               </tr>
             </thead>
             <tbody>
@@ -73,10 +73,7 @@ import { PreferencesService } from "./preferences.service";
                     ><span class="sub-value">{{ event.actor }}</span>
                   </td>
                   <td>
-                    {{ label(event.action)
-                    }}<span class="sub-value">{{
-                      label(event.entityType)
-                    }}</span>
+                    {{ label(event.action) | tr }}<span class="sub-value">{{ label(event.entityType) | tr }}</span>
                   </td>
                   <td>
                     <span style="white-space:pre-wrap">{{
@@ -93,16 +90,14 @@ import { PreferencesService } from "./preferences.service";
                         type="button"
                         (click)="toggle(event)"
                       >
-                        {{
-                          opened()?.id === event.id
+                        {{ (opened()?.id === event.id
                             ? "Hide clinical note"
-                            : "View clinical note"
-                        }}
+                            : "View clinical note") | tr }}
                       </button>
                     }
                     @if (event.requestId) {
                       <small class="sub-value" style="overflow-wrap:anywhere"
-                        >Request {{ event.requestId }}</small
+                        >{{ 'Request' | tr }} {{ event.requestId }}</small
                       >
                     }
                   </td>
@@ -111,9 +106,9 @@ import { PreferencesService } from "./preferences.service";
                 <tr>
                   <td colspan="3">
                     <div class="empty-state">
-                      <h3>No events match this view</h3>
+                      <h3>{{ 'No events match this view' | tr }}</h3>
                       <p>
-                        Authorized actions will appear after they are committed.
+                        {{ 'Authorized actions will appear after they are committed.' | tr }}
                       </p>
                     </div>
                   </td>
@@ -132,8 +127,8 @@ import { PreferencesService } from "./preferences.service";
         (go)="closeDetail(); list.load($event)"
       />
       <div class="board-footer">
-        <span>Times shown in {{ api.session()!.tenant.timeZone }}.</span
-        ><span>Search covers the full clinic audit history.</span>
+        <span>{{ 'Times shown in' | tr }} {{ api.session()!.tenant.timeZone }}.</span
+        ><span>{{ 'Search covers the full clinic audit history.' | tr }}</span>
       </div>
     </section>
   `,
@@ -188,155 +183,132 @@ export class AuditComponent {
 @Component({
   selector: "vet-settings",
   standalone: true,
-  imports: [RouterLink, IconComponent],
+  imports: [TranslatePipe, RouterLink, IconComponent],
   template: `
     <div class="page-heading">
       <div>
-        <div class="eyebrow">WORKSPACE INFORMATION</div>
-        <h1>Your clinical workspace</h1>
+        <div class="eyebrow">{{ 'WORKSPACE INFORMATION' | tr }}</div>
+        <h1>{{ 'Your clinical workspace' | tr }}</h1>
         <p>
-          Understand the clinic configuration, your access, and what is ready to
-          use in this release.
+          {{ 'Understand the clinic configuration, your access, and what is ready to use in this release.' | tr }}
         </p>
       </div>
     </div>
     <div class="settings-grid">
       <section class="panel">
         <div class="panel-header">
-          <h3><v-icon name="clinic" />Clinic & regional settings</h3>
+          <h3><v-icon name="clinic" />{{ 'Clinic &amp; regional settings' | tr }}</h3>
         </div>
         <div class="panel-body">
           <div class="status-line">
-            <span>Clinic</span><strong>{{ api.session()!.tenant.name }}</strong>
+            <span>{{ 'Clinic' | tr }}</span><strong>{{ api.session()!.tenant.name }}</strong>
           </div>
           <div class="status-line">
-            <span>Country</span
+            <span>{{ 'Country' | tr }}</span
             ><strong>{{ api.session()!.tenant.country }}</strong>
           </div>
           <div class="status-line">
-            <span>Time zone</span
+            <span>{{ 'Time zone' | tr }}</span
             ><strong>{{ api.session()!.tenant.timeZone }}</strong>
           </div>
           <div class="status-line">
-            <span>Currency</span
+            <span>{{ 'Currency' | tr }}</span
             ><strong>{{ api.session()!.tenant.currency }}</strong>
           </div>
           <p class="muted small" style="margin-top:16px">
-            These settings are configured for this tenant. Clinical timestamps
-            are stored in UTC and displayed in the clinic's time zone.
+            {{ 'These settings are configured for this tenant. Clinical timestamps are stored in UTC and displayed in the clinic\'s time zone.' | tr }}
           </p>
         </div>
       </section>
       <section class="panel">
         <div class="panel-header">
-          <h3><v-icon name="user" />Your session</h3>
+          <h3><v-icon name="user" />{{ 'Your session' | tr }}</h3>
         </div>
         <div class="panel-body">
           <div class="status-line">
-            <span>Name</span><strong>{{ api.session()!.user.name }}</strong>
+            <span>{{ 'Name' | tr }}</span><strong>{{ api.session()!.user.name }}</strong>
           </div>
           <div class="status-line">
-            <span>Role</span><strong>{{ api.session()!.user.role }}</strong>
+            <span>{{ 'Role' | tr }}</span><strong>{{ api.session()!.user.role | tr }}</strong>
           </div>
           <div class="status-line">
-            <span>Email</span
+            <span>{{ 'Email' | tr }}</span
             ><strong style="overflow-wrap:anywhere">{{
               api.session()!.user.email
             }}</strong>
           </div>
           <div class="status-line">
-            <span>API health</span
-            ><span [class]="'pill ' + (health() === 'ok' ? 'green' : '')">{{
-              health()
-            }}</span>
+            <span>{{ 'API health' | tr }}</span
+            ><span [class]="'pill ' + (health() === 'ok' ? 'green' : '')">{{ health() | tr }}</span>
           </div>
           <p class="muted small" style="margin-top:16px">
-            Role permissions are enforced by the server. Administrator access
-            does not grant veterinary prescribing or clinical approval.
+            {{ 'Role permissions are enforced by the server. Administrator access does not grant veterinary prescribing or clinical approval.' | tr }}
           </p>
         </div>
       </section>
       <section class="panel">
         <div class="panel-header">
-          <h3><v-icon name="tools" />Language & direction</h3>
+          <h3><v-icon name="tools" />{{ 'Language &amp; direction' | tr }}</h3>
         </div>
         <div class="panel-body">
           <p class="muted">
-            English is the current interface language. Arabic text can be
-            entered in records. You can preview right-to-left layout for
-            regional design review.
+            {{ 'Choose an interface language. This browser remembers your selection.' | tr }}
           </p>
           <div class="form-actions" style="justify-content:flex-start">
             <button
-              class="button"
+              class="button settings-language"
+              [attr.lang]="preferences.rtl() ? 'en' : 'ar'"
               (click)="preferences.rtl.set(!preferences.rtl())"
             >
-              {{
-                preferences.rtl()
-                  ? "Use left-to-right layout"
-                  : "Preview right-to-left layout"
-              }}
+              {{ preferences.rtl() ? 'English' : 'العربية' }}
             </button>
           </div>
           <p class="field-hint" style="margin-top:13px">
-            Direction preview does not provide a verified Arabic clinical
-            translation. It applies to this browser session.
+            {{ 'Patient names, clinical notes and saved data stay in their original language.' | tr }}
           </p>
         </div>
       </section>
       <section class="panel">
         <div class="panel-header">
-          <h3><v-icon name="follow" />Service connections</h3>
-          <span class="pill">Not connected</span>
+          <h3><v-icon name="follow" />{{ 'Service connections' | tr }}</h3>
+          <span class="pill">{{ 'Not connected' | tr }}</span>
         </div>
         <div class="panel-body">
           <p class="muted">
-            External labs, imaging devices, messaging, payment providers,
-            insurers and government services are not connected in this release.
+            {{ 'External labs, imaging devices, messaging, payment providers, insurers and government services are not connected in this release.' | tr }}
           </p>
           <p class="muted small" style="margin-top:15px">
-            Module records can capture plans and evidence. They do not send
-            owner messages, charge a card, post fiscal documents, issue
-            certificates or synchronize an external service.
+            {{ 'Module records can capture plans and evidence. They do not send owner messages, charge a card, post fiscal documents, issue certificates or synchronize an external service.' | tr }}
           </p>
         </div>
       </section>
     </div>
     <section class="panel" style="margin-top:20px">
       <div class="panel-header">
-        <h3><v-icon name="file" />Implementation boundaries</h3>
-        <a class="button small" routerLink="/modules">Explore all modules</a>
+        <h3><v-icon name="file" />{{ 'Implementation boundaries' | tr }}</h3>
+        <a class="button small" routerLink="/modules">{{ 'Explore all modules' | tr }}</a>
       </div>
       <div class="panel-body">
         <div class="status-line">
-          <span>Core workflows</span
-          ><span class="pill green">Connected to the clinic database</span>
+          <span>{{ 'Core workflows' | tr }}</span
+          ><span class="pill green">{{ 'Connected to the clinic database' | tr }}</span>
         </div>
         <p class="muted small" style="margin-top:9px">
-          Authentication, registered owners and animals, admissions, the
-          inpatient whiteboard, scheduled care with outcomes, diagnostic review,
-          handover acceptance, discharge and audit.
+          {{ 'Authentication, registered owners and animals, admissions, the inpatient whiteboard, scheduled care with outcomes, diagnostic review, handover acceptance, discharge and audit.' | tr }}
         </p>
         <div class="status-line" style="margin-top:13px">
-          <span>Broad module coverage</span
-          ><span class="pill blue">Structured documentation</span>
+          <span>{{ 'Broad module coverage' | tr }}</span
+          ><span class="pill blue">{{ 'Structured documentation' | tr }}</span>
         </div>
         <p class="muted small" style="margin-top:9px">
-          Specific saved forms and documented states for specialty care,
-          finance, stock, client services, operations and regional requirements.
-          These require further domain workflows and integration work for
-          complete operational use.
+          {{ 'Specific saved forms and documented states for specialty care, finance, stock, client services, operations and regional requirements. These require further domain workflows and integration work for complete operational use.' | tr }}
         </p>
         <div class="status-line" style="margin-top:13px">
-          <span>India and Gulf deployment</span
-          ><span class="pill amber">Country validation required</span>
+          <span>{{ 'India and Gulf deployment' | tr }}</span
+          ><span class="pill amber">{{ 'Country validation required' | tr }}</span>
         </div>
         <p class="muted small" style="margin-top:9px">
-          Clinic time zones and currencies are configurable. Country-specific
-          professional rules, prescribing, tax documents, consent, retention,
-          data residency and verified translations must be validated before real
-          clinical deployment. The application does not certify compliance
-          across countries.
+          {{ 'Clinic time zones and currencies are configurable. Country-specific professional rules, prescribing, tax documents, consent, retention, data residency and verified translations must be validated before real clinical deployment. The application does not certify compliance across countries.' | tr }}
         </p>
       </div>
     </section>

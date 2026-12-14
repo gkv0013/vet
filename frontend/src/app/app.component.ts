@@ -1,3 +1,4 @@
+import { TranslatePipe } from "./translate.pipe";
 import { DeskComponent } from "./desk.component";
 import { OwnerBookingComponent } from "./booking.component";
 import { ClinicSidebarComponent } from "./clinic-sidebar.component";
@@ -23,7 +24,7 @@ import { PreferencesService } from "./preferences.service";
     "(document:keydown.escape)": "closeNav()",
     "(window:resize)": "checkWidth()",
   },
-  imports: [
+  imports: [TranslatePipe,
     OwnerBookingComponent,
     FinderComponent,
     RegisterComponent,
@@ -40,20 +41,19 @@ import { PreferencesService } from "./preferences.service";
     @if (!api.ready()) {
       <div class="boot">
         <span class="brand-mark">v</span>
-        <h1>Veterinary Workspace</h1>
-        <p>Opening your clinical workspace…</p>
+        <h1>{{ 'Veterinary Workspace' | tr }}</h1>
+        <p>{{ 'Opening your clinical workspace…' | tr }}</p>
       </div>
     } @else if (!api.session()) {
       <div class="login-screen">
         <section class="login-story">
           <div class="wordmark">
-            <span class="brand-mark"><v-icon name="paw" /></span>Veterinary
+            <span class="brand-mark"><v-icon name="paw" /></span>{{ 'Veterinary' | tr }}
           </div>
           <div class="story-intro">
-            <h1>Every visit,<br />from hello to home.</h1>
+            <h1>{{ 'Every visit,' | tr }}<br />{{ 'from hello to home.' | tr }}</h1>
             <p>
-              Appointments, patient histories and ward care in one place for
-              your whole team.
+              {{ 'Appointments, patient histories and ward care in one place for your whole team.' | tr }}
             </p>
           </div>
           <div class="story-pets" aria-hidden="true">
@@ -61,6 +61,10 @@ import { PreferencesService } from "./preferences.service";
           </div>
         </section>
         <section class="login-panel">
+          <button type="button" class="button subtle language-action"
+                [attr.lang]="rtl() ? 'en' : 'ar'" (click)="rtl.set(!rtl())">
+              {{ rtl() ? 'English' : 'العربية' }}
+            </button>
           @if (bookingView()) {
             <vet-owner-booking (back)="bookingView.set(false)" />
           } @else if (activating()) {
@@ -70,9 +74,9 @@ import { PreferencesService } from "./preferences.service";
                 $event.preventDefault(); activate(invite.value, pass.value)
               "
             >
-              <h1>Activate staff access</h1>
+              <h1>{{ 'Activate staff access' | tr }}</h1>
               <label
-                >One-time invitation code<input
+                >{{ 'One-time invitation code' | tr }}<input
                   #invite
                   required
                   type="password"
@@ -80,7 +84,7 @@ import { PreferencesService } from "./preferences.service";
                   maxlength="100"
               /></label>
               <label
-                >Choose password · 12–128 characters<input
+                >{{ 'Choose password · 12–128 characters' | tr }}<input
                   #pass
                   type="password"
                   autocomplete="new-password"
@@ -89,17 +93,17 @@ import { PreferencesService } from "./preferences.service";
                   maxlength="128"
               /></label>
               @if (loginError()) {
-                <p class="notice danger" role="alert">{{ loginError() }}</p>
+                <p class="notice danger" role="alert">{{ loginError() | tr }}</p>
               }
               <button class="button primary" [disabled]="loginBusy()">
-                Activate account
+                {{ 'Activate account' | tr }}
               </button>
               <button
                 type="button"
                 class="button"
                 (click)="activating.set(false); loginError.set('')"
               >
-                Back to sign in
+                {{ 'Back to sign in' | tr }}
               </button>
             </form>
           } @else if (ownerView()) {
@@ -107,29 +111,29 @@ import { PreferencesService } from "./preferences.service";
               class="login-form"
               (submit)="$event.preventDefault(); readSummary(accessCode.value)"
             >
-              <h2>Shared visit summary</h2>
+              <h2>{{ 'Shared visit summary' | tr }}</h2>
               @if (summary(); as doc) {
-                <h3>{{ doc.title }}</h3>
+                <h3>{{ doc.pets ? (doc.title | tr) : doc.title }}</h3>
                 <p style="white-space:pre-wrap;overflow-wrap:anywhere">
-                  {{ doc.summary }}
+                  {{ doc.pets ? (doc.summary | tr) : doc.summary }}
                 </p>
                 @for (pet of doc.pets || []; track $index) {
                   <section style="overflow-wrap:anywhere">
-                    <h3>{{ pet.name }} · {{ pet.species }}</h3>
-                    <p>New balance · {{ pet.balance }}</p>
+                    <h3><bdi>{{ pet.name }}</bdi> · {{ pet.species }}</h3>
+                    <p>{{ 'New balance ·' | tr }} {{ pet.balance }}</p>
                     @for (time of pet.appointments; track $index) {
                       <p>{{ time }}</p>
-                    } @empty { <p>No upcoming visits here.</p> }
+                    } @empty { <p>{{ 'No upcoming visits here.' | tr }}</p> }
                   </section>
                 }
-                <p class="muted">Access expires {{ doc.expires }}</p>
+                <p class="muted">{{ 'Access expires' | tr }} <bdi dir="ltr">{{ doc.expires }}</bdi></p>
               } @else {
                 <p class="muted">
-                  Use your household code to see pets and appointments, or enter a shared visit code.
+                  {{ 'Use your household code to see pets and appointments, or enter a shared visit code.' | tr }}
                 </p>
               }
               <label [hidden]="!!summary()"
-                >Access code<input
+                >{{ 'Access code' | tr }}<input
                   #accessCode
                   type="password"
                   autocomplete="off"
@@ -142,11 +146,11 @@ import { PreferencesService } from "./preferences.service";
                   class="button primary block"
                   [disabled]="loginBusy()"
                 >
-                  View summary
+                  {{ 'View summary' | tr }}
                 </button>
               }
               @if (loginError()) {
-                <p class="notice danger" role="alert">{{ loginError() }}</p>
+                <p class="notice danger" role="alert">{{ loginError() | tr }}</p>
               }
               <button
                 type="button"
@@ -155,7 +159,7 @@ import { PreferencesService } from "./preferences.service";
                   summary.set(null); ownerView.set(false); loginError.set('')
                 "
               >
-                Close and return to sign in
+                {{ 'Close and return to sign in' | tr }}
               </button>
             </form>
           } @else {
@@ -165,86 +169,84 @@ import { PreferencesService } from "./preferences.service";
               class="login-form"
             >
               <div class="login-emblem">
-                <span class="brand-mark"><v-icon name="paw" /></span> Veterinary
+                <span class="brand-mark"><v-icon name="paw" /></span> {{ 'Veterinary' | tr }}
               </div>
-              <h2>Sign in to your clinic</h2>
+              <h2>{{ 'Sign in to your clinic' | tr }}</h2>
               <p class="muted">
-                Enter your clinic code and account details to continue.
+                {{ 'Enter your clinic code and account details to continue.' | tr }}
               </p>
               <label
-                >Clinic code<input
-                  formControlName="tenantCode"
+                >{{ 'Clinic code' | tr }}<input
+                  formControlName="tenantCode" dir="ltr"
                   autocomplete="organization"
-                  placeholder="Clinic code"
+                  [placeholder]="'Clinic code' | tr"
                   required /></label
               ><label
-                >Email<input
+                >{{ 'Email' | tr }}<input
                   type="email"
                   formControlName="email"
                   autocomplete="username"
                   placeholder="you@clinic.com"
                   required /></label
               ><label
-                >Password<input
+                >{{ 'Password' | tr }}<input
                   type="password"
                   formControlName="password"
                   autocomplete="current-password"
                   required
               /></label>
               <label
-                >Authenticator or recovery code (if enabled)<input
-                  formControlName="otp"
+                >{{ 'Authenticator or recovery code (if enabled)' | tr }}<input
+                  formControlName="otp" dir="ltr"
                   autocomplete="one-time-code"
                   maxlength="32"
               /></label>
               @if (activated()) {
                 <p role="status">
-                  Account activated. Sign in with your clinic code and email.
+                  {{ 'Account activated. Sign in with your clinic code and email.' | tr }}
                 </p>
               }
               @if (loginError()) {
-                <div class="notice danger" role="alert">{{ loginError() }}</div>
+                <div class="notice danger" role="alert">{{ loginError() | tr }}</div>
               }
               <button
                 class="button primary block"
                 type="submit"
                 [disabled]="loginBusy() || loginForm.invalid"
               >
-                {{ loginBusy() ? "Signing in…" : "Sign in" }}
+                {{ (loginBusy() ? "Signing in…" : "Sign in") | tr }}
               </button>
               <button
                 class="button block"
                 type="button"
                 (click)="loginError.set(''); ownerView.set(true)"
               >
-                Owner access · View a shared summary
+                {{ 'Owner access · View a shared summary' | tr }}
               </button>
               <button
                 type="button"
                 class="button block"
                 (click)="bookingView.set(true)"
               >
-                Manage an appointment
+                {{ 'Manage an appointment' | tr }}
               </button>
-              <a class="button block" href="/room.html" target="_blank" rel="noopener noreferrer">Join a video visit</a>
+              <a class="button block" href="/room.html" target="_blank" rel="noopener noreferrer">{{ 'Join a video visit' | tr }}</a>
               <button
                 class="button block"
                 type="button"
                 (click)="activating.set(true); loginError.set('')"
               >
-                Activate staff invitation
+                {{ 'Activate staff invitation' | tr }}
               </button>
               @if (sso()) {
                 <a class="button block" href="/connect/sso"
-                  >Sign in with clinic identity</a
+                  >{{ 'Sign in with clinic identity' | tr }}</a
                 >
               }
               <div class="notice quiet">
-                <strong>Evaluating the local demo?</strong>
+                <strong>{{ 'Evaluating the local demo?' | tr }}</strong>
                 <p>
-                  Use clinic <code>demo</code>, an account from your setup
-                  guide, and the password configured during installation. Demo
-                  data is fictional.
+                  {{ 'Use clinic' | tr }} <code>demo</code>{{ ', an account from your setup guide, and the password configured during installation. Demo data is fictional.' | tr }}
                 </p>
               </div>
             </form>
@@ -258,7 +260,7 @@ import { PreferencesService } from "./preferences.service";
     } @else {
       <div
         class="app-shell"
-        [class.rtl-preview]="rtl()"
+        [class.rtl]="rtl()"
         [attr.dir]="rtl() ? 'rtl' : 'ltr'"
       >
         <a
@@ -266,26 +268,26 @@ import { PreferencesService } from "./preferences.service";
           href="#clinic-content"
           (click)="skipNavigation($event)"
           [attr.inert]="mobileMenu() ? '' : null"
-          >Skip to content</a
+          >{{ 'Skip to content' | tr }}</a
         >
         <aside
           class="sidebar"
           [class.expanded]="mobileMenu()"
           id="workspace-navigation"
-          aria-label="Clinic navigation"
+          [attr.aria-label]="'Clinic navigation' | tr"
           (keydown)="cycleMenu($event)"
         >
           <button
             class="mobile-sidebar-close"
             type="button"
             (click)="closeNav()"
-            aria-label="Close navigation"
+            [attr.aria-label]="'Close navigation' | tr"
           >
             ×
           </button>
           <a class="brand" routerLink="/today" (click)="closeNav()"
             ><span class="brand-mark"><v-icon name="paw" /></span
-            ><strong>Veterinary</strong></a
+            ><strong>{{ 'Veterinary' | tr }}</strong></a
           >
           <div class="clinic-name">
             <v-icon name="clinic" />
@@ -293,7 +295,7 @@ import { PreferencesService } from "./preferences.service";
               {{ api.session()!.tenant.name
               }}<small
                 >{{ api.session()!.tenant.country }} ·
-                {{ api.session()!.tenant.code }}</small
+                <bdi dir="ltr">{{ api.session()!.tenant.code }}</bdi></small
               >
             </div>
           </div>
@@ -303,14 +305,14 @@ import { PreferencesService } from "./preferences.service";
           >
           <div class="sidebar-bottom" role="status">
             <span class="tiny-dot" [class.offline]="!store.live()"></span
-            >{{ store.live() ? "Live updates" : "Periodic refresh" }}
+            >{{ (store.live() ? "Live updates" : "Periodic refresh") | tr }}
           </div>
         </aside>
         @if (mobileMenu()) {
           <button
             type="button"
             class="nav-shade"
-            aria-label="Dismiss navigation"
+            [attr.aria-label]="'Dismiss navigation' | tr"
             tabindex="-1"
             (click)="closeNav()"
           ></button>
@@ -320,7 +322,7 @@ import { PreferencesService } from "./preferences.service";
             <button
               class="button icon mobile-toggle"
               (click)="openNav()"
-              aria-label="Toggle navigation"
+              [attr.aria-label]="'Toggle navigation' | tr"
               aria-controls="workspace-navigation"
               [attr.aria-expanded]="mobileMenu()"
             >
@@ -328,7 +330,7 @@ import { PreferencesService } from "./preferences.service";
             </button>
             <button
               class="global-search"
-              aria-label="Find a pet, owner or page"
+              [attr.aria-label]="'Find a pet, owner or page' | tr"
               (click)="finder.set(true)"
             >
               <v-icon name="search" /><span>{{ rtl() ? "ابحث عن حيوان أو مالك أو صفحة" : "Find a pet, owner or page" }}</span
@@ -338,7 +340,7 @@ import { PreferencesService } from "./preferences.service";
               <button
                 class="button primary add-global"
                 (click)="register.set(true)"
-                aria-label="Register patient"
+                [attr.aria-label]="'Register patient' | tr"
               >
                 <v-icon name="plus" /><span>{{ rtl() ? "تسجيل مريض" : "Register patient" }}</span>
               </button>
@@ -346,20 +348,24 @@ import { PreferencesService } from "./preferences.service";
             @if (ws.selected(); as p) {
               <div class="pinned">
                 <a [routerLink]="['/patient', p.id]"
-                  ><v-pet [species]="p.species" />{{ p.name }}</a
+                  ><v-pet [species]="p.species" /><bdi>{{ p.name }}</bdi></a
                 ><button
-                  aria-label="Clear selected patient"
+                  [attr.aria-label]="'Clear selected patient' | tr"
                   (click)="ws.selected.set(null)"
                 >
                   ×
                 </button>
               </div>
             }
+            <button type="button" class="button subtle language-action"
+                [attr.lang]="rtl() ? 'en' : 'ar'" (click)="rtl.set(!rtl())">
+              {{ rtl() ? 'English' : 'العربية' }}
+            </button>
             <a
               class="queue-link"
               routerLink="/attention"
-              aria-label="Open attention queue"
-              title="Attention queue"
+              [attr.aria-label]="'Open attention queue' | tr"
+              [title]="'Attention queue' | tr"
               ><v-icon name="bell"
             /></a>
             <div class="topbar-user">
@@ -367,20 +373,18 @@ import { PreferencesService } from "./preferences.service";
                 initials(api.session()!.user.name)
               }}</span>
               <div>
-                <strong>{{ api.session()!.user.name }}</strong
-                ><small>{{ api.session()!.user.role }}</small>
+                <strong><bdi>{{ api.session()!.user.name }}</bdi></strong
+                ><small>{{ api.session()!.user.role | tr }}</small>
               </div>
               <button
                 type="button"
                 class="button subtle logout"
-                aria-label="Sign out"
-                title="Sign out"
+                [attr.aria-label]="'Sign out' | tr"
+                [title]="'Sign out' | tr"
                 (click)="logout()"
                 [disabled]="signingOut()"
               >
-                <v-icon name="exit" /><span>{{
-                  signingOut() ? "Signing out…" : rtl() ? "تسجيل الخروج" : "Sign out"
-                }}</span>
+                <v-icon name="exit" /><span>{{ (signingOut() ? "Signing out…" : rtl() ? "تسجيل الخروج" : "Sign out") | tr }}</span>
               </button>
             </div>
           </header>
@@ -399,7 +403,7 @@ import { PreferencesService } from "./preferences.service";
           }
           <div class="page-content" tabindex="-1" id="clinic-content">
             @if (ws.error()) {
-              <div role="alert" class="notice danger">{{ ws.error() }}</div>
+              <div role="alert" class="notice danger">{{ ws.error() | tr }}</div>
             }
             @if (sessionError()) {
               <div
@@ -407,7 +411,7 @@ import { PreferencesService } from "./preferences.service";
                 role="alert"
                 style="margin-bottom:18px"
               >
-                {{ sessionError() }}
+                {{ sessionError() | tr }}
               </div>
             }
             <v-module-path />
@@ -415,9 +419,9 @@ import { PreferencesService } from "./preferences.service";
           </div>
           <footer class="app-footer">
             <span
-              >{{ api.session()!.tenant.name }} ·
+              ><bdi>{{ api.session()!.tenant.name }}</bdi> ·
               {{ api.session()!.tenant.timeZone }}</span
-            ><a routerLink="/settings">Workspace information</a>
+            ><a routerLink="/settings">{{ 'Workspace information' | tr }}</a>
           </footer>
         </main>
       </div>

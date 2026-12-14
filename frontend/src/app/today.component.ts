@@ -1,3 +1,4 @@
+import { TranslatePipe } from "./translate.pipe";
 import { BookingAccessComponent } from "./booking.component";
 import { completePages } from "./paging";
 import {
@@ -17,7 +18,7 @@ import { PatientDrawerComponent } from "./clinical/patient-drawer.component";
 @Component({
   selector: "v-today",
   standalone: true,
-  imports: [
+  imports: [TranslatePipe,
     BookingAccessComponent,
     RouterLink,
     PetComponent,
@@ -140,7 +141,7 @@ export class TodayComponent {
   }
   caption(date: string, short = false) {
     return new Intl.DateTimeFormat(
-      "en-GB",
+      typeof document !== "undefined" && document.documentElement.lang === "ar" ? "ar-EG-u-ca-gregory-nu-latn" : "en-GB",
       short
         ? { weekday: "short", timeZone: "UTC" }
         : { month: "long", year: "numeric", timeZone: "UTC" },

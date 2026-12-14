@@ -40,7 +40,7 @@ Export a processing lab order as FHIR ServiceRequest. From **Exchange log** open
 | Scale and operations | Run the longer workflow and representative multi-tenant workloads. Record tail latency, pool waits, memory and recovery. Verify alert delivery and perform a timed restore from an independent encrypted offsite copy. |
 | Access and clinical governance | Extend full clinical navigation under branch-specific grants if required. Independently verify credentials, clinical rules, signed workflows, privacy, consent, audit retention and recovery. Arrange an independent security assessment and clinical user acceptance. |
 | Providers and devices | Test real provider sandboxes with approved test accounts and local standards. Complete payer and ERP integrations, country-specific validation, certified signing, lab/device and PACS interfaces, video relay and a monitored delivery process before relying on them. |
-| Usability | Test on physical phones, tablets, scanners, screen readers and slow networks. Navigation and desk Arabic remain partial. Check remaining translations and right-to-left forms with fluent reviewers. |
+| Usability | Test on physical phones, tablets, scanners, screen readers and slow networks. Validate Arabic terminology, right-to-left forms and printed documents with fluent clinic staff before rollout. |
 | Coverage | The 60 registers document work. They do not execute transactions. Some editor lookups, reports, visit context and slot views still retrieve multiple pages. Household access, staff payroll, specialist workflows, assistive tools and offline operation have the limits listed above. |
 
 ## Verification

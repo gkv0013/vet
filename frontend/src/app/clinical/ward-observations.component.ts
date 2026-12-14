@@ -1,3 +1,4 @@
+import { TranslatePipe } from "../translate.pipe";
 import {
   Component,
   EventEmitter,
@@ -23,16 +24,15 @@ type Reading = {
 @Component({
   selector: "vet-ward-observations",
   standalone: true,
-  imports: [FormsModule, PagerComponent],
+  imports: [TranslatePipe, FormsModule, PagerComponent],
   template: `
-    <h3>Ward observations</h3>
+    <h3>{{ 'Ward observations' | tr }}</h3>
     @if (canWrite && !patient.dischargedAt) {
       <form (ngSubmit)="record()">
         <div class="fields">
           @for (f of fields; track f.key) {
             <label
-              >{{ f.label
-              }}<input
+              >{{ f.label | tr }}<input
                 type="number"
                 [name]="f.key"
                 [step]="f.step"
@@ -41,7 +41,7 @@ type Reading = {
             /></label>
           }
           <label class="full"
-            >Observation note<textarea
+            >{{ 'Observation note' | tr }}<textarea
               name="note"
               [(ngModel)]="note"
               maxlength="1000"
@@ -49,18 +49,17 @@ type Reading = {
           </label>
         </div>
         <p class="muted">
-          Enter at least one measurement. Each entry is timestamped and
-          retained. Record corrections as new entries.
+          {{ 'Enter at least one measurement. Each entry is timestamped and retained. Record corrections as new entries.' | tr }}
         </p>
         <button type="submit" class="button primary" [disabled]="saving()">
-          {{ saving() ? "Recording…" : "Record observations" }}
+          {{ (saving() ? "Recording…" : "Record observations") | tr }}
         </button>
       </form>
     }
     @if (error() || list.error()) {
-      <p class="notice danger" role="alert">{{ error() || list.error() }}</p>
+      <p class="notice danger" role="alert">{{ (error() || list.error()) | tr }}</p>
     }
-    <h3>Measurement history</h3>
+    <h3>{{ 'Measurement history' | tr }}</h3>
     <vet-pager
       [page]="list.page()"
       [more]="list.more()"
@@ -76,7 +75,7 @@ type Reading = {
           @for (f of fields; track f.key) {
             @if (row.values[f.key] != null) {
               <span
-                >{{ f.label }} <b>{{ row.values[f.key] }}</b></span
+                >{{ f.label | tr }} <b>{{ row.values[f.key] }}</b></span
               >
             }
           }
@@ -87,7 +86,7 @@ type Reading = {
       </article>
     } @empty {
       @if (!list.busy() && !list.error()) {
-        <p>No measurements yet.</p>
+        <p>{{ 'No measurements yet.' | tr }}</p>
       }
     }
   `,

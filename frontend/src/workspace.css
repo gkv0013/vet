@@ -2957,3 +2957,24 @@ vet-follow-ups {
     min-height: 44px;
   }
 }
+
+/* The document direction also covers the sign-in page, overlays and native dialogs. */
+.login-panel { position: relative; padding-block-start: 72px; }
+.login-panel > .language-action { position: absolute; inset-block-start: 16px; inset-inline-end: 20px; }
+.language-action { flex: none; min-width: 56px; padding-inline: 9px; }
+:lang(ar) { letter-spacing: normal; }
+html:lang(ar) body, .language-action:lang(ar) {
+  font-family: "Segoe UI", "Noto Sans Arabic", Tahoma, Arial, sans-serif;
+}
+html:lang(ar) :is(h1,h2,h3,h4,label,p,button,.button,small,a,th,td) {
+  letter-spacing: normal;
+  line-height: 1.5;
+}
+html:lang(ar) :is(.story-intro h1,.login-form h1) { line-height: 1.35; }
+html:lang(ar) :is(input[type=email],input[type=tel],input[type=password],input[type=number],
+  input[type=date],input[type=time],input[type=datetime-local],input[inputmode=numeric],
+  input[inputmode=decimal],code,kbd,.amount) { direction: ltr; unicode-bidi: isolate; }
+html:lang(ar) :is(textarea,input[type=text],input[type=search]) { unicode-bidi: plaintext; }
+@media (max-width: 600px) {
+  .topbar .language-action { padding-inline: 4px; min-width: 50px; font-size: 13px; }
+}

@@ -5,13 +5,13 @@
     <div class="master-title">
       <span class="module-emblem"><v-icon name="layers" /></span>
       <div>
-        <h1>{{ def.title }}</h1>
+        <h1>{{ def.title | tr }}</h1>
         <p>
-          {{ activeCount() }} active
+          {{ activeCount() }} {{ 'active' | tr }}
           @if (admin()) {
-            · {{ all() - activeCount() }} inactive
+            · {{ all() - activeCount() }} {{ 'inactive' | tr }}
           } @else {
-            · View only
+            {{ '· View only' | tr }}
           }
         </p>
       </div>
@@ -23,7 +23,7 @@
         [disabled]="loading()"
         (click)="load()"
       >
-        <v-icon name="refresh" />Refresh
+        <v-icon name="refresh" />{{ 'Refresh' | tr }}
       </button>
       @if (admin()) {
         <button
@@ -32,66 +32,64 @@
           [disabled]="loading() || !!error()"
           (click)="open()"
         >
-          <v-icon name="plus" />Add {{ def.singular }}
+          <v-icon name="plus" />{{ 'Add' | tr }} {{ def.singular | tr }}
         </button>
       }
     </div>
   </div>
   @if (feedback()) {
-    <p role="status" class="notice success">{{ feedback() }}</p>
+    <p role="status" class="notice success">{{ feedback() | tr }}</p>
   }
   @if (error()) {
     <p role="alert" class="notice danger">
-      {{ error() }} <button class="button" (click)="load()">Try again</button>
+      {{ error() | tr }} <button class="button" (click)="load()">{{ 'Try again' | tr }}</button>
     </p>
   } @else {
-    <section class="panel master-panel" [attr.aria-label]="def.title">
+    <section class="panel master-panel" [attr.aria-label]="def.title | tr">
       <div class="master-tools">
         <label class="menu-search"
           ><v-icon name="search" /><input
             type="search"
-            aria-label="Search entries"
-            placeholder="Search by code, name or notes"
+            [attr.aria-label]="'Search entries' | tr"
+            [placeholder]="'Search by code, name or notes' | tr"
             [value]="query()"
             maxlength="200"
             (input)="query.set($any($event.target).value); change(0, 250)"
         /></label>
         @if (admin()) {
-          <div class="master-filter" role="group" aria-label="Filter by status">
+          <div class="master-filter" role="group" [attr.aria-label]="'Filter by status' | tr">
             @for (s of ["all", "active", "inactive"]; track s) {
               <button
                 type="button"
                 [attr.aria-pressed]="status() === s"
                 (click)="status.set(s); change()"
               >
-                {{ s }}
+                {{ s | tr }}
               </button>
             }
           </div>
         }
       </div>
       @if (loading()) {
-        <p class="empty-state" role="status">Loading {{ def.title }}…</p>
+        <p class="empty-state" role="status">{{ 'Loading' | tr }} {{ def.title | tr }}…</p>
       } @else if (!total()) {
         <div class="empty-state">
           @if (query() || status() !== "all") {
-            <h2>No matching entries</h2>
+            <h2>{{ 'No matching entries' | tr }}</h2>
             <button
               type="button"
               class="button"
               (click)="resetFilters(); change()"
             >
-              Clear filters
+              {{ 'Clear filters' | tr }}
             </button>
           } @else {
             <span class="module-emblem"><v-icon name="layers" /></span>
-            <h2>No entries yet</h2>
+            <h2>{{ 'No entries yet' | tr }}</h2>
             <p>
-              {{
-                admin()
-                  ? "Add the first " + def.singular + " for this clinic."
-                  : "A clinic administrator can add entries here."
-              }}
+              {{ admin()
+                  ? ("Add the first " | tr) + (def.singular | tr) + (" for this clinic." | tr)
+                  : ("A clinic administrator can add entries here." | tr) }}
             </p>
           }
         </div>
@@ -100,33 +98,31 @@
           <table class="data-table master-table">
             <thead>
               <tr>
-                <th>Code</th>
-                <th>Name</th>
+                <th>{{ 'Code' | tr }}</th>
+                <th>{{ 'Name' | tr }}</th>
                 @if (parent(); as p) {
-                  <th>{{ p.singular }}</th>
+                  <th>{{ p.singular | tr }}</th>
                 }
                 @if (def.amount) {
                   <th>
-                    {{
-                      def.amount === "price"
-                        ? "Price (" + api.session()?.tenant?.currency + ")"
-                        : "Rate (%)"
-                    }}
+                    {{ def.amount === ("price" | tr)
+                        ? ("Price (" | tr) + api.session()?.tenant?.currency + ")"
+                        : ("Rate (%)" | tr) }}
                   </th>
                 }
-                <th>Status</th>
+                <th>{{ 'Status' | tr }}</th>
                 @if (admin()) {
-                  <th>Actions</th>
+                  <th>{{ 'Actions' | tr }}</th>
                 }
               </tr>
             </thead>
             <tbody>
               @for (row of visible(); track row.id) {
                 <tr [attr.data-code]="row.code">
-                  <td data-column="Code">
+                  <td [attr.data-column]="'Code' | tr">
                     <span class="master-code">{{ row.code }}</span>
                   </td>
-                  <td data-column="Name">
+                  <td [attr.data-column]="'Name' | tr">
                     <div class="master-name">
                       @if (def.key === "species" || def.key === "breeds") {
                         <v-pet
@@ -144,44 +140,42 @@
                     </div>
                   </td>
                   @if (parent()) {
-                    <td [attr.data-column]="parent()?.singular">
+                    <td [attr.data-column]="parent()?.singular | tr">
                       {{ row.parentName }}
                     </td>
                   }
                   @if (def.amount) {
                     <td
-                      [attr.data-column]="
-                        def.amount === 'price'
+                      [attr.data-column]="(def.amount === 'price'
                           ? api.session()?.tenant?.currency
-                          : 'Percent'
-                      "
+                          : 'Percent') | tr"
                     >
                       {{ row.amount?.toFixed(digits()) }}
                     </td>
                   }
-                  <td data-column="Status">
+                  <td [attr.data-column]="'Status' | tr">
                     <span
                       class="pill"
                       [class.green]="row.active"
                       [class.outline]="!row.active"
-                      >{{ row.active ? "Active" : "Inactive" }}</span
+                      >{{ (row.active ? "Active" : "Inactive") | tr }}</span
                     >
                   </td>
                   @if (admin()) {
-                    <td data-column="Actions">
+                    <td [attr.data-column]="'Actions' | tr">
                       <div class="master-actions">
                         <button
                           type="button"
                           class="button"
                           (click)="open(row)"
-                          [attr.aria-label]="'Edit ' + row.name"
+                          [attr.aria-label]="('Edit ' | tr) + row.name"
                         >
-                          Edit</button
+                          {{ 'Edit' | tr }}</button
                         ><a
                           routerLink="/audit"
                           [queryParams]="{ entity: row.id }"
-                          [attr.aria-label]="'History for ' + row.name"
-                          >History</a
+                          [attr.aria-label]="('History for ' | tr) + row.name"
+                          >{{ 'History' | tr }}</a
                         >
                       </div>
                     </td>
@@ -193,7 +187,7 @@
         </div>
         <footer class="master-pages">
           <span aria-live="polite"
-            >{{ offset() + 1 }}–{{ offset() + visible().length }} of
+            >{{ offset() + 1 }}–{{ offset() + visible().length }} {{ 'of' | tr }}
             {{ total() }}</span
           >
           @if (total() > size) {
@@ -203,7 +197,7 @@
               [disabled]="!page()"
               (click)="change(page() - 1)"
             >
-              Previous
+              {{ 'Previous' | tr }}
             </button>
             <button
               class="button"
@@ -211,7 +205,7 @@
               [disabled]="offset() + size >= total()"
               (click)="change(page() + 1)"
             >
-              Next
+              {{ 'Next' | tr }}
             </button>
           }
         </footer>
@@ -221,11 +215,11 @@
   @if (draft(); as d) {
     <vet-modal (closed)="close()">
       <div class="dialog-header">
-        <h2>{{ editing() ? "Edit" : "Add" }} {{ def.singular }}</h2>
+        <h2>{{ (editing() ? "Edit" : "Add") | tr }} {{ def.singular | tr }}</h2>
         <button
           type="button"
           class="button"
-          aria-label="Close editor"
+          [attr.aria-label]="'Close editor' | tr"
           (click)="close()"
           [disabled]="saving()"
         >
@@ -235,7 +229,7 @@
       <form [apiIssues]="fieldError()" class="dialog-body" (ngSubmit)="save()">
         <div class="fields">
           <label
-            >Code *<input
+            >{{ 'Code *' | tr }}<input
               name="code"
               [(ngModel)]="d.code"
               maxlength="32"
@@ -243,7 +237,7 @@
               autocomplete="off"
           /></label>
           <label
-            >Name *<input
+            >{{ 'Name *' | tr }}<input
               name="name"
               [(ngModel)]="d.name"
               maxlength="80"
@@ -252,13 +246,13 @@
           /></label>
           @if (parent(); as p) {
             <label [class.full]="!def.amount"
-              ><span class="master-parent">{{ p.singular }} *</span>
+              ><span class="master-parent">{{ p.singular | tr }} *</span>
               <select name="parentId" required [(ngModel)]="d.parentId">
-                <option [ngValue]="null">Choose {{ p.singular }}</option>
+                <option [ngValue]="null">{{ 'Choose' | tr }} {{ p.singular | tr }}</option>
                 @for (entry of parents(); track entry.id) {
                   @if (entry.active || entry.id === editing()?.parentId) {
                     <option [ngValue]="entry.id">
-                      {{ entry.name }}{{ entry.active ? "" : " (inactive)" }}
+                      {{ entry.name }}{{ (entry.active ? "" : " (inactive)") | tr }}
                     </option>
                   }
                 }
@@ -267,11 +261,9 @@
           }
           @if (def.amount) {
             <label
-              >{{
-                def.amount === "price"
-                  ? "Price (" + api.session()?.tenant?.currency + ")"
-                  : "Rate (%)"
-              }}
+              >{{ def.amount === ("price" | tr)
+                  ? ("Price (" | tr) + api.session()?.tenant?.currency + ")"
+                  : ("Rate (%)" | tr) }}
               *
               <input
                 type="number"
@@ -284,12 +276,12 @@
             /></label>
           }
           <label class="full"
-            >Notes<textarea
+            >{{ 'Notes' | tr }}<textarea
               name="notes"
               [(ngModel)]="d.notes"
               rows="3"
               maxlength="500"
-              placeholder="Optional details for the team"
+              [placeholder]="'Optional details for the team' | tr"
             ></textarea>
           </label>
           <label class="check-label full"
@@ -297,23 +289,22 @@
               type="checkbox"
               name="active"
               [(ngModel)]="d.active"
-            />Active</label
+            />{{ 'Active' | tr }}</label
           >
         </div>
         @if (parent(); as p) {
           <p class="directory-foot">
-            Missing a {{ p.singular }}?
-            <a [routerLink]="['/masters', p.key]">Manage {{ p.title }}</a>
+            {{ 'Missing a' | tr }} {{ p.singular | tr }}?
+            <a [routerLink]="['/masters', p.key]">{{ 'Manage' | tr }} {{ p.title | tr }}</a>
           </p>
         }
         @if (!d.active) {
           <p class="notice warning">
-            Inactive entries are hidden from staff and new suggestions. Existing
-            records keep their saved values.
+            {{ 'Inactive entries are hidden from staff and new suggestions. Existing records keep their saved values.' | tr }}
           </p>
         }
         @if (editError()) {
-          <div class="notice danger" role="alert">{{ editError() }}</div>
+          <div class="notice danger" role="alert">{{ editError() | tr }}</div>
         }
         <div class="form-actions">
           <button
@@ -322,16 +313,14 @@
             [disabled]="saving()"
             (click)="close()"
           >
-            Cancel
+            {{ 'Cancel' | tr }}
           </button>
           <button class="button primary" [disabled]="saving()" type="submit">
-            {{
-              saving()
-                ? "Saving…"
+            {{ saving()
+                ? ("Saving…" | tr)
                 : editing()
-                  ? "Save changes"
-                  : "Save " + def.singular
-            }}
+                  ? ("Save changes" | tr)
+                  : ("Save " | tr) + (def.singular | tr) }}
           </button>
         </div>
       </form>
@@ -339,7 +328,7 @@
   }
 } @else {
   <div class="empty-state panel">
-    <h1>Unknown master list</h1>
-    <a routerLink="/masters">Browse Masters</a>
+    <h1>{{ 'Unknown master list' | tr }}</h1>
+    <a routerLink="/masters">{{ 'Browse Masters' | tr }}</a>
   </div>
 }

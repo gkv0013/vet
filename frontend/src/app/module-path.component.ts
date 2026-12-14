@@ -1,3 +1,4 @@
+import { TranslatePipe } from "./translate.pipe";
 import {
   Component,
   inject,
@@ -11,12 +12,12 @@ import { IconComponent } from "./art.component";
 @Component({
   selector: "v-module-path",
   standalone: true,
-  imports: [RouterLink, IconComponent],
+  imports: [TranslatePipe, RouterLink, IconComponent],
   template: `
     @let here = nav.selected();
     @if (here.area; as area) {
-      <nav class="clinic-path" aria-label="Breadcrumb">
-        <a routerLink="/modules"><v-icon name="grid" />All modules</a
+      <nav class="clinic-path" [attr.aria-label]="'Breadcrumb' | tr">
+        <a routerLink="/modules"><v-icon name="grid" />{{ 'All modules' | tr }}</a
         ><v-icon name="chevron" />
         @if (here.section; as section) {
           <a
@@ -26,14 +27,14 @@ import { IconComponent } from "./art.component";
           ><v-icon name="chevron" />
           <span>{{ section.title }}</span>
           @if (here.chart) {
-            <v-icon name="chevron" /><span>Patient chart</span>
+            <v-icon name="chevron" /><span>{{ 'Patient chart' | tr }}</span>
           }
         } @else {
           <span>{{ area.title }}</span>
         }
       </nav>
       @if (here.section && !inVisit() ? here.section : undefined; as section) {
-        <nav class="page-switcher" [attr.aria-label]="section.title + ' pages'">
+        <nav class="page-switcher" [attr.aria-label]="section.title + (' pages' | tr)">
           @for (p of section.pages; track p.id) {
             <a
               [routerLink]="p.path"
@@ -41,9 +42,9 @@ import { IconComponent } from "./art.component";
               [attr.aria-current]="
                 here.page === p && !here.chart ? 'page' : null
               "
-              >{{ p.title }}
+              >{{ p.title | tr }}
               @if (p.readOnly) {
-                <v-icon name="lock" aria-label="View only" title="View only" />
+                <v-icon name="lock" [attr.aria-label]="'View only' | tr" [title]="'View only' | tr" />
               }
             </a>
           }

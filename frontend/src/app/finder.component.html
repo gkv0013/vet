@@ -4,14 +4,14 @@
     (keydown.arrowdown)="move($event, 1)"
     (keydown.arrowup)="move($event, -1)"
   >
-    <h2 class="sr-only">Find patients, owners and actions</h2>
+    <h2 class="sr-only">{{ 'Find patients, owners and actions' | tr }}</h2>
     <div class="finder-head">
       <v-icon name="search" /><input
         type="search"
         autofocus
         autocomplete="off"
-        aria-label="Search clinic"
-        placeholder="Pet, owner, phone, chip or action"
+        [attr.aria-label]="'Search clinic' | tr"
+        [placeholder]="'Pet, owner, phone, chip or action' | tr"
         (input)="find($any($event.target).value)"
         (keydown.enter)="first($event)"
       />
@@ -19,10 +19,10 @@
     </div>
     <div class="finder-list">
       @if (patients.error() || owners.error()) {
-        <p class="notice danger">{{ patients.error() || owners.error() }}</p>
+        <p class="notice danger">{{ (patients.error() || owners.error()) | tr }}</p>
       }
       @if (patients.query() && patients.rows().length) {
-        <div class="eyebrow">Patients</div>
+        <div class="eyebrow">{{ 'Patients' | tr }}</div>
         @for (p of patients.rows().slice(0, 6); track p.id) {
           <button class="v-option" (click)="pick.emit(p)">
             <v-pet [species]="p.species" /><span
@@ -32,12 +32,12 @@
                   p.id.slice(0, 8)
                 }}</small
               ></span
-            ><span>{{ p.ward || "Chart" }} →</span>
+            ><span>{{ p.ward || ("Chart" | tr) }} →</span>
           </button>
         }
       }
       @if (patients.query() && owners.rows().length) {
-        <div class="eyebrow">Owners</div>
+        <div class="eyebrow">{{ 'Owners' | tr }}</div>
         @for (o of owners.rows().slice(0, 4); track o.id) {
           <a
             class="v-option"
@@ -45,15 +45,15 @@
             [queryParams]="{ owner: o.id }"
             (click)="closed.emit()"
             ><span>{{ o.name }} · {{ o.phone }}</span
-            ><small>{{ o.petCount }} pets</small></a
+            ><small>{{ o.petCount }} {{ 'pets' | tr }}</small></a
           >
         }
       }
       @if (patients.busy() && patients.query()) {
-        <p class="muted">Searching…</p>
+        <p class="muted">{{ 'Searching…' | tr }}</p>
       }
       @if (actions().length) {
-        <div class="eyebrow">Actions</div>
+        <div class="eyebrow">{{ 'Actions' | tr }}</div>
       }
       @for (a of actions(); track a[0]) {
         <a
@@ -65,7 +65,7 @@
               : {}
           "
           (click)="closed.emit()"
-          >{{ a[0] }}<v-icon name="arrow"
+          >{{ a[0] | tr }}<v-icon name="arrow"
         /></a>
       }
       @for (area of matches(); track area.id) {
@@ -75,7 +75,7 @@
           [queryParams]="nav.hub(area).params"
           (click)="closed.emit()"
           ><b>{{ area.title }}</b
-          ><small>Open module →</small></a
+          ><small>{{ 'Open module →' | tr }}</small></a
         >
         @for (section of area.sections; track section.title) {
           @for (page of section.pages; track page.id) {
@@ -88,7 +88,7 @@
               >{{ page.title }}
               <small
                 >{{ section.title
-                }}{{ page.readOnly ? " · View only" : "" }}</small
+                }}{{ (page.readOnly ? " · View only" : "") | tr }}</small
               ></a
             >
           }
@@ -102,14 +102,14 @@
         !actions().length &&
         !matches().length
       ) {
-        <p class="empty-state">No matches. Try a shorter search.</p>
+        <p class="empty-state">{{ 'No matches. Try a shorter search.' | tr }}</p>
       }
     </div>
     <div class="v-foot">
-      <small>↑ ↓ Navigate · Enter Open</small>
+      <small>{{ '↑ ↓ Navigate · Enter Open' | tr }}</small>
       @if (practice.canRegister()) {
         <button class="link-button" (click)="add.emit()">
-          + Register patient
+          {{ '+ Register patient' | tr }}
         </button>
       }
     </div>

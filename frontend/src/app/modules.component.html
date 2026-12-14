@@ -1,13 +1,13 @@
 @if (!current()) {
   @if (error()) {
     <div class="notice danger" role="alert">
-      {{ error() }}
-      <button class="link-button" (click)="load()">Reload catalog</button>
-      <a routerLink="/modules">All modules</a>
+      {{ error() | tr }}
+      <button class="link-button" (click)="load()">{{ 'Reload catalog' | tr }}</button>
+      <a routerLink="/modules">{{ 'All modules' | tr }}</a>
     </div>
   }
   @if (loading()) {
-    <div class="loading">Loading modules…</div>
+    <div class="loading">{{ 'Loading modules…' | tr }}</div>
   } @else if (!error()) {
     <v-module-directory />
   }
@@ -21,14 +21,14 @@
         ><v-icon [name]="navigation.selected().area?.icon ?? 'file'"
       /></span>
       <div>
-        <h1>{{ module.name }}</h1>
-        <p>{{ module.description }}</p>
+        <h1>{{ module.name | tr }}</h1>
+        <p>{{ module.description | tr }}</p>
       </div>
     </div>
     <div class="heading-actions">
       @if (canWrite) {
         <button class="button primary" (click)="startRecord()">
-          + {{ module.primaryAction }}
+          + {{ module.primaryAction | tr }}
         </button>
       }
     </div>
@@ -36,17 +36,15 @@
   <div class="scope-note register-info">
     <span
       ><v-icon name="file" />
-      {{
-        !canWrite
+      {{ (!canWrite
           ? "View only"
           : booking
             ? "Appointment booking"
-            : "Documentation only"
-      }}
-      · {{ module.fields.length }} fields</span
+            : "Documentation only") | tr }}
+      · {{ module.fields.length }} {{ 'fields' | tr }}</span
     >
     @if (coreRoute(module); as route) {
-      <a [routerLink]="route">{{ coreLabel(module) }} →</a>
+      <a [routerLink]="route">{{ coreLabel(module) | tr }} →</a>
     }
     @for (page of actions(); track page.id) {
       <a [routerLink]="page.path" [queryParams]="page.params"
@@ -54,91 +52,87 @@
       >
     }
     <details>
-      <summary>About this register</summary>
+      <summary>{{ 'About this register' | tr }}</summary>
       <p>
         @if (booking) {
-          Appointments appear on the daily schedule. Times are shown in the
-          clinic time zone ({{ zone }}).
+          {{ 'Appointments appear on the daily schedule. Times are shown in the clinic time zone (' | tr }}{{ zone }}).
         } @else {
-          {{ coverage(module) }}. Saving a record documents the workflow. Use
-          the separate clinical, stock or billing action to complete a
-          transaction.
+          {{ coverage(module) | tr }}{{ '. Saving a record documents the workflow. Use the separate clinical, stock or billing action to complete a transaction.' | tr }}
         }
       </p>
       @if (!canWrite) {
         <p>
-          Your role can review records here. Authorised staff can add and update
-          them.
+          {{ 'Your role can review records here. Authorised staff can add and update them.' | tr }}
         </p>
       }
     </details>
   </div>
   @if (error()) {
     <div class="notice danger" role="alert" style="margin-bottom: 18px">
-      {{ error() }}
+      {{ error() | tr }}
     </div>
   }
   @if (success()) {
     <div class="notice success" role="status" style="margin-bottom: 18px">
-      {{ success() }}
+      {{ success() | tr }}
     </div>
   }
   <section class="panel">
     <div class="toolbar">
       <label class="search menu-search"
-        ><v-icon name="search" /><span class="sr-only">Find a record</span
+        ><v-icon name="search" /><span class="sr-only">{{ 'Find a record' | tr }}</span
         ><input
           type="search"
           [ngModel]="recordSearch()"
           (ngModelChange)="list.search($event)"
           maxlength="200"
-          placeholder="Title, state or record details" /></label
+          [placeholder]="'Title, state or record details' | tr" /></label
       ><span class="filter-summary"
         >{{ filteredRecords().length }}
-        {{ filteredRecords().length === 1 ? "record" : "records" }}</span
+        {{ (filteredRecords().length === 1 ? "record" : "records") | tr }}</span
       ><button
         class="button small"
         (click)="loadRecords()"
         [disabled]="recordsLoading()"
       >
-        Refresh
+        {{ 'Refresh' | tr }}
       </button>
     </div>
     @if (list.error()) {
-      <div role="alert" class="notice danger">{{ list.error() }}</div>
+      <div role="alert" class="notice danger">{{ list.error() | tr }}</div>
     }
     @if (recordsLoading()) {
-      <div class="loading">Loading saved records…</div>
+      <div class="loading">{{ 'Loading saved records…' | tr }}</div>
     } @else {
       <div class="table-scroll">
         <table class="data-table register-table">
           <thead>
             <tr>
-              <th scope="col">Record</th>
-              <th scope="col">Documented state</th>
-              <th scope="col">Updated</th>
-              <th scope="col">Action</th>
+              <th scope="col">{{ 'Record' | tr }}</th>
+              <th scope="col">{{ 'Documented state' | tr }}</th>
+              <th scope="col">{{ 'Updated' | tr }}</th>
+              <th scope="col">{{ 'Action' | tr }}</th>
             </tr>
           </thead>
           <tbody>
             @for (record of filteredRecords(); track record.id) {
               <tr>
-                <td data-column="Record">
+                <td [attr.data-column]="'Record' | tr">
                   <button class="link-button" (click)="showRecord(record)">
                     {{ record.title }}</button
-                  ><span class="sub-value">Version {{ record.version }}</span>
+                  ><span class="sub-value">{{ 'Version' | tr }} {{ record.version }}</span>
                 </td>
-                <td data-column="Status">
+                <td [attr.data-column]="'Status' | tr">
                   <span
                     class="pill record-state"
                     [attr.data-status]="record.status"
-                    >{{ label(record.status) }}</span
+                    >{{ label(record.status) | tr }}</span
                   >
                 </td>
-                <td data-column="Updated">{{ fmt(record.updatedAt) }}</td>
-                <td data-column="Action">
+                <td [attr.data-column]="'Updated' | tr">{{ fmt(record.updatedAt) }}</td>
+                <td [attr.data-column]="'Action' | tr">
                   <button class="button small" (click)="showRecord(record)">
-                    View record
+                    {{ 'View record' | tr }}
                   </button>
                 </td>
               </tr>
@@ -148,22 +142,18 @@
                   <div class="empty-state">
                     <div class="file-empty"><v-icon name="file" /></div>
                     <h3>
-                      {{
-                        recordSearch()
+                      {{ (recordSearch()
                           ? "No matching records"
-                          : "No records yet"
-                      }}
+                          : "No records yet") | tr }}
                     </h3>
                     <p>
-                      {{
-                        canWrite
+                      {{ canWrite
                           ? recordSearch()
-                            ? "Try a different title or status."
-                            : "Select “" +
-                              module.primaryAction +
-                              "” to get started."
-                          : "Records saved by authorized staff appear here."
-                      }}
+                            ? ("Try a different title or status." | tr)
+                            : ("Select “" | tr) +
+                              (module.primaryAction | tr) +
+                              ("” to get started." | tr)
+                          : ("Records saved by authorized staff appear here." | tr) }}
                     </p>
                   </div>
                 </td>
@@ -189,7 +179,7 @@
           <div>
             <h2>{{ record.title }}</h2>
             <span class="muted small"
-              >{{ label(record.status) }} · Version {{ record.version }}</span
+              >{{ label(record.status) | tr }} {{ '· Version' | tr }} {{ record.version }}</span
             >
           </div>
           <div class="row">
@@ -202,55 +192,55 @@
               !(booking && record.status === "completed")
             ) {
               <button class="button small" (click)="startRecord(record)">
-                Edit record
+                {{ 'Edit record' | tr }}
               </button>
             }
             <button
               class="button small subtle"
               (click)="detail.set(null)"
-              aria-label="Close record detail"
+              [attr.aria-label]="'Close record detail' | tr"
             >
-              Close
+              {{ 'Close' | tr }}
             </button>
           </div>
         </div>
         <div class="panel-body">
           <div class="record-meta">
-            <span>Created {{ fmt(record.createdAt) }}</span
-            ><span>Updated {{ fmt(record.updatedAt) }}</span>
+            <span>{{ 'Created' | tr }} {{ fmt(record.createdAt) }}</span
+            ><span>{{ 'Updated' | tr }} {{ fmt(record.updatedAt) }}</span>
             @if (
               api.session()?.user?.role === "admin" ||
               api.session()?.user?.role === "vet"
             ) {
               <a routerLink="/audit" [queryParams]="{ entity: record.id }"
-                >View audit trail →</a
+                >{{ 'View audit trail →' | tr }}</a
               >
             }
           </div>
           @if (historyEnabled()) {
             @if (history.busy()) {
-              <p role="status">Checking signed versions…</p>
+              <p role="status">{{ 'Checking signed versions…' | tr }}</p>
             }
             @if (history.error()) {
               <div role="alert" class="notice danger">
-                {{ history.error() }}
+                {{ history.error() | tr }}
               </div>
             }
             @if (history.rows().length) {
-              <h3>Signed versions</h3>
+              <h3>{{ 'Signed versions' | tr }}</h3>
               @for (rev of history.rows(); track rev.version) {
                 <details style="margin-block: 10px; overflow-wrap: anywhere">
                   <summary>
-                    Version {{ rev.version }} · {{ label(rev.status) }} ·
-                    {{ rev.actor || "Signer unavailable" }} · {{ fmt(rev.at) }}
+                    {{ 'Version' | tr }} {{ rev.version }} · {{ label(rev.status) | tr }} ·
+                    {{ rev.actor || ("Signer unavailable" | tr) }} · {{ fmt(rev.at) }}
                   </summary>
                   <p>
                     <strong>{{ rev.title }}</strong> · {{ rev.reason }}
                   </p>
                   @for (field of module.fields; track field.key) {
                     <div>
-                      <strong>{{ field.label }}</strong>
-                      {{ rev.data[field.key] ?? "—" }}
+                      <strong>{{ field.label | tr }}</strong>
+                      {{ field.type === "select" ? ((rev.data[field.key] ?? "—") | tr) : (rev.data[field.key] ?? "—") }}
                     </div>
                   }
                 </details>
@@ -268,7 +258,7 @@
           <div class="record-data">
             @for (field of module.fields; track field.key) {
               <div>
-                <span class="info-label">{{ field.label }}</span
+                <span class="info-label">{{ field.label | tr }}</span
                 ><span class="info-value" style="white-space: pre-wrap">{{
                   display(record.data[field.key], field)
                 }}</span>
@@ -283,25 +273,24 @@
     <vet-modal (closed)="!saving() && closeEditor()"
       ><div class="dialog-header">
         <div>
-          <h2>{{ heading }}</h2>
+          <h2>{{ heading | tr }}</h2>
           @if (booking) {
             <p>
-              Clinic time · {{ zone }}. Check availability before confirming.
+              {{ 'Clinic time ·' | tr }} {{ zone }}{{ '. Check availability before confirming.' | tr }}
             </p>
           } @else if (consultation) {
             <p>
-              Clinical documentation only. Signing requires a separate
-              authorized action.
+              {{ 'Clinical documentation only. Signing requires a separate authorized action.' | tr }}
             </p>
           } @else {
-            <p>{{ module.name }} · Documentation only</p>
+            <p>{{ module.name | tr }} {{ '· Documentation only' | tr }}</p>
           }
         </div>
         <button
           class="close"
           [disabled]="saving()"
           (click)="closeEditor()"
-          aria-label="Close module record form"
+          [attr.aria-label]="'Close module record form' | tr"
         >
           ×
         </button>
@@ -334,14 +323,14 @@
                         class="link-button"
                         (click)="adding.set(true)"
                       >
-                        + Register a new patient
+                        {{ '+ Register a new patient' | tr }}
                       </button>
                     }
                     @if (patient(); as p) {
                       <div class="patient-context">
                         {{ p.breed || p.species }} ·
-                        {{ p.sex || "Unknown sex" }} ·
-                        {{ p.weightKg ? p.weightKg + " kg" : "Weight unknown" }}
+                        {{ (p.sex || "Unknown sex") | tr }} ·
+                        {{ p.weightKg ? p.weightKg + (" kg" | tr) : ("Weight unknown" | tr) }}
                         @for (alert of p.alerts; track $index) {
                           <strong>{{ alert }}</strong>
                         }
@@ -351,8 +340,7 @@
                 </div>
               } @else if (field.key === "branch_id" && booking) {
                 <label
-                  >{{ caption(field.label)
-                  }}<select
+                  >{{ caption(field.label) }}<select
                     data-field="branch_id"
                     [formControlName]="field.key"
                   >
@@ -369,8 +357,7 @@
                 stringValue(field.key) === api.session()?.tenant?.id
               ) {
                 <label
-                  >{{ caption(field.label)
-                  }}<input
+                  >{{ caption(field.label) }}<input
                     type="text"
                     data-field="branch_id"
                     [value]="api.session()?.tenant?.name"
@@ -382,7 +369,7 @@
                     type="checkbox"
                     [attr.data-field]="field.key"
                     [formControlName]="field.key"
-                  /><span>{{ field.label }}</span></label
+                  /><span>{{ field.label | tr }}</span></label
                 >
               } @else {
                 <label
@@ -391,9 +378,9 @@
                     (!consultation || field.key === 'addendum_reason')
                   "
                   ><span
-                    >{{ field.label }}
+                    >{{ field.label | tr }}
                     @if (field.required) {
-                      <span aria-label="required">*</span>
+                      <span [attr.aria-label]="'required' | tr">*</span>
                     }
                     @if (field.type === "datetime") {
                       <span class="muted">({{ zone }})</span>
@@ -410,14 +397,14 @@
                     }
                     @case ("select") {
                       <select
-                        [attr.aria-label]="field.label"
+                        [attr.aria-label]="field.label | tr"
                         [attr.data-field]="field.key"
                         [formControlName]="field.key"
                         [required]="!!field.required"
                       >
-                        <option value="">Choose an option</option>
+                        <option value="">{{ 'Choose an option' | tr }}</option>
                         @for (option of field.options; track option) {
-                          <option [value]="option">{{ option }}</option>
+                          <option [value]="option">{{ option | tr }}</option>
                         }
                       </select>
                     }
@@ -473,15 +460,15 @@
           }
           <div class="fields end-fields">
             <label
-              >Record title
+              >{{ 'Record title' | tr }}
               <input
                 formControlName="title"
                 maxlength="200"
-                placeholder="Generated automatically if blank"
+                [placeholder]="'Generated automatically if blank' | tr"
             /></label>
             <label
-              >Documented workflow state<select
-                aria-label="Documented workflow state"
+              >{{ 'Documented workflow state' | tr }}<select
+                [attr.aria-label]="'Documented workflow state' | tr"
                 formControlName="status"
                 required
               >
@@ -491,7 +478,7 @@
                     (!hasSignature() ||
                       allowedAfterSignature[module.id].includes(state))
                   ) {
-                    <option [value]="state">{{ label(state) }}</option>
+                    <option [value]="state">{{ label(state) | tr }}</option>
                   }
                 }
               </select></label
@@ -499,7 +486,7 @@
           </div>
           @if (hasSignature()) {
             <label
-              >Reason for amendment
+              >{{ 'Reason for amendment' | tr }}
               <textarea
                 required
                 maxlength="500"
@@ -508,17 +495,16 @@
               ></textarea>
             </label>
             <p class="muted small">
-              This creates a new signed version. Previous versions remain
-              available.
+              {{ 'This creates a new signed version. Previous versions remain available.' | tr }}
             </p>
           }
           @if (formError()) {
-            <div class="notice danger" role="alert">{{ formError() }}</div>
+            <div class="notice danger" role="alert">{{ formError() | tr }}</div>
           }
           <div class="form-actions">
             @if (sessionDraft()) {
               <span class="draft-hint"
-                >Draft kept until reload or sign out</span
+                >{{ 'Draft kept until reload or sign out' | tr }}</span
               >
             }
             <button
@@ -527,10 +513,9 @@
               [disabled]="saving()"
               (click)="closeEditor()"
             >
-              Cancel</button
+              {{ 'Cancel' | tr }}</button
             ><button class="button primary" type="submit" [disabled]="saving()">
-              {{
-                saving()
+              {{ (saving()
                   ? "Saving…"
                   : editing()
                     ? "Save record"
@@ -540,8 +525,7 @@
                         : "Save appointment"
                       : consultation
                         ? "Save consultation"
-                        : "Save record"
-              }}
+                        : "Save record") | tr }}
             </button>
           </div>
         </form>

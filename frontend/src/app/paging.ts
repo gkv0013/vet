@@ -1,3 +1,4 @@
+import { TranslatePipe } from "./translate.pipe";
 import {
   Component,
   DestroyRef,
@@ -93,6 +94,7 @@ export class PagedList<T> {
 }
 
 @Component({
+  imports: [TranslatePipe],
   selector: "vet-pager",
   standalone: true,
   styles: [
@@ -117,18 +119,16 @@ export class PagedList<T> {
   template: `
     @if (changed()) {
       <div class="notice warning" role="alert">
-        Clinic data changed while you were paging.
+        {{ 'Clinic data changed while you were paging.' | tr }}
         <button class="link-button" (click)="go.emit(0)">
-          Refresh from the first page
+          {{ 'Refresh from the first page' | tr }}
         </button>
       </div>
     }
     @if (page() || more()) {
-      <nav aria-label="Record pages">
+      <nav [attr.aria-label]="'Record pages' | tr">
         <span aria-live="polite"
-          >Page {{ page() + 1 }} · {{ count() }} shown{{
-            more() ? " · More records available" : ""
-          }}</span
+          >{{ 'Page' | tr }} {{ page() + 1 }} · {{ count() }} {{ 'shown' | tr }}{{ (more() ? " · More records available" : "") | tr }}</span
         >
         <button
           type="button"
@@ -136,7 +136,7 @@ export class PagedList<T> {
           [disabled]="!page() || busy()"
           (click)="go.emit(page() - 1)"
         >
-          Previous
+          {{ 'Previous' | tr }}
         </button>
         <button
           type="button"
@@ -144,7 +144,7 @@ export class PagedList<T> {
           [disabled]="!more() || busy()"
           (click)="go.emit(page() + 1)"
         >
-          Next
+          {{ 'Next' | tr }}
         </button>
       </nav>
     }

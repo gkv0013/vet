@@ -12,7 +12,15 @@ Open [Finance & reports](http://localhost:8080/modules?area=finance) for financi
 
 ## Operations, access and international evaluation
 
-Open **Operations desk** from the sidebar, or go to [the local desk](http://localhost:8080/desk). The desk includes staff access, MFA, receivables, tariffs, commissions, stock valuation, cash close, trial balances, country reviews and exchange jobs. Each role sees its permitted sections. The Arabic toggle applies to desk controls and navigation. Some forms and messages remain in English. Existing clinic workflows are still available under their original modules.
+Open **Operations desk** from the sidebar, or go to [the local desk](http://localhost:8080/desk). The desk includes staff access, MFA, receivables, tariffs, commissions, stock valuation, cash close, trial balances, country reviews and exchange jobs. Each role sees its permitted sections. The desk uses the language chosen for the workspace.
+
+### English and Arabic
+
+Choose **العربية** at sign-in, in the top bar, in Settings or in the video room. Choose **English** to switch back. The preference is saved for this browser and origin, including on shared workstations. When browser storage is unavailable, the choice lasts until the page reloads.
+
+Arabic switches the document to right-to-left reading order. The interface translates navigation, forms, register definitions, clinical and financial actions, status labels and common validation messages. Names, notes, clinic-defined master data, third-party content and unfamiliar server messages remain as supplied. Language changes preserve API values, clinic time zones, currencies and document settings. The language selector does not translate saved records or certify clinical or fiscal documents.
+
+اختر **العربية** من شاشة الدخول أو الشريط العلوي أو الإعدادات أو غرفة الفيديو. للعودة اختر **English**. تبقى الأسماء والملاحظات والبيانات المسجلة بلغتها الأصلية.
 
 Rebuild the stack together for migration 0024. Read the [setup and acceptance guide](docs/OPERATIONS_DESK.md) before enabling optional services. The default installation never submits data to providers or authorities. Continue to use fictional records.
 
@@ -156,7 +164,7 @@ The catalog has **607 tailored fields** and maps every **F01–F50** workflow in
 
 ## India, Gulf and wider regional use
 
-Country, currency, time zone, presentation direction and integration policy are separate concerns. The demo includes India/INR/Asia-Kolkata and UAE/AED/Asia-Dubai tenants. Time input uses the clinic's time zone, then stores an explicit UTC instant. The interface has an RTL layout preview, not a reviewed Arabic clinical translation.
+Country, currency, time zone, presentation direction and integration policy are separate concerns. The demo includes India/INR/Asia-Kolkata and UAE/AED/Asia-Dubai tenants. Time input uses the clinic's time zone, then stores an explicit UTC instant. Arabic terminology and local documents still require fluent clinical review before production use.
 
 This release does not claim country certification, production fiscal submission, a universally valid vaccination schedule or medicine withdrawal interval. India GST/e-invoicing, Saudi tax/fiscal interfaces, UAE authority forms, regulated medicine processes, record retention, verified language content and hosting/processing obligations must be implemented and validated for the actual launch jurisdiction. The researched blueprint and Rust architecture describe the broader target.
 

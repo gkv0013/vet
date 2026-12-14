@@ -1,3 +1,4 @@
+import { TranslatePipe } from "./translate.pipe";
 import { MasterRow } from "./master-catalog";
 import { MasterOptionsComponent } from "./master-options.component";
 import {
@@ -18,7 +19,7 @@ import { localInput } from "./clinical";
 @Component({
   selector: "v-register",
   standalone: true,
-  imports: [
+  imports: [TranslatePipe,
     MasterOptionsComponent,
     ReactiveFormsModule,
     LookupComponent,

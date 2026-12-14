@@ -1,65 +1,61 @@
 <div class="page-heading">
   <div>
-    <h1>{{ kennels() ? "Kennels" : "Inpatient whiteboard" }}</h1>
+    <h1>{{ (kennels() ? "Kennels" : "Inpatient whiteboard") | tr }}</h1>
     <p class="ward-sync">
-      <v-icon name="clock" />{{
-        store.lastSync()
-          ? "Last synced " + lastUpdated()
-          : "Waiting for ward data"
-      }}
+      <v-icon name="clock" />{{ store.lastSync()
+          ? ("Last synced " | tr) + lastUpdated()
+          : ("Waiting for ward data" | tr) }}
       · {{ zone }}
     </p>
   </div>
   <div class="heading-actions">
     <button
       class="button"
-      aria-label="Refresh"
+      [attr.aria-label]="'Refresh' | tr"
       [attr.aria-busy]="store.busy()"
       (click)="store.refresh()"
       [disabled]="store.busy()"
     >
-      <v-icon name="refresh" />{{ store.busy() ? "Refreshing…" : "Refresh" }}
+      <v-icon name="refresh" />{{ (store.busy() ? "Refreshing…" : "Refresh") | tr }}
     </button>
     @if (canAdmit) {
       <button class="button primary" (click)="newAdmission()">
-        + Admit patient
+        {{ '+ Admit patient' | tr }}
       </button>
     }
   </div>
 </div>
 @if (store.error()) {
   <div class="notice danger" role="alert" style="margin-bottom: 18px">
-    <strong>Updates are unavailable.</strong> {{ store.error() }}
+    <strong>{{ 'Updates are unavailable.' | tr }}</strong> {{ store.error() | tr }}
     @if (store.lastSync()) {
       <p>
-        Showing the last successful snapshot from {{ lastUpdated() }}. Confirm
-        the current record before acting.
+        {{ 'Showing the last successful snapshot from' | tr }} {{ lastUpdated() }}{{ '. Confirm the current record before acting.' | tr }}
       </p>
     }
   </div>
 }
 @if (store.truncated()) {
   <div class="notice warning" role="alert" style="margin-bottom: 18px">
-    This response contains {{ store.patients().length }} of
-    {{ store.total() }} active admissions. The census is incomplete; contact
-    your administrator before relying on this overview.
+    {{ 'This response contains' | tr }} {{ store.patients().length }} {{ 'of' | tr }}
+    {{ store.total() }} {{ 'active admissions. The census is incomplete; contact your administrator before relying on this overview.' | tr }}
   </div>
 }
 <div
   class="stats ward-metrics"
   role="group"
-  aria-label="Show patients across all wards"
+  [attr.aria-label]="'Show patients across all wards' | tr"
 >
   <button
     class="stat census-count"
     type="button"
     (click)="clearFilters()"
     [attr.aria-pressed]="!activeFilters()"
-    title="Show all admitted patients"
+    [title]="'Show all admitted patients' | tr"
   >
-    <span class="stat-label">Admitted patients</span
+    <span class="stat-label">{{ 'Admitted patients' | tr }}</span
     ><span class="stat-number">{{ store.total() }}</span>
-    <span class="stat-caption">All wards</span
+    <span class="stat-caption">{{ 'All wards' | tr }}</span
     ><span class="companions" aria-hidden="true"></span>
   </button>
   <button
@@ -67,134 +63,130 @@
     type="button"
     (click)="showWard('attention')"
     [attr.aria-pressed]="careFilter() === 'attention'"
-    title="Show all patients needing attention"
+    [title]="'Show all patients needing attention' | tr"
   >
-    <v-icon name="bell" /><span class="stat-label">Needs attention</span
+    <v-icon name="bell" /><span class="stat-label">{{ 'Needs attention' | tr }}</span
     ><span class="stat-number">{{ needingAttention() }}</span
-    ><span class="stat-caption">Patients to check</span>
+    ><span class="stat-caption">{{ 'Patients to check' | tr }}</span>
   </button>
   <button
     class="stat overdue-count"
     type="button"
     (click)="showWard('overdue')"
     [attr.aria-pressed]="careFilter() === 'overdue'"
-    title="Show all patients with overdue care"
+    [title]="'Show all patients with overdue care' | tr"
   >
-    <v-icon name="clock" /><span class="stat-label">Overdue care</span
+    <v-icon name="clock" /><span class="stat-label">{{ 'Overdue care' | tr }}</span
     ><span class="stat-number">{{ late() }}</span
-    ><span class="stat-caption">Scheduled tasks</span>
+    ><span class="stat-caption">{{ 'Scheduled tasks' | tr }}</span>
   </button>
   <button
     class="stat result-count"
     type="button"
     (click)="showWard('review')"
     [attr.aria-pressed]="careFilter() === 'review'"
-    title="Show all patients with results to review"
+    [title]="'Show all patients with results to review' | tr"
   >
-    <v-icon name="lab" /><span class="stat-label">Results to review</span
+    <v-icon name="lab" /><span class="stat-label">{{ 'Results to review' | tr }}</span
     ><span class="stat-number">{{ awaitingReview() }}</span
-    ><span class="stat-caption">Reports pending review</span>
+    ><span class="stat-caption">{{ 'Reports pending review' | tr }}</span>
   </button>
 </div>
-<section class="panel" aria-label="Inpatient census">
+<section class="panel" [attr.aria-label]="'Inpatient census' | tr">
   <div class="toolbar ward-filters">
     <label class="search"
-      >Find patient<input
+      >{{ 'Find patient' | tr }}<input
         type="search"
         [ngModel]="search()"
         (ngModelChange)="search.set($event)"
-        placeholder="Patient, owner, bed or team" /></label
+        [placeholder]="'Patient, owner, bed or team' | tr" /></label
     ><label
-      >Ward<select
-        aria-label="Ward"
+      >{{ 'Ward' | tr }}<select
+        [attr.aria-label]="'Ward' | tr"
         [ngModel]="ward()"
         (ngModelChange)="ward.set($event)"
       >
-        <option value="">All wards</option>
+        <option value="">{{ 'All wards' | tr }}</option>
         @for (w of wards(); track w) {
           <option [value]="w">{{ w }}</option>
         }
       </select></label
     ><label
-      >Condition<select
-        aria-label="Condition"
+      >{{ 'Condition' | tr }}<select
+        [attr.aria-label]="'Condition' | tr"
         [ngModel]="condition()"
         (ngModelChange)="condition.set($event)"
       >
-        <option value="">All conditions</option>
-        <option value="not_assessed">Not assessed</option>
-        <option value="stable">Stable</option>
-        <option value="monitoring">Monitoring</option>
-        <option value="priority_review">Priority review</option>
+        <option value="">{{ 'All conditions' | tr }}</option>
+        <option value="not_assessed">{{ 'Not assessed' | tr }}</option>
+        <option value="stable">{{ 'Stable' | tr }}</option>
+        <option value="monitoring">{{ 'Monitoring' | tr }}</option>
+        <option value="priority_review">{{ 'Priority review' | tr }}</option>
       </select></label
     ><label
-      >Care & responsibility<select
-        aria-label="Care & responsibility"
+      >{{ 'Care &amp; responsibility' | tr }}<select
+        [attr.aria-label]="'Care &amp; responsibility' | tr"
         [ngModel]="careFilter()"
         (ngModelChange)="careFilter.set($event)"
       >
-        <option value="">All patients</option>
-        <option value="attention">Needs attention</option>
-        <option value="overdue">Overdue care</option>
-        <option value="review">Results to review</option>
-        <option value="unassigned">Unassigned team</option>
-        <option value="no_plan">No scheduled care</option>
+        <option value="">{{ 'All patients' | tr }}</option>
+        <option value="attention">{{ 'Needs attention' | tr }}</option>
+        <option value="overdue">{{ 'Overdue care' | tr }}</option>
+        <option value="review">{{ 'Results to review' | tr }}</option>
+        <option value="unassigned">{{ 'Unassigned team' | tr }}</option>
+        <option value="no_plan">{{ 'No scheduled care' | tr }}</option>
       </select></label
     >
     <div class="filter-summary" role="status">
-      Showing {{ filtered().length }} of {{ store.patients().length }}
+      {{ 'Showing' | tr }} {{ filtered().length }} {{ 'of' | tr }} {{ store.patients().length }}
       @if (activeFilters()) {
-        <span> · {{ activeFilters() }} active filter(s)</span
-        ><button class="link-button" (click)="clearFilters()">Clear</button>
+        <span> · {{ activeFilters() }} {{ 'active filter(s)' | tr }}</span
+        ><button class="link-button" (click)="clearFilters()">{{ 'Clear' | tr }}</button>
       }
     </div>
   </div>
   @if (store.busy() && !store.lastSync()) {
-    <div class="loading">Loading the inpatient census…</div>
+    <div class="loading">{{ 'Loading the inpatient census…' | tr }}</div>
   } @else if (!filtered().length) {
     <div class="empty-state">
       <h3>
-        {{
-          activeFilters()
+        {{ (activeFilters()
             ? "No patients match these filters"
-            : "No active inpatient stays"
-        }}
+            : "No active inpatient stays") | tr }}
       </h3>
       <p>
-        {{
-          activeFilters()
+        {{ (activeFilters()
             ? "Clear the filters to see the full census."
-            : "Register the animal and admit the patient to begin a stay."
-        }}
+            : "Register the animal and admit the patient to begin a stay.") | tr }}
       </p>
       @if (activeFilters()) {
         <button class="button" (click)="clearFilters()">
-          Clear all filters
+          {{ 'Clear all filters' | tr }}
         </button>
       } @else {
-        <a class="button" routerLink="/registry">Open owners & animals</a>
+        <a class="button" routerLink="/registry">{{ 'Open owners &amp; animals' | tr }}</a>
       }
     </div>
   } @else if (kennels()) {
     @for (w of byWard(); track w.name) {
       <div class="kennels">
-        <h3>{{ w.name }} · {{ w.rows.length }} stays</h3>
+        <h3>{{ w.name }} · {{ w.rows.length }} {{ 'stays' | tr }}</h3>
         <div class="kennel-grid">
           @for (p of w.rows; track p.id) {
             <div>
               <button class="queue-row" (click)="selected.set(p.id)">
                 <v-pet [species]="p.species" /><span
-                  ><b>{{ p.bed || "Unassigned" }} · {{ p.animalName }}</b
+                  ><b>{{ p.bed || ("Unassigned" | tr) }} · <bdi>{{ p.animalName }}</bdi></b
                   ><small
-                    >{{ label(p.condition) }} ·
-                    {{ p.attending || "No vet assigned" }}</small
+                    >{{ label(p.condition) | tr }} ·
+                    {{ p.attending || ("No vet assigned" | tr) }}</small
                   ></span
                 >
               </button>
               <div class="v-foot">
                 <span [class]="lateFor(p) ? 'pill amber' : 'pill'"
-                  >{{ lateFor(p) }} overdue</span
-                ><a [routerLink]="['/patient', p.animalId]">Open chart →</a>
+                  >{{ lateFor(p) }} {{ 'overdue' | tr }}</span
+                ><a [routerLink]="['/patient', p.animalId]">{{ 'Open chart →' | tr }}</a>
               </div>
             </div>
           }
@@ -206,12 +198,12 @@
       <table class="data-table ward-table">
         <thead>
           <tr>
-            <th scope="col">Patient / location</th>
-            <th scope="col">Clinical condition</th>
-            <th scope="col">Scheduled care</th>
-            <th scope="col">Diagnostics / handover</th>
-            <th scope="col" class="team-col">Care team</th>
-            <th scope="col">Stay stage</th>
+            <th scope="col">{{ 'Patient / location' | tr }}</th>
+            <th scope="col">{{ 'Clinical condition' | tr }}</th>
+            <th scope="col">{{ 'Scheduled care' | tr }}</th>
+            <th scope="col">{{ 'Diagnostics / handover' | tr }}</th>
+            <th scope="col" class="team-col">{{ 'Care team' | tr }}</th>
+            <th scope="col">{{ 'Stay stage' | tr }}</th>
           </tr>
         </thead>
         <tbody>
@@ -222,11 +214,11 @@
                   <v-pet [species]="p.species" />
                   <div>
                     <button class="link-button" (click)="selected.set(p.id)">
-                      {{ p.animalName }}</button
+                      <bdi>{{ p.animalName }}</bdi></button
                     ><span class="sub-value"
-                      >{{ p.species }} · {{ p.ownerName }}</span
+                      >{{ p.species }} · <bdi>{{ p.ownerName }}</bdi></span
                     ><span class="sub-value"
-                      >{{ p.ward }} · {{ p.bed || "Bed unassigned" }}</span
+                      >{{ p.ward }} · {{ p.bed || ("Bed unassigned" | tr) }}</span
                     >
                     @if (p.alerts.length) {
                       <span class="pill amber" style="margin-top: 7px"
@@ -242,65 +234,53 @@
               <td data-label="Clinical condition">
                 <span
                   [class]="'pill condition ' + conditionTone(p.condition)"
-                  >{{ label(p.condition) }}</span
-                ><span class="sub-value">{{
-                  p.conditionAssessedAt
+                  >{{ label(p.condition) | tr }}</span
+                ><span class="sub-value">{{ (p.conditionAssessedAt
                     ? fmt(p.conditionAssessedAt, true)
-                    : "Assessment needed"
-                }}</span>
+                    : "Assessment needed") | tr }}</span>
               </td>
               <td data-label="Scheduled care">
                 @if (lateFor(p)) {
-                  <span class="pill amber">{{ lateFor(p) }} overdue</span>
+                  <span class="pill amber">{{ lateFor(p) }} {{ 'overdue' | tr }}</span>
                 }
                 @if (nextCare(p); as task) {
                   <span class="sub-value" style="color: var(--ink)">{{
                     task.name
                   }}</span
-                  ><span class="sub-value">{{ due(task) }}</span>
+                  ><span class="sub-value">{{ due(task) | tr }}</span>
                 } @else {
-                  <span class="pill">{{
-                    p.tasks.length ? "No pending care" : "No scheduled care"
-                  }}</span>
+                  <span class="pill">{{ (p.tasks.length ? "No pending care" : "No scheduled care") | tr }}</span>
                 }
               </td>
               <td data-label="Diagnostics / handover">
                 @if (resultsFor(p)) {
-                  <span class="pill amber">{{ resultsFor(p) }} to review</span>
+                  <span class="pill amber">{{ resultsFor(p) }} {{ 'to review' | tr }}</span>
                 } @else {
-                  <span class="sub-value">{{
-                    p.results.length
+                  <span class="sub-value">{{ (p.results.length
                       ? "No report awaiting review"
-                      : "No diagnostics entered"
-                  }}</span>
+                      : "No diagnostics entered") | tr }}</span>
                 }
-                <span class="sub-value">{{
-                  p.handover
+                <span class="sub-value">{{ (p.handover
                     ? p.handover.acceptedAt
                       ? "Handover accepted"
                       : "Handover pending"
-                    : "Handover not entered"
-                }}</span>
+                    : "Handover not entered") | tr }}</span>
               </td>
               <td data-label="Care team" class="team-col">
-                <span class="main-value" style="font-size: 11px">{{
-                  p.attending || "Attending unassigned"
-                }}</span
-                ><span class="sub-value">{{
-                  p.nurse || "Nurse unassigned"
-                }}</span>
+                <span class="main-value" style="font-size: 11px">{{ p.attending || ("Attending unassigned" | tr) }}</span
+                ><span class="sub-value">{{ p.nurse || ("Nurse unassigned" | tr) }}</span>
               </td>
               <td data-label="Stay stage">
-                <span class="pill outline">{{ label(p.stage) }}</span>
+                <span class="pill outline">{{ label(p.stage) | tr }}</span>
                 @if (p.stage === "discharge_preparation") {
-                  <span class="sub-value">{{ readiness(p) }} / 5 prepared</span>
+                  <span class="sub-value">{{ readiness(p) | tr }} {{ '/ 5 prepared' | tr }}</span>
                 }
                 <button
                   class="link-button small"
                   style="margin-top: 9px; display: block"
                   (click)="selected.set(p.id)"
                 >
-                  Open record →
+                  {{ 'Open record →' | tr }}
                 </button>
               </td>
             </tr>
@@ -311,9 +291,8 @@
   }
   <div class="board-footer">
     <span
-      >Clinical condition is recorded by a veterinarian. Care completion does
-      not change it.</span
-    ><span>Last synced {{ lastUpdated() }} · {{ zone }}</span>
+      >{{ 'Clinical condition is recorded by a veterinarian. Care completion does not change it.' | tr }}</span
+    ><span>{{ 'Last synced' | tr }} {{ lastUpdated() }} · {{ zone }}</span>
   </div>
 </section>
 @if (selected(); as id) {
@@ -323,10 +302,9 @@
   <vet-modal (closed)="!saving() && closeAdmission()"
     ><div class="dialog-header">
       <div>
-        <h2>Admit patient</h2>
+        <h2>{{ 'Admit patient' | tr }}</h2>
         <p>
-          A new stay starts as “Not assessed”, even when no care plan is
-          entered.
+          {{ 'A new stay starts as “Not assessed”, even when no care plan is entered.' | tr }}
         </p>
       </div>
       <button
@@ -334,7 +312,7 @@
         type="button"
         [disabled]="saving()"
         (click)="closeAdmission()"
-        aria-label="Close admission form"
+        [attr.aria-label]="'Close admission form' | tr"
       >
         ×
       </button>
@@ -342,11 +320,11 @@
     <div class="dialog-body">
       @if (error()) {
         <div class="notice danger" role="alert" style="margin-bottom: 18px">
-          {{ error() }}
+          {{ error() | tr }}
         </div>
       }
       @if (formLoading()) {
-        <div class="loading">Loading registered animals and staff…</div>
+        <div class="loading">{{ 'Loading registered animals and staff…' | tr }}</div>
       } @else {
         <datalist id="admission-wards" vMaster="wards"></datalist>
         <datalist
@@ -356,8 +334,7 @@
         ></datalist>
         @if (linkedVisit()) {
           <p class="notice quiet">
-            Linked to checked-in visit {{ linkedVisit().slice(0, 8) }}. Confirm
-            the patient and attending veterinarian.
+            {{ 'Linked to checked-in visit' | tr }} {{ linkedVisit().slice(0, 8) }}{{ '. Confirm the patient and attending veterinarian.' | tr }}
           </p>
         }
         <form [formGroup]="admissionForm" (ngSubmit)="admit()">
@@ -365,7 +342,7 @@
             <div class="full">
               <v-lookup
                 kind="patient"
-                caption="Registered animal"
+                [caption]="'Registered animal' | tr"
                 [value]="admissionForm.controls.animalId.value"
                 [excludeActive]="true"
                 [required]="true"
@@ -379,32 +356,32 @@
                   type="button"
                   (click)="registering.set(true)"
                 >
-                  + Register patient
+                  {{ '+ Register patient' | tr }}
                 </button>
               }
             </div>
             <label
-              >Ward<input
+              >{{ 'Ward' | tr }}<input
                 formControlName="ward"
                 list="admission-wards"
                 required /></label
             ><label
-              >Cage / bed<input
+              >{{ 'Cage / bed' | tr }}<input
                 formControlName="bed"
                 list="admission-kennels"
-                placeholder="Leave blank if pending" /></label
+                [placeholder]="'Leave blank if pending' | tr" /></label
             ><label class="full"
-              >Admission reason<textarea
+              >{{ 'Admission reason' | tr }}<textarea
                 formControlName="reason"
                 rows="2"
                 required
               ></textarea></label
             ><label
-              >Attending veterinarian<select
-                aria-label="Attending veterinarian"
+              >{{ 'Attending veterinarian' | tr }}<select
+                [attr.aria-label]="'Attending veterinarian' | tr"
                 formControlName="attending"
               >
-                <option value="">Unassigned</option>
+                <option value="">{{ 'Unassigned' | tr }}</option>
                 @for (s of staff(); track s.id) {
                   @if (s.role === "vet") {
                     <option [value]="s.name">{{ s.name }}</option>
@@ -412,11 +389,11 @@
                 }
               </select></label
             ><label
-              >Nurse / technician<select
-                aria-label="Nurse / technician"
+              >{{ 'Nurse / technician' | tr }}<select
+                [attr.aria-label]="'Nurse / technician' | tr"
                 formControlName="nurse"
               >
-                <option value="">Unassigned</option>
+                <option value="">{{ 'Unassigned' | tr }}</option>
                 @for (s of staff(); track s.id) {
                   @if (s.role === "nurse" || s.role === "vet") {
                     <option [value]="s.name">{{ s.name }}</option>
@@ -432,13 +409,13 @@
               [disabled]="saving()"
               (click)="closeAdmission()"
             >
-              Cancel</button
+              {{ 'Cancel' | tr }}</button
             ><button
               class="button primary"
               type="submit"
               [disabled]="saving() || admissionForm.invalid"
             >
-              {{ saving() ? "Saving admission…" : "Admit patient" }}
+              {{ (saving() ? "Saving admission…" : "Admit patient") | tr }}
             </button>
           </div>
         </form>

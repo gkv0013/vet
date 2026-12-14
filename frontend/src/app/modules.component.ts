@@ -1,3 +1,5 @@
+import { PreferencesService } from "./preferences.service";
+import { TranslatePipe } from "./translate.pipe";
 import { PagedList, PagerComponent } from "./paging";
 import { ApiError, ApiIssuesDirective } from "./api-contract";
 import { masterFields } from "./master-catalog";
@@ -80,7 +82,7 @@ type FieldValue = string | number | boolean | null;
 @Component({
   selector: "vet-modules",
   standalone: true,
-  imports: [
+  imports: [TranslatePipe,
     PagerComponent,
     ApiIssuesDirective,
     MasterOptionsComponent,
@@ -96,6 +98,7 @@ type FieldValue = string | number | boolean | null;
   templateUrl: "./modules.component.html",
 })
 export class ModulesComponent implements OnDestroy {
+  private readonly language = inject(PreferencesService);
   readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -111,7 +114,10 @@ export class ModulesComponent implements OnDestroy {
   });
   readonly lookup = lookup;
   readonly masterFields = masterFields;
-  readonly caption = prettyField;
+  caption(label: string): string {
+    // Use the complete catalog key in Arabic, including identifier suffixes.
+    return this.language.rtl() ? this.language.text(label) : prettyField(label);
+  }
   readonly branches = signal<{ id: string; name: string }[]>([]);
   readonly adding = signal(false);
   readonly patient = signal<Pet | null>(null);
@@ -376,13 +382,14 @@ export class ModulesComponent implements OnDestroy {
   }
   display(value: unknown, field: ModuleField): string {
     if (value === null || value === undefined || value === "")
-      return "Not recorded";
+      return this.language.text("Not recorded");
     if (this.names()[field.key]) return this.names()[field.key];
     if (field.key === "branch_id")
       return value === this.api.session()?.tenant.id
         ? this.api.session()!.tenant.name
-        : (this.branches().find((b) => b.id === value)?.name ?? "Other branch");
-    if (field.type === "checkbox") return value ? "Yes" : "No";
+        : (this.branches().find((b) => b.id === value)?.name ?? this.language.text("Other branch"));
+    if (field.type === "checkbox") return this.language.text(value ? "Yes" : "No");
+    if (field.type === "select") return this.language.text(String(value));
     if (field.type === "datetime") return this.fmt(String(value));
     return String(value);
   }
@@ -552,9 +559,11 @@ export class ModulesComponent implements OnDestroy {
       this.form.markAllAsTouched();
       const missing = module.fields
         .filter((f) => this.form.controls.data.controls[f.key].invalid)
-        .map((f) => prettyField(f.label));
+        .map((f) => this.caption(f.label));
       this.formError.set(
-        "Check " + (missing.join(", ") || "the required fields") + ".",
+        this.language.rtl()
+          ? "تحقق من " + (missing.join("، ") || "الحقول المطلوبة") + "."
+          : "Check " + (missing.join(", ") || "the required fields") + ".",
       );
       return;
     }

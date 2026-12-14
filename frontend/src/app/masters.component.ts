@@ -1,3 +1,5 @@
+import { PreferencesService } from "./preferences.service";
+import { TranslatePipe } from "./translate.pipe";
 import { ApiError, ApiIssuesDirective } from "./api-contract";
 import { decimals } from "./work-menu";
 import { Component, OnDestroy, computed, inject, signal } from "@angular/core";
@@ -18,7 +20,7 @@ type Draft = Pick<
 @Component({
   selector: "v-masters",
   standalone: true,
-  imports: [
+  imports: [TranslatePipe,
     ApiIssuesDirective,
     FormsModule,
     RouterLink,
@@ -31,6 +33,7 @@ type Draft = Pick<
   styleUrl: "./masters.component.css",
 })
 export class MastersComponent implements OnDestroy {
+  private readonly language = inject(PreferencesService);
   readonly api = inject(ApiService);
   readonly admin = computed(() => this.api.session()?.user.role === "admin");
   readonly kind = signal("");
@@ -187,7 +190,8 @@ export class MastersComponent implements OnDestroy {
         (p) => p.id === data.parentId && (p.active || !data.active),
       )
     ) {
-      this.editError.set("Choose an active " + this.parent()!.singular + ".");
+      const kind = this.parent()!.singular;
+      this.editError.set(this.language.rtl() ? "اختر من السجلات النشطة: " + this.language.text(kind) : "Choose an active " + kind + ".");
       return;
     }
     if (
@@ -224,7 +228,9 @@ export class MastersComponent implements OnDestroy {
       this.query.set(saved.code);
       await this.load();
       if (session === this.api.session() && list === this.list())
-        this.feedback.set(saved.name + (row ? " updated." : " added."));
+        this.feedback.set(this.language.rtl()
+          ? (row ? "تم تحديث " : "تمت إضافة ") + saved.name
+          : saved.name + (row ? " updated." : " added."));
     } catch (e) {
       if (token === this.sequence) {
         this.fieldError.set(e instanceof ApiError ? e : null);

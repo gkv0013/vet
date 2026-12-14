@@ -1,3 +1,5 @@
+import { PreferencesService } from "./preferences.service";
+import { TranslatePipe } from "./translate.pipe";
 import {
   Component,
   inject,
@@ -40,29 +42,29 @@ interface Receipt {
 @Component({
   selector: "vet-owner-booking",
   standalone: true,
-  imports: [FormsModule],
+  imports: [TranslatePipe, FormsModule],
   styles: [
     ":host{display:block;width:100%;max-width:440px;margin:auto} .login-form{max-width:100%} label,select,input{min-width:0;max-width:100%}",
   ],
   template: `
     <form class="login-form" (ngSubmit)="submit()">
-      <h2>Manage an appointment</h2>
+      <h2>{{ 'Manage an appointment' | tr }}</h2>
       @if (done()) {
-        <p class="notice quiet" role="status">{{ done() }}</p>
+        <p class="notice quiet" role="status">{{ done() | tr }}</p>
       } @else if (options(); as o) {
         <p>
           <strong>{{ o.patient }} · {{ o.site }}</strong
-          ><br />Times shown in {{ o.zone }}
+          ><br />{{ 'Times shown in' | tr }} {{ o.zone }}
         </p>
         @if (o.current) {
-          <p>Current appointment · {{ fmt(o.current, o.zone, true) }}</p>
+          <p>{{ 'Current appointment ·' | tr }} {{ fmt(o.current, o.zone, true) }}</p>
         }
         @if (cancelling()) {
           <p class="notice warning">
-            Cancel this appointment for {{ o.patient }}?
+            {{ 'Cancel this appointment for' | tr }} {{ o.patient }}?
           </p>
           <button class="button danger block" type="submit" [disabled]="busy()">
-            Confirm cancellation
+            {{ 'Confirm cancellation' | tr }}
           </button>
           <button
             class="button block"
@@ -70,11 +72,11 @@ interface Receipt {
             [disabled]="busy()"
             (click)="cancelling.set(false)"
           >
-            Keep appointment
+            {{ 'Keep appointment' | tr }}
           </button>
         } @else {
           <label
-            >Visit date<input
+            >{{ 'Visit date' | tr }}<input
               type="date"
               [min]="o.first"
               [max]="o.last"
@@ -85,16 +87,16 @@ interface Receipt {
           /></label>
           @if (o.slots.length) {
             <label
-              >Available times<select
+              >{{ 'Available times' | tr }}<select
                 name="choice"
                 [(ngModel)]="choice"
                 [disabled]="busy()"
               >
-                <option [ngValue]="null">Select a time</option>
+                <option [ngValue]="null">{{ 'Select a time' | tr }}</option>
                 @for (s of o.slots; track $index) {
                   <option [ngValue]="s">
                     {{ fmt(s.starts, o.zone) }} · {{ s.doctor }} ·
-                    {{ s.minutes }} min
+                    {{ s.minutes }} {{ 'min' | tr }}
                   </option>
                 }
               </select></label
@@ -104,12 +106,11 @@ interface Receipt {
               type="submit"
               [disabled]="!choice || busy()"
             >
-              {{ o.current ? "Confirm reschedule" : "Confirm booking" }}
+              {{ (o.current ? "Confirm reschedule" : "Confirm booking") | tr }}
             </button>
           } @else {
             <p role="status">
-              No available times on this date. Choose another date or call the
-              clinic.
+              {{ 'No available times on this date. Choose another date or call the clinic.' | tr }}
             </p>
           }
           @if (o.current) {
@@ -119,7 +120,7 @@ interface Receipt {
               [disabled]="busy()"
               (click)="cancelling.set(true)"
             >
-              Cancel appointment
+              {{ 'Cancel appointment' | tr }}
             </button>
           }
           <button
@@ -128,16 +129,15 @@ interface Receipt {
             [disabled]="busy()"
             (click)="find(o.day)"
           >
-            Refresh times
+            {{ 'Refresh times' | tr }}
           </button>
         }
       } @else {
         <p>
-          Enter the private booking code from your clinic. Each code is valid
-          for one change.
+          {{ 'Enter the private booking code from your clinic. Each code is valid for one change.' | tr }}
         </p>
         <label
-          >Booking code<input
+          >{{ 'Booking code' | tr }}<input
             name="code"
             type="password"
             autocomplete="off"
@@ -151,11 +151,11 @@ interface Receipt {
           type="submit"
           [disabled]="!code.trim() || busy()"
         >
-          Find appointments
+          {{ 'Find appointments' | tr }}
         </button>
       }
       @if (error()) {
-        <p role="alert" class="notice danger">{{ error() }}</p>
+        <p role="alert" class="notice danger">{{ error() | tr }}</p>
       }
       <button
         type="button"
@@ -163,12 +163,13 @@ interface Receipt {
         [disabled]="busy()"
         (click)="back.emit()"
       >
-        Back to sign in
+        {{ 'Back to sign in' | tr }}
       </button>
     </form>
   `,
 })
 export class OwnerBookingComponent {
+  private readonly language = inject(PreferencesService);
   @Output() back = new EventEmitter<void>();
   private api = inject(ApiService);
   readonly options = signal<Openings | null>(null);
@@ -217,10 +218,10 @@ export class OwnerBookingComponent {
       });
       this.done.set(
         r.state === "cancelled"
-          ? "Appointment cancelled for " + o.patient + "."
-          : "Confirmed for " +
+          ? this.language.text("Appointment cancelled for ") + o.patient + "."
+          : this.language.text("Confirmed for ") +
               o.patient +
-              " with " +
+              this.language.text(" with ") +
               r.doctor +
               " · " +
               this.fmt(r.starts, o.zone, true) +
@@ -242,30 +243,28 @@ export class OwnerBookingComponent {
 @Component({
   selector: "vet-booking-access",
   standalone: true,
-  imports: [FormsModule, ModalComponent],
+  imports: [TranslatePipe, FormsModule, ModalComponent],
   template: `
     @if (ws.canRegister()) {
       <button class="link" type="button" (click)="open()">
-        {{ visit ? "Manage owner access" : "Create booking code" }}
+        {{ (visit ? "Manage owner access" : "Create booking code") | tr }}
       </button>
     }
     @if (visible()) {
       <vet-modal (closed)="close()">
         <div class="dialog-header">
-          <h2>Owner booking · {{ patient }}</h2>
+          <h2>{{ 'Owner booking ·' | tr }} {{ patient }}</h2>
         </div>
         <div class="dialog-body">
           <p>
-            {{
-              visit
+            {{ (visit
                 ? "Let the owner reschedule or cancel this appointment."
-                : "Let the owner book one consultation at this branch."
-            }}
-            A new code replaces the previous one for this patient.
+                : "Let the owner book one consultation at this branch.") | tr }}
+            {{ 'A new code replaces the previous one for this patient.' | tr }}
           </p>
           @if (!visit) {
             <label
-              >Branch<select [(ngModel)]="branch">
+              >{{ 'Branch' | tr }}<select [(ngModel)]="branch">
                 <option [value]="tenant.id">{{ tenant.name }}</option>
                 @for (site of sites(); track site.id) {
                   <option [value]="site.id">{{ site.name }}</option>
@@ -279,81 +278,77 @@ export class OwnerBookingComponent {
               [disabled]="busy()"
               (click)="run('issue')"
             >
-              Issue private code
+              {{ 'Issue private code' | tr }}
             </button>
             <button class="button" [disabled]="busy()" (click)="run('revoke')">
-              Revoke current code
+              {{ 'Revoke current code' | tr }}
             </button>
           </div>
           @if (!visit) {
             <details>
-              <summary>Household portal · all pets at this branch</summary>
-              <p>Confirm the owner’s identity and authority for every pet. This separate 24-hour code shows upcoming visits and new owner balances only.</p>
-              <label>Household consent reference
+              <summary>{{ 'Household portal · all pets at this branch' | tr }}</summary>
+              <p>{{ 'Confirm the owner’s identity and authority for every pet. This separate 24-hour code shows upcoming visits and new owner balances only.' | tr }}</p>
+              <label>{{ 'Household consent reference' | tr }}
                 <input [(ngModel)]="consent" maxlength="180" autocomplete="off" />
               </label>
               <div class="form-actions">
-                <button class="button" [disabled]="busy() || consent.trim().length < 2" (click)="run('family')">Issue household code</button>
-                <button class="button" [disabled]="busy()" (click)="run('revokeFamily')">Revoke household access</button>
+                <button class="button" [disabled]="busy() || consent.trim().length < 2" (click)="run('family')">{{ 'Issue household code' | tr }}</button>
+                <button class="button" [disabled]="busy()" (click)="run('revokeFamily')">{{ 'Revoke household access' | tr }}</button>
               </div>
             </details>
           }
           @if (receipt(); as r) {
             @if (r.code) {
               <label
-                >{{ r.state === "family" ? "Household code" : "One-use code" }}<input
+                >{{ (r.state === "family" ? "Household code" : "One-use code") | tr }}<input
                   readonly
                   [value]="r.code"
                   #token
                   (click)="token.select()"
               /></label>
               <p>
-                Give this code directly to the verified owner. Use {{ r.state === "family" ? "Owner access" : "Manage an appointment" }} on the sign-in page. Expires
-                {{ fmt(r.expires, tenant.timeZone, true) }}. It is shown only
-                here.
+                {{ 'Give this code directly to the verified owner. Use' | tr }} {{ (r.state === "family" ? "Owner access" : "Manage an appointment") | tr }} {{ 'on the sign-in page. Expires' | tr }}
+                {{ fmt(r.expires, tenant.timeZone, true) }}{{ '. It is shown only here.' | tr }}
               </p>
             } @else {
               <p class="notice quiet" role="status">
-                {{
-                  r.state === "queued"
+                {{ (r.state === "queued"
                     ? "Reminder queued in Messages for staff to send."
                     : r.state === "revoked"
                       ? "Code revoked."
-                      : "A code was issued. Issue another to replace it if needed."
-                }}
+                      : "A code was issued. Issue another to replace it if needed.") | tr }}
               </p>
             }
           }
           @if (visit) {
-            <h3>Appointment reminder</h3>
+            <h3>{{ 'Appointment reminder' | tr }}</h3>
             <p>
-              Queue a staff reminder 24 hours before the visit, or now if
-              sooner.
+              {{ 'Queue a staff reminder 24 hours before the visit, or now if sooner.' | tr }}
             </p>
             <label
-              >Channel<select [(ngModel)]="channel">
+              >{{ 'Channel' | tr }}<select [(ngModel)]="channel">
                 @for (c of channels; track c) {
-                  <option>{{ c }}</option>
+                  <option [value]="c">{{ c | tr }}</option>
                 }
               </select></label
             >
             <label
-              >Consent reference<input maxlength="180" [(ngModel)]="consent"
+              >{{ 'Consent reference' | tr }}<input maxlength="180" [(ngModel)]="consent"
             /></label>
             <button
               class="button"
               [disabled]="busy() || !consent.trim()"
               (click)="run('remind')"
             >
-              Queue reminder
+              {{ 'Queue reminder' | tr }}
             </button>
           }
           @if (error()) {
-            <p class="notice danger" role="alert">{{ error() }}</p>
+            <p class="notice danger" role="alert">{{ error() | tr }}</p>
           }
           <div class="form-actions">
             <button class="button" [disabled]="busy()" (click)="close()">
-              Close
+              {{ 'Close' | tr }}
             </button>
           </div>
         </div></vet-modal

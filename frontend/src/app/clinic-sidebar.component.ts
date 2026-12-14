@@ -1,3 +1,4 @@
+import { TranslatePipe } from "./translate.pipe";
 import { Practice } from "./practice";
 import {
   Component,
@@ -15,7 +16,7 @@ import { IconComponent } from "./art.component";
 @Component({
   selector: "v-clinic-sidebar",
   standalone: true,
-  imports: [RouterLink, IconComponent],
+  imports: [TranslatePipe, RouterLink, IconComponent],
   templateUrl: "./clinic-sidebar.component.html",
 })
 export class ClinicSidebarComponent {

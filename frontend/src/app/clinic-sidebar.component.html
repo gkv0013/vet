@@ -1,4 +1,4 @@
-<nav class="module-nav" aria-label="Main navigation">
+<nav class="module-nav" [attr.aria-label]="'Main navigation' | tr">
   <a
     routerLink="/today"
     [class.active]="nav.selected().page?.id === 'schedule'"
@@ -14,7 +14,7 @@
       #moduleFilter
       type="search"
       [placeholder]="nav.rtl() ? 'البحث عن صفحة' : 'Find a page'"
-      aria-label="Filter navigation"
+      [attr.aria-label]="'Filter navigation' | tr"
       autocomplete="off"
       [value]="query()"
       (input)="query.set(moduleFilter.value)"
@@ -25,7 +25,7 @@
       <button
         type="button"
         (click)="clearSearch(moduleFilter)"
-        aria-label="Clear navigation search"
+        [attr.aria-label]="'Clear navigation search' | tr"
       >
         ×
       </button>
@@ -34,13 +34,13 @@
   <div class="module-scroll">
     @if (ws.menuError()) {
       <div class="module-retry" role="alert">
-        Some modules could not load.
-        <button type="button" (click)="retry()">Retry</button>
+        {{ 'Some modules could not load.' | tr }}
+        <button type="button" (click)="retry()">{{ 'Retry' | tr }}</button>
       </div>
     }
     @if (query().trim()) {
       <div class="nav-label" role="status">
-        {{ results().length }} matching pages
+        {{ results().length }} {{ 'matching pages' | tr }}
       </div>
       @for (hit of results(); track hit.page.id) {
         <a
@@ -58,7 +58,7 @@
           >
         </a>
       } @empty {
-        <p class="nav-empty">Try a different module or page name.</p>
+        <p class="nav-empty">{{ 'Try a different module or page name.' | tr }}</p>
       }
     } @else {
       @for (group of groups(); track group.title) {
@@ -84,9 +84,7 @@
               >
               <button
                 type="button"
-                [attr.aria-label]="
-                  (opened ? 'Collapse ' : 'Expand ') + area.title
-                "
+                [attr.aria-label]="(opened ? ('Collapse ' | tr) : ('Expand ' | tr)) + area.title"
                 [attr.aria-expanded]="opened"
                 [attr.aria-controls]="'branch-' + area.id"
                 (click)="toggle(area.id)"

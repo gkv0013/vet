@@ -70,7 +70,7 @@ export function dateText(
   if (!iso) return "Not recorded";
   const date = new Date(iso);
   if (!Number.isFinite(date.getTime())) return "Unknown time";
-  return new Intl.DateTimeFormat("en", {
+  return new Intl.DateTimeFormat(typeof document !== "undefined" && document.documentElement.lang === "ar" ? "ar-EG-u-ca-gregory-nu-latn" : "en", {
     timeZone: zone,
     ...(includeDate ? ({ day: "2-digit", month: "short" } as const) : {}),
     hour: "2-digit",

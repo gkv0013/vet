@@ -1,3 +1,4 @@
+import { TranslatePipe } from "../translate.pipe";
 import { MasterOptionsComponent } from "../master-options.component";
 import { ActivatedRoute, Router } from "@angular/router";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
@@ -30,7 +31,7 @@ import { ModalComponent } from "../shared/modal.component";
 @Component({
   selector: "vet-whiteboard",
   standalone: true,
-  imports: [
+  imports: [TranslatePipe,
     MasterOptionsComponent,
     LookupComponent,
     RegisterComponent,

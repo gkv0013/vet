@@ -1,3 +1,4 @@
+import { TranslatePipe } from "./translate.pipe";
 import {
   Component,
   input,
@@ -19,6 +20,7 @@ import {
 } from "./practice";
 export type Choice = Pet | Client | Staff;
 @Component({
+  imports: [TranslatePipe],
   selector: "v-lookup",
   standalone: true,
   templateUrl: "./lookup.component.html",

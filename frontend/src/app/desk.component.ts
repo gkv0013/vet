@@ -1,3 +1,4 @@
+import { TranslatePipe } from "./translate.pipe";
 import { reportFromLab } from "./lab-file";
 import { readStatementXml } from "./statement-xml";
 import { Component, DestroyRef, inject, signal, computed } from "@angular/core";
@@ -210,7 +211,7 @@ const routes: Record<string, string[]> = {
 };
 @Component({
   selector: "vet-desk",
-  imports: [FormsModule, RouterLink, ModalComponent, PagerComponent],
+  imports: [TranslatePipe, FormsModule, RouterLink, ModalComponent, PagerComponent],
   templateUrl: "./desk.component.html",
   styleUrl: "./desk.component.css",
 })

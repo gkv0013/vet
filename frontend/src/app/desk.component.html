@@ -9,7 +9,7 @@
       <h1>{{ t("Operations desk", "مكتب العمليات") }}</h1>
     </div>
     <div class="buttons">
-      <button type="button" (click)="lang.set(!lang())">
+      <button type="button" [attr.lang]="lang() ? 'en' : 'ar'" (click)="lang.set(!lang())">
         {{ t("العربية", "English") }}
       </button>
       @if (user.deskBranch) {
@@ -155,10 +155,10 @@
     </form>
   }
   @if (error()) {
-    <p class="notice danger" role="alert">{{ error() }}</p>
+    <p class="notice danger" role="alert">{{ error() | tr }}</p>
   }
   @if (success()) {
-    <p role="status">{{ success() }}</p>
+    <p role="status">{{ success() | tr }}</p>
   }
   @if (loading()) {
     <p role="status">{{ t("Loading…", "جارٍ التحميل…") }}</p>
@@ -334,7 +334,7 @@
       <p class="hint">{{ t("Search or scan a batch label, then apply filters. A hold blocks dispensing and stock issues until an administrator releases it.", "ابحث برقم الدفعة. الحجز يوقف الصرف حتى يرفعه المسؤول.") }}</p>
     }
     @if (area === "remittance" || area === "timebook") {
-      <p class="hint">{{ t("Internal review only. No funds move. A second administrator must review their own team’s requests.", "مراجعة داخلية فقط. لا يتم تحويل أموال.") }}</p>
+      <p class="hint">{{ t("Internal review only. No funds move. A second administrator must review their own team’s requests.", "مراجعة داخلية فقط. لا يتم تحويل أموال. يجب أن يراجع مسؤول ثانٍ طلبات فريقه.") }}</p>
     }
     <div class="list">
       @for (row of data.items; track row.id) {
@@ -342,9 +342,9 @@
           <div class="main">
             <strong dir="auto">{{ row.label || row.name }}</strong>
             <small
-              >{{ row.kind }} {{ row.at ? date(row.at) : "" }}
+              >{{ ["visits", "materials", "products"].includes(area) ? row.kind : (row.kind | tr) }} {{ row.at ? date(row.at) : "" }}
               @if (tools.includes(area) && row.at) { {{ time(row.at) }} }
-              {{ row.provider }} {{ row.channel }}</small
+              {{ row.provider }} {{ row.channel | tr }}</small
             >
           </div>
           <div class="detail">
@@ -371,8 +371,8 @@
               }
               @case ("ledger") {
                 <span
-                  >{{ t("Debit", "مدين") }} {{ row.debit }} ·
-                  {{ t("Credit", "دائن") }} {{ row.credit }}</span
+                  >{{ t("Debit", "مدين") }} {{ row.debit | tr }} ·
+                  {{ t("Credit", "دائن") }} {{ row.credit | tr }}</span
                 >
                 <small
                   >{{ row.actor }} {{ row.reference }} {{ row.note }}</small
@@ -394,7 +394,7 @@
                 }
               }
               @case ("unmatched") {
-                <span>{{ row.method }} {{ row.id?.slice(0, 8) }}</span>
+                <span>{{ row.method | tr }} {{ row.id?.slice(0, 8) }}</span>
               }
               @case ("bankHistory") {
                 <span>{{ row.actor }} · {{ row.note }}</span>
@@ -427,7 +427,7 @@
                 <span>{{ row.invoice }}</span>
               }
               @case ("documents") {
-                <span>{{ row.route }} {{ row.review }} {{ row.reviewer }}</span>
+                <span>{{ row.route | tr }} {{ row.review }} {{ row.reviewer }}</span>
                 @if (!row.profile) {
                   <small>{{
                     t("No profile on issue date", "لا يوجد ملف بتاريخ الإصدار")
@@ -436,8 +436,8 @@
               }
               @case ("jobs") {
                 <small
-                  >{{ row.reference }} {{ row.outcome }}
-                  {{ row.providerStatus }} {{ row.reason }}</small
+                  >{{ row.reference }} {{ row.outcome | tr }}
+                  {{ row.providerStatus | tr }} {{ row.reason }}</small
                 >
                 @if (row.url && row.state === "ready") {
                   <a
@@ -450,7 +450,7 @@
               }
               @case ("access") {
                 <span
-                  >{{ row.email }} · {{ row.role }} ·
+                  >{{ row.email }} · {{ row.role | tr }} ·
                   {{
                     branchName(row.branch) || t("All branches", "كل الفروع")
                   }}</span
@@ -469,7 +469,7 @@
               <strong dir="auto">{{ money(row.amount) }}</strong>
             }
             @if (row.state) {
-              <small>{{ row.state }}</small>
+              <small>{{ row.state | tr }}</small>
             }
             @if (area === "access") {
               <small>{{
@@ -545,7 +545,7 @@
           @if (choices[act]) {
             <label>{{ t("Category", "الفئة") }}
               <select required name="category" [(ngModel)]="form.category">
-                @for (choice of choices[act]; track choice) { <option>{{ choice }}</option> }
+                @for (choice of choices[act]; track choice) { <option [value]="choice">{{ choice | tr }}</option> }
               </select>
             </label>
           }
@@ -595,7 +595,7 @@
                   }}
                   <select required [name]="side" [(ngModel)]="form[side]">
                     @for (name of adjustmentAccounts; track name) {
-                      <option [value]="name">{{ name }}</option>
+                      <option [value]="name">{{ name | tr }}</option>
                     }
                   </select>
                 </label>
@@ -628,8 +628,8 @@
               }}
             </p>
             <span
-              >{{ t("Debit", "مدين") }} {{ selected.credit }} ·
-              {{ t("Credit", "دائن") }} {{ selected.debit }}</span
+              >{{ t("Debit", "مدين") }} {{ selected.credit | tr }} ·
+              {{ t("Credit", "دائن") }} {{ selected.debit | tr }}</span
             >
           }
           @if (act === "paySupplier") {
@@ -754,7 +754,7 @@
                     <span
                       >{{ item.label
                       }}<small
-                        >{{ date(item.at) }} · {{ item.kind }}</small
+                        >{{ date(item.at) }} · {{ item.kind | tr }}</small
                       ></span
                     >
                     <bdi>{{ money(item.amount) }}</bdi>
@@ -825,7 +825,7 @@
             </div>
           }
           <p>
-            {{ selected.kind }} · {{ date(selected.at) }}
+            {{ selected.kind | tr }} · {{ date(selected.at) }}
             {{ selected.provider }} {{ selected.administration }}
             {{ selected.frequency }} {{ selected.validUntil }}
             {{ selected.licence }}
@@ -845,7 +845,7 @@
             >
           }
           <p>
-            {{ selected.route }} {{ selected.review }} {{ selected.reviewer }}
+            {{ selected.route | tr }} {{ selected.review }} {{ selected.reviewer }}
             {{ selected.note }}
           </p>
           <small>{{
@@ -894,7 +894,7 @@
                   ];
                   track roleName
                 ) {
-                  <option>{{ roleName }}</option>
+                  <option [value]="roleName">{{ roleName | tr }}</option>
                 }
               </select></label
             >
@@ -980,7 +980,7 @@
             <label
               >{{ t("Language", "اللغة")
               }}<select name="locale" [(ngModel)]="form.locale">
-                <option value="en">English</option>
+                <option value="en">{{ 'English' | tr }}</option>
                 <option value="ar">العربية</option>
               </select></label
             >
@@ -990,7 +990,7 @@
               >{{ t("Review route", "مسار المراجعة")
               }}<select name="route" required [(ngModel)]="form.route">
                 @for (path of paths(); track path) {
-                  <option>{{ path }}</option>
+                  <option [value]="path">{{ path | tr }}</option>
                 }
               </select></label
             >
@@ -1027,7 +1027,7 @@
                   m of ["Cash", "Card", "UPI", "Transfer", "Insurance"];
                   track m
                 ) {
-                  <option>{{ m }}</option>
+                  <option [value]="m">{{ m | tr }}</option>
                 }
               </select></label
             ><small>{{
@@ -1059,7 +1059,7 @@
             </p>
           }
           @case ("import") {
-            <label>{{ selected.kind === "diagnostic" ? "FHIR JSON or test HL7 v2.5.1 ORU file" : "FHIR JSON file" }}
+            <label>{{ (selected.kind === "diagnostic" ? "FHIR JSON or test HL7 v2.5.1 ORU file" : "FHIR JSON file") | tr }}
               <input type="file" #reportFile [accept]="selected.kind === 'diagnostic' ? '.json,.hl7' : '.json'"
                 (change)="loadReport(reportFile)" />
             </label>
@@ -1081,9 +1081,9 @@
               <label
                 >{{ t("Priority", "الأولوية")
                 }}<select name="priority" [(ngModel)]="form.priority">
-                  <option>Routine</option>
-                  <option>Urgent</option>
-                  <option>Critical</option>
+                  <option value="Routine">{{ 'Routine' | tr }}</option>
+                  <option value="Urgent">{{ 'Urgent' | tr }}</option>
+                  <option value="Critical">{{ 'Critical' | tr }}</option>
                 </select></label
               >
             }
@@ -1141,7 +1141,7 @@
           </label>
         }
         @if (issue()) {
-          <p class="notice danger" role="alert">{{ issue() }}</p>
+          <p class="notice danger" role="alert">{{ issue() | tr }}</p>
         }
         @if (act !== "view") {
           <button

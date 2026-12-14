@@ -1,3 +1,4 @@
+import { TranslatePipe } from "./translate.pipe";
 import { BookingAccessComponent } from "./booking.component";
 import { Component, inject, signal, computed, DestroyRef } from "@angular/core";
 import { ActivatedRoute, RouterLink } from "@angular/router";
@@ -9,7 +10,7 @@ import { PatientDrawerComponent } from "./clinical/patient-drawer.component";
 @Component({
   selector: "v-chart",
   standalone: true,
-  imports: [
+  imports: [TranslatePipe,
     BookingAccessComponent,
     RouterLink,
     PetComponent,
@@ -139,7 +140,7 @@ export class ChartComponent {
     return (
       dateText(iso, this.zone, true) +
       " · " +
-      new Intl.DateTimeFormat("en", {
+      new Intl.DateTimeFormat(typeof document !== "undefined" && document.documentElement.lang === "ar" ? "ar-EG-u-ca-gregory-nu-latn" : "en", {
         year: "numeric",
         timeZone: this.zone,
       }).format(new Date(iso))

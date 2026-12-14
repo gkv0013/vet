@@ -1,3 +1,5 @@
+import { PreferencesService } from "./preferences.service";
+import { TranslatePipe } from "./translate.pipe";
 import { ImagePreviewComponent } from "./image-preview.component";
 import { lotSymbol } from "./local-media";
 import { sealDraft, readDraft, relatedNotes, reviewPassages } from "./visit-drafts";
@@ -202,7 +204,7 @@ const related: Record<string, string[]> = {
 @Component({
   selector: "vet-work",
   standalone: true,
-  imports: [
+  imports: [TranslatePipe,
     PagerComponent,
     ApiIssuesDirective,
     FormsModule,
@@ -216,6 +218,7 @@ const related: Record<string, string[]> = {
   styleUrl: "./work.component.css",
 })
 export class WorkComponent {
+  private readonly language = inject(PreferencesService);
   readonly barcode = computed(() => {
     const row = this.selected();
     return row?.kind === "lot" ? lotSymbol(row.label) : null;
@@ -238,6 +241,10 @@ export class WorkComponent {
       return "Review published hours and open slots. Reception or an administrator can publish or withdraw a shift.";
     if (this.kind() === "block")
       return "Review leave and closures. Reception or an administrator can update availability.";
+    if (this.language.rtl()) {
+      const roles = f.write.map(role => this.language.text(role)).join(" أو ");
+      return "يمكنك مراجعة هذه السجلات. لإضافة سجل تواصل مع " + roles + ".";
+    }
     return (
       "You can review these records. To add an entry, contact " +
       f.write
@@ -887,7 +894,11 @@ export class WorkComponent {
         const field = fields.find((f) => f.key === key);
         return {
           key: field?.label ?? key.replace(/([A-Z])/g, " $1"),
-          value: field?.type === "time" ? this.stamp(String(v)) : this.name(v),
+          value: field?.type === "time"
+            ? this.stamp(String(v))
+            : field?.type.includes("/") && !/^[#@]/.test(field.type)
+              ? this.language.text(String(v))
+              : this.name(v),
         };
       });
   }
@@ -900,11 +911,11 @@ export class WorkComponent {
         id: l.id,
         name:
           l.label +
-          " · expires " +
+          this.language.text(" · expires ") +
           l.expiry +
           " · " +
           l.available +
-          " available",
+          this.language.text(" available"),
       }));
     if (type === "branch") return this.sites();
     if (type.startsWith("#"))
@@ -937,7 +948,7 @@ export class WorkComponent {
             .join(" · "),
         }));
     }
-    return type.split("/").map((v) => ({ name: v, id: v }));
+    return type.split("/").map((v) => ({ name: this.language.text(v), id: v }));
   }
   sources(f: Field) {
     if (!f.type.startsWith("@")) return [];
@@ -1137,7 +1148,9 @@ export class WorkComponent {
           }
           if (!value) {
             if (this.isRequired(f))
-              throw Error("Enter " + f.label.toLowerCase() + ".");
+              throw Error(this.language.rtl()
+                ? "أدخل " + this.language.text(f.label) + "."
+                : "Enter " + f.label.toLowerCase() + ".");
             continue;
           }
           fields[f.key] =
@@ -1156,7 +1169,7 @@ export class WorkComponent {
       }>("/work/" + k, payload);
       this.saving.set(false);
       this.close();
-      this.success.set(saved.label + " · " + saved.state);
+      this.success.set(saved.label + " · " + this.language.text(saved.state));
       this.code.set(saved.code ?? "");
       await this.load();
     } catch (err) {

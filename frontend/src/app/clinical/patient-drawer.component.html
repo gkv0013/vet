@@ -2,13 +2,13 @@
   #dialog
   class="patient-dialog"
   (cancel)="requestClose($event)"
-  aria-label="Inpatient record"
+  [attr.aria-label]="'Inpatient record' | tr"
 >
   <div class="dialog-header">
     <div class="patient-identity">
       <v-pet [species]="patient()?.species ?? null" />
       <div>
-        <h2>{{ patient()?.animalName || "Patient record" }}</h2>
+        <h2>{{ patient()?.animalName || ("Patient record" | tr) }}</h2>
         <p>
           {{ patient()?.species }} · {{ patient()?.ward }} {{ patient()?.bed
           }}<br />{{ patient()?.ownerName }}
@@ -20,15 +20,15 @@
       class="close"
       (click)="requestClose()"
       [disabled]="busy()"
-      aria-label="Close patient record"
+      [attr.aria-label]="'Close patient record' | tr"
     >
       ×
     </button>
   </div>
   @if (loading()) {
-    <div class="loading">Loading the current clinical record…</div>
+    <div class="loading">{{ 'Loading the current clinical record…' | tr }}</div>
   } @else if (patient(); as p) {
-    <div class="patient-tabs" role="group" aria-label="Patient sections">
+    <div class="patient-tabs" role="group" [attr.aria-label]="'Patient sections' | tr">
       @for (tab of tabs; track tab) {
         <button
           type="button"
@@ -36,52 +36,49 @@
           [attr.aria-pressed]="activeTab() === tab"
           (click)="setTab(tab)"
         >
-          {{ label(tab) }}
+          {{ label(tab) | tr }}
         </button>
       }
     </div>
     <div class="dialog-body">
       @if (error()) {
         <div class="notice danger" role="alert" style="margin-bottom: 18px">
-          {{ error() }}
+          {{ error() | tr }}
         </div>
       }
       @if (success()) {
         <div class="notice success" role="status" style="margin-bottom: 18px">
-          {{ success() }}
+          {{ success() | tr }}
         </div>
       }
       @if (isDischarged()) {
         <div class="notice quiet" style="margin-bottom: 18px">
-          Departure recorded {{ fmt(p.dischargedAt, true) }}.
-          {{
-            p.disposition && p.disposition !== "routine"
-              ? "Disposition: " + label(p.disposition) + ". "
-              : ""
-          }}Pending care, diagnostics and continuing-care responsibility remain
-          available.
+          {{ 'Departure recorded' | tr }} {{ fmt(p.dischargedAt, true) }}.
+          {{ p.disposition && p.disposition !== ("routine" | tr)
+              ? ("Disposition: " | tr) + (label(p.disposition) | tr) + ". "
+              : "" }}{{ 'Pending care, diagnostics and continuing-care responsibility remain available.' | tr }}
         </div>
       }
       @if (p.visitId && clinicalAccess) {
         <div class="notice quiet">
-          Visit {{ p.visitId.slice(0, 8) }} ·
+          {{ 'Visit' | tr }} {{ p.visitId.slice(0, 8) }} ·
           <a routerLink="/work/encounter" [queryParams]="{ visit: p.visitId }"
-            >Consultation</a
+            >{{ 'Consultation' | tr }}</a
           >
           ·
           <a routerLink="/work/result" [queryParams]="{ visit: p.visitId }"
-            >Results</a
+            >{{ 'Results' | tr }}</a
           >
           ·
           <a routerLink="/work/lab" [queryParams]="{ visit: p.visitId }"
-            >Lab orders</a
+            >{{ 'Lab orders' | tr }}</a
           >
           @if (role !== "nurse") {
             ·
             <a
               routerLink="/work/prescription"
               [queryParams]="{ visit: p.visitId }"
-              >Prescriptions</a
+              >{{ 'Prescriptions' | tr }}</a
             >
           }
         </div>
@@ -93,50 +90,42 @@
         @case ("overview") {
           <section class="detail-section">
             <div class="row space-between">
-              <h3>Current clinical condition</h3>
-              <span class="pill" [class]="'pill ' + tone(p.condition)">{{
-                label(p.condition)
-              }}</span>
+              <h3>{{ 'Current clinical condition' | tr }}</h3>
+              <span class="pill" [class]="'pill ' + tone(p.condition)">{{ label(p.condition) | tr }}</span>
             </div>
             <p class="muted small" style="margin-top: 9px">
-              {{
-                p.conditionAssessedAt
-                  ? "Assessed " +
+              {{ p.conditionAssessedAt
+                  ? ("Assessed " | tr) +
                     fmt(p.conditionAssessedAt, true) +
-                    " by " +
-                    (p.conditionAssessedBy || "the attending clinician")
-                  : "No clinical assessment recorded. Missing information is not treated as stable."
-              }}
+                    (" by " | tr) +
+                    (p.conditionAssessedBy || ("the attending clinician" | tr))
+                  : ("No clinical assessment recorded. Missing information is not treated as stable." | tr) }}
             </p>
           </section>
           <section class="detail-section">
             <div class="info-grid">
               <div>
-                <span class="info-label">Admission reason</span
-                ><span class="info-value">{{
-                  p.reason || "Not recorded"
-                }}</span>
+                <span class="info-label">{{ 'Admission reason' | tr }}</span
+                ><span class="info-value">{{ p.reason || ("Not recorded" | tr) }}</span>
               </div>
               <div>
-                <span class="info-label">Admitted</span
+                <span class="info-label">{{ 'Admitted' | tr }}</span
                 ><span class="info-value">{{ fmt(p.admittedAt, true) }}</span>
               </div>
               <div>
-                <span class="info-label">Attending veterinarian</span
-                ><span class="info-value">{{
-                  p.attending || "Unassigned"
-                }}</span>
+                <span class="info-label">{{ 'Attending veterinarian' | tr }}</span
+                ><span class="info-value">{{ p.attending || ("Unassigned" | tr) }}</span>
               </div>
               <div>
-                <span class="info-label">Nurse / technician</span
-                ><span class="info-value">{{ p.nurse || "Unassigned" }}</span>
+                <span class="info-label">{{ 'Nurse / technician' | tr }}</span
+                ><span class="info-value">{{ p.nurse || ("Unassigned" | tr) }}</span>
               </div>
               <div>
-                <span class="info-label">Stay stage</span
-                ><span class="info-value">{{ label(p.stage) }}</span>
+                <span class="info-label">{{ 'Stay stage' | tr }}</span
+                ><span class="info-value">{{ label(p.stage) | tr }}</span>
               </div>
               <div>
-                <span class="info-label">Animal identifier</span
+                <span class="info-label">{{ 'Animal identifier' | tr }}</span
                 ><span class="info-value">{{ p.animalId }}</span>
               </div>
             </div>
@@ -154,22 +143,22 @@
               (ngSubmit)="saveCondition()"
               class="task-form"
             >
-              <h3>Record a clinical assessment</h3>
+              <h3>{{ 'Record a clinical assessment' | tr }}</h3>
               <div class="fields">
                 <label
-                  >Condition<select
-                    aria-label="Condition"
+                  >{{ 'Condition' | tr }}<select
+                    [attr.aria-label]="'Condition' | tr"
                     formControlName="condition"
                   >
-                    <option value="not_assessed">Not assessed</option>
-                    <option value="stable">Stable</option>
-                    <option value="monitoring">Monitoring</option>
-                    <option value="priority_review">Priority review</option>
+                    <option value="not_assessed">{{ 'Not assessed' | tr }}</option>
+                    <option value="stable">{{ 'Stable' | tr }}</option>
+                    <option value="monitoring">{{ 'Monitoring' | tr }}</option>
+                    <option value="priority_review">{{ 'Priority review' | tr }}</option>
                   </select></label
                 ><label
-                  >Assessment note<input
+                  >{{ 'Assessment note' | tr }}<input
                     formControlName="note"
-                    placeholder="Reason and relevant context"
+                    [placeholder]="'Reason and relevant context' | tr"
                     required
                 /></label>
               </div>
@@ -179,7 +168,7 @@
                   type="submit"
                   [disabled]="busy() || conditionForm.invalid"
                 >
-                  Record assessment
+                  {{ 'Record assessment' | tr }}
                 </button>
               </div>
             </form>
@@ -192,24 +181,24 @@
               [parentName]="assignmentForm.controls.ward.value"
             ></datalist>
             <form [formGroup]="assignmentForm" (ngSubmit)="saveAssignment()">
-              <h3 style="margin-bottom: 15px">Location & responsibility</h3>
+              <h3 style="margin-bottom: 15px">{{ 'Location &amp; responsibility' | tr }}</h3>
               <div class="fields">
                 <label
-                  >Ward<input
+                  >{{ 'Ward' | tr }}<input
                     formControlName="ward"
                     list="assignment-wards"
                     required /></label
                 ><label
-                  >Cage / bed<input
+                  >{{ 'Cage / bed' | tr }}<input
                     formControlName="bed"
                     list="assignment-kennels"
-                    placeholder="Blank means assignment pending" /></label
+                    [placeholder]="'Blank means assignment pending' | tr" /></label
                 ><label
-                  >Attending<select
-                    aria-label="Attending"
+                  >{{ 'Attending' | tr }}<select
+                    [attr.aria-label]="'Attending' | tr"
                     formControlName="attending"
                   >
-                    <option value="">Unassigned</option>
+                    <option value="">{{ 'Unassigned' | tr }}</option>
                     @for (s of staff(); track s.id) {
                       @if (s.role === "vet") {
                         <option [value]="s.name">{{ s.name }}</option>
@@ -217,11 +206,11 @@
                     }
                   </select></label
                 ><label
-                  >Nurse / technician<select
-                    aria-label="Nurse / technician"
+                  >{{ 'Nurse / technician' | tr }}<select
+                    [attr.aria-label]="'Nurse / technician' | tr"
                     formControlName="nurse"
                   >
-                    <option value="">Unassigned</option>
+                    <option value="">{{ 'Unassigned' | tr }}</option>
                     @for (s of staff(); track s.id) {
                       @if (s.role === "nurse" || s.role === "vet") {
                         <option [value]="s.name">{{ s.name }}</option>
@@ -229,16 +218,16 @@
                     }
                   </select></label
                 ><label class="full"
-                  >Stay stage<select
-                    aria-label="Stay stage"
+                  >{{ 'Stay stage' | tr }}<select
+                    [attr.aria-label]="'Stay stage' | tr"
                     formControlName="stage"
                   >
-                    <option value="admitted">Admitted</option>
-                    <option value="active_care">Active care</option>
-                    <option value="procedure">In procedure</option>
-                    <option value="recovery">Recovery</option>
+                    <option value="admitted">{{ 'Admitted' | tr }}</option>
+                    <option value="active_care">{{ 'Active care' | tr }}</option>
+                    <option value="procedure">{{ 'In procedure' | tr }}</option>
+                    <option value="recovery">{{ 'Recovery' | tr }}</option>
                     <option value="discharge_preparation">
-                      Discharge preparation
+                      {{ 'Discharge preparation' | tr }}
                     </option>
                   </select></label
                 >
@@ -249,7 +238,7 @@
                   type="submit"
                   [disabled]="busy() || assignmentForm.invalid"
                 >
-                  Save assignment
+                  {{ 'Save assignment' | tr }}
                 </button>
               </div>
             </form>
@@ -258,9 +247,9 @@
         @case ("care") {
           <div class="row space-between" style="margin-bottom: 16px">
             <div>
-              <h3>Care schedule</h3>
+              <h3>{{ 'Care schedule' | tr }}</h3>
               <p class="muted small" style="margin-top: 5px">
-                {{ zone }} · {{ lateCount() }} overdue occurrence(s)
+                {{ zone }} · {{ lateCount() }} {{ 'overdue occurrence(s)' | tr }}
               </p>
             </div>
             @if (clinician && !isDischarged()) {
@@ -269,16 +258,13 @@
                 type="button"
                 (click)="showTaskForm.set(!showTaskForm())"
               >
-                {{ showTaskForm() ? "Close form" : "Schedule care" }}
+                {{ (showTaskForm() ? "Close form" : "Schedule care") | tr }}
               </button>
             }
           </div>
           @if (isDischarged()) {
             <div class="notice quiet" style="margin-bottom: 18px">
-              Reconcile outstanding care explicitly. Late documentation of
-              inpatient care must use the actual time before departure;
-              completed communication or other follow-up work can use a later
-              time.
+              {{ 'Reconcile outstanding care explicitly. Late documentation of inpatient care must use the actual time before departure; completed communication or other follow-up work can use a later time.' | tr }}
             </div>
           }
           @if (showTaskForm() && !isDischarged()) {
@@ -287,38 +273,38 @@
               (ngSubmit)="scheduleTasks()"
               class="task-form"
             >
-              <h3>Schedule ordered care</h3>
+              <h3>{{ 'Schedule ordered care' | tr }}</h3>
               <div class="fields">
                 <label class="full"
-                  >Care task<input
+                  >{{ 'Care task' | tr }}<input
                     formControlName="name"
-                    placeholder="Name of the ordered task"
+                    [placeholder]="'Name of the ordered task' | tr"
                     required /></label
                 ><label
-                  >Kind<select aria-label="Kind" formControlName="kind">
-                    <option value="observation">Observation</option>
+                  >{{ 'Kind' | tr }}<select [attr.aria-label]="'Kind' | tr" formControlName="kind">
+                    <option value="observation">{{ 'Observation' | tr }}</option>
                     @if (role === "vet") {
-                      <option value="medication">Medication</option>
-                      <option value="procedure">Procedure</option>
+                      <option value="medication">{{ 'Medication' | tr }}</option>
+                      <option value="procedure">{{ 'Procedure' | tr }}</option>
                     }
-                    <option value="feeding">Feeding</option>
-                    <option value="communication">Communication</option>
-                    <option value="other">Other</option>
+                    <option value="feeding">{{ 'Feeding' | tr }}</option>
+                    <option value="communication">{{ 'Communication' | tr }}</option>
+                    <option value="other">{{ 'Other' | tr }}</option>
                   </select></label
                 ><label
-                  >First due time ({{ zone }})<input
+                  >{{ 'First due time (' | tr }}{{ zone }})<input
                     type="datetime-local"
                     formControlName="dueAt"
                     required /></label
                 ><label
-                  >Number of occurrences<input
+                  >{{ 'Number of occurrences' | tr }}<input
                     type="number"
                     formControlName="repeatCount"
                     min="1"
                     max="48"
                     step="1" /></label
                 ><label
-                  >Interval in minutes<input
+                  >{{ 'Interval in minutes' | tr }}<input
                     type="number"
                     formControlName="intervalMinutes"
                     min="1"
@@ -326,8 +312,7 @@
                 /></label>
               </div>
               <p class="field-hint" style="margin-top: 10px">
-                Care tasks document an explicit order. Medication task
-                scheduling does not calculate or authorize a dose.
+                {{ 'Care tasks document an explicit order. Medication task scheduling does not calculate or authorize a dose.' | tr }}
               </p>
               <div class="form-actions">
                 <button
@@ -335,7 +320,7 @@
                   type="submit"
                   [disabled]="busy() || taskForm.invalid"
                 >
-                  Save care schedule
+                  {{ 'Save care schedule' | tr }}
                 </button>
               </div>
             </form>
@@ -346,32 +331,32 @@
               (ngSubmit)="saveOutcome()"
               class="task-form"
             >
-              <h3>{{ task.name }} — record outcome</h3>
+              <h3>{{ task.name }} {{ '— record outcome' | tr }}</h3>
               <p class="muted small" style="margin-bottom: 14px">
-                Scheduled {{ fmt(task.dueAt, true) }} · Recording as
-                {{ api.session()!.user.name }}
+                {{ 'Scheduled' | tr }} {{ fmt(task.dueAt, true) }} {{ '· Recording as' | tr }}
+                <bdi>{{ api.session()!.user.name }}</bdi>
               </p>
               <div class="fields">
                 <label
-                  >Outcome<select aria-label="Outcome" formControlName="status">
-                    <option value="completed">Completed</option>
-                    <option value="held">Held</option>
-                    <option value="not_performed">Not performed</option>
+                  >{{ 'Outcome' | tr }}<select [attr.aria-label]="'Outcome' | tr" formControlName="status">
+                    <option value="completed">{{ 'Completed' | tr }}</option>
+                    <option value="held">{{ 'Held' | tr }}</option>
+                    <option value="not_performed">{{ 'Not performed' | tr }}</option>
                     @if (role === "vet") {
-                      <option value="cancelled">Cancelled</option>
+                      <option value="cancelled">{{ 'Cancelled' | tr }}</option>
                     }
                   </select></label
                 ><label
-                  >Actual time ({{ zone }})<input
+                  >{{ 'Actual time (' | tr }}{{ zone }})<input
                     type="datetime-local"
                     formControlName="actualAt"
                     step="any"
                     required /></label
                 ><label class="full"
-                  >Notes / exception reason<textarea
+                  >{{ 'Notes / exception reason' | tr }}<textarea
                     formControlName="note"
                     rows="2"
-                    placeholder="A reason is required for held, not performed or cancelled care"
+                    [placeholder]="'A reason is required for held, not performed or cancelled care' | tr"
                   ></textarea>
                 </label>
               </div>
@@ -381,23 +366,22 @@
                   type="button"
                   (click)="editingTask.set(null)"
                 >
-                  Cancel</button
+                  {{ 'Cancel' | tr }}</button
                 ><button
                   class="button primary"
                   type="submit"
                   [disabled]="busy() || outcomeForm.invalid"
                 >
-                  Save outcome
+                  {{ 'Save outcome' | tr }}
                 </button>
               </div>
             </form>
           }
           @if (!p.tasks.length) {
             <div class="empty-state">
-              <h3>No scheduled care entered</h3>
+              <h3>{{ 'No scheduled care entered' | tr }}</h3>
               <p>
-                This inpatient remains visible. Assign responsibility and
-                document the care plan.
+                {{ 'This inpatient remains visible. Assign responsibility and document the care plan.' | tr }}
               </p>
             </div>
           }
@@ -414,16 +398,16 @@
                         ? 'green'
                         : '')
                   "
-                  >{{ due(task) }}</span
+                  >{{ due(task) | tr }}</span
                 >
               </div>
               <div class="item-meta">
-                {{ label(task.kind) }} · Due {{ fmt(task.dueAt, true) }}
+                {{ label(task.kind) | tr }} {{ '· Due' | tr }} {{ fmt(task.dueAt, true) }}
               </div>
               @if (task.actualAt) {
                 <div class="item-meta">
-                  Actual {{ fmt(task.actualAt, true) }} · Recorded by
-                  {{ task.performedBy || "staff" }} at
+                  {{ 'Actual' | tr }} {{ fmt(task.actualAt, true) }} {{ '· Recorded by' | tr }}
+                  {{ task.performedBy || ("staff" | tr) }} {{ 'at' | tr }}
                   {{ fmt(task.recordedAt, true) }}
                 </div>
               }
@@ -437,7 +421,7 @@
                     type="button"
                     (click)="editOutcome(task)"
                   >
-                    Record outcome
+                    {{ 'Record outcome' | tr }}
                   </button>
                 </div>
               }
@@ -446,8 +430,7 @@
         }
         @case ("diagnostics") {
           <div class="notice quiet" style="margin-bottom: 18px">
-            Manual diagnostic workflow. External laboratory and imaging
-            connections require configuration and validation.
+            {{ 'Manual diagnostic workflow. External laboratory and imaging connections require configuration and validation.' | tr }}
           </div>
           @if (clinician && !isDischarged()) {
             <form
@@ -455,13 +438,13 @@
               (ngSubmit)="orderResult()"
               class="task-form"
             >
-              <h3>Record a diagnostic order</h3>
+              <h3>{{ 'Record a diagnostic order' | tr }}</h3>
               <datalist id="drawer-tests" vMaster="tests"></datalist>
               <label
-                >Test / investigation name<input
+                >{{ 'Test / investigation name' | tr }}<input
                   formControlName="name"
                   list="drawer-tests"
-                  placeholder="Investigation ordered by the clinician"
+                  [placeholder]="'Investigation ordered by the clinician' | tr"
                   required
               /></label>
               <div class="form-actions">
@@ -470,7 +453,7 @@
                   type="submit"
                   [disabled]="busy() || resultOrderForm.invalid"
                 >
-                  Add diagnostic order
+                  {{ 'Add diagnostic order' | tr }}
                 </button>
               </div>
             </form>
@@ -483,10 +466,10 @@
             >
               <h3>
                 {{ result.name }} —
-                {{ label(resultForm.controls.status.value) }}
+                {{ label(resultForm.controls.status.value) | tr }}
               </h3>
               <label
-                >Report / review summary<textarea
+                >{{ 'Report / review summary' | tr }}<textarea
                   formControlName="summary"
                   rows="4"
                   required
@@ -498,21 +481,21 @@
                   type="button"
                   (click)="editingResult.set(null)"
                 >
-                  Cancel</button
+                  {{ 'Cancel' | tr }}</button
                 ><button
                   class="button primary"
                   type="submit"
                   [disabled]="busy() || resultForm.invalid"
                 >
-                  Save result action
+                  {{ 'Save result action' | tr }}
                 </button>
               </div>
             </form>
           }
           @if (!p.results.length) {
             <div class="empty-state">
-              <h3>No diagnostic orders</h3>
-              <p>Orders and their review responsibility appear here.</p>
+              <h3>{{ 'No diagnostic orders' | tr }}</h3>
+              <p>{{ 'Orders and their review responsibility appear here.' | tr }}</p>
             </div>
           }
           @for (result of p.results; track result.id) {
@@ -528,7 +511,7 @@
                         ? 'green'
                         : '')
                   "
-                  >{{ label(result.status) }}</span
+                  >{{ label(result.status) | tr }}</span
                 >
               </div>
               @if (result.summary) {
@@ -536,18 +519,18 @@
               }
               @if (result.reviewedAt) {
                 <p class="item-meta">
-                  Reviewed {{ fmt(result.reviewedAt, true) }} by
+                  {{ 'Reviewed' | tr }} {{ fmt(result.reviewedAt, true) }} {{ 'by' | tr }}
                   {{ result.reviewedBy }}
                 </p>
               }
               @if (result.history?.length) {
                 <details class="result-history">
                   <summary>
-                    Report & review history ({{ result.history!.length }})
+                    {{ 'Report &amp; review history (' | tr }}{{ result.history!.length }})
                   </summary>
                   @for (entry of result.history; track $index) {
                     <div class="history-entry">
-                      <strong>{{ label(entry.toStatus) }}</strong
+                      <strong>{{ label(entry.toStatus) | tr }}</strong
                       ><span class="item-meta"
                         >{{ entry.actor }} · {{ fmt(entry.at, true) }}</span
                       >
@@ -567,13 +550,13 @@
                       [disabled]="busy()"
                       (click)="transitionResult(result, 'collected')"
                     >
-                      Record collection</button
+                      {{ 'Record collection' | tr }}</button
                     ><button
                       class="button small"
                       type="button"
                       (click)="editResult(result, 'resulted')"
                     >
-                      Enter report
+                      {{ 'Enter report' | tr }}
                     </button>
                   }
                   @if (result.status === "collected") {
@@ -582,7 +565,7 @@
                       type="button"
                       (click)="editResult(result, 'resulted')"
                     >
-                      Enter report
+                      {{ 'Enter report' | tr }}
                     </button>
                   }
                   @if (result.status === "resulted" && role === "vet") {
@@ -591,7 +574,7 @@
                       type="button"
                       (click)="editResult(result, 'reviewed')"
                     >
-                      Record clinical review
+                      {{ 'Record clinical review' | tr }}
                     </button>
                   }
                   @if (result.status === "reviewed") {
@@ -600,7 +583,7 @@
                       type="button"
                       (click)="editResult(result, 'communicated')"
                     >
-                      Record communication
+                      {{ 'Record communication' | tr }}
                     </button>
                   }
                 }
@@ -610,14 +593,12 @@
         }
         @case ("handover") {
           <section class="detail-section">
-            <h3>Responsibility across shifts</h3>
+            <h3>{{ 'Responsibility across shifts' | tr }}</h3>
             <p class="muted small">
               @if (isDischarged()) {
-                This is the recorded handover history. New handovers and
-                acceptance close when actual departure is recorded.
+                {{ 'This is the recorded handover history. New handovers and acceptance close when actual departure is recorded.' | tr }}
               } @else {
-                Saving a handover records the intended recipient. Responsibility
-                is accepted separately by that staff member.
+                {{ 'Saving a handover records the intended recipient. Responsibility is accepted separately by that staff member.' | tr }}
               }
             </p>
           </section>
@@ -628,13 +609,11 @@
                   >{{ handover.fromStaff }} → {{ handover.toStaff }}</span
                 ><span
                   [class]="'pill ' + (handover.acceptedAt ? 'green' : 'amber')"
-                  >{{
-                    handover.acceptedAt
+                  >{{ (handover.acceptedAt
                       ? "Accepted"
                       : isDischarged()
                         ? "Not accepted before departure"
-                        : "Awaiting acceptance"
-                  }}</span
+                        : "Awaiting acceptance") | tr }}</span
                 >
               </div>
               <p class="item-note">{{ handover.note }}</p>
@@ -650,7 +629,7 @@
                     (click)="acceptHandover()"
                     [disabled]="busy()"
                   >
-                    Accept handover
+                    {{ 'Accept handover' | tr }}
                   </button>
                 </div>
               }
@@ -664,25 +643,25 @@
               style="margin-top: 22px"
             >
               <label
-                >Receiving staff<select
-                  aria-label="Receiving staff"
+                >{{ 'Receiving staff' | tr }}<select
+                  [attr.aria-label]="'Receiving staff' | tr"
                   formControlName="toStaff"
                   required
                 >
-                  <option value="">Choose a colleague</option>
+                  <option value="">{{ 'Choose a colleague' | tr }}</option>
                   @for (s of staff(); track s.id) {
                     @if (s.role === "vet" || s.role === "nurse") {
                       <option [value]="s.id">
-                        {{ s.name }} · {{ s.role }}
+                        {{ s.name }} · {{ s.role | tr }}
                       </option>
                     }
                   }
                 </select></label
               ><label
-                >Handover note<textarea
+                >{{ 'Handover note' | tr }}<textarea
                   formControlName="note"
                   rows="5"
-                  placeholder="Current situation, outstanding work and next decisions"
+                  [placeholder]="'Current situation, outstanding work and next decisions' | tr"
                   required
                 ></textarea>
               </label>
@@ -692,7 +671,7 @@
                   [disabled]="busy() || handoverForm.invalid"
                   type="submit"
                 >
-                  Save handover
+                  {{ 'Save handover' | tr }}
                 </button>
               </div>
             </form>
@@ -700,17 +679,16 @@
         }
         @case ("discharge") {
           <section class="detail-section">
-            <h3>Discharge preparation</h3>
+            <h3>{{ 'Discharge preparation' | tr }}</h3>
             <p class="muted small">
-              Checklist completion does not remove the animal from the ward.
-              Record actual departure when the patient leaves.
+              {{ 'Checklist completion does not remove the animal from the ward. Record actual departure when the patient leaves.' | tr }}
             </p>
-            <div class="readiness" aria-label="Discharge preparation progress">
+            <div class="readiness" [attr.aria-label]="'Discharge preparation progress' | tr">
               @for (i of [0, 1, 2, 3, 4]; track i) {
                 <span [class.done]="i < checkCount()"></span>
               }
             </div>
-            <span class="pill">{{ checkCount() }} / 5 preparation items</span>
+            <span class="pill">{{ checkCount() }} {{ '/ 5 preparation items' | tr }}</span>
           </section>
           <form [formGroup]="dischargeForm" (ngSubmit)="saveDischarge()">
             <div class="checklist">
@@ -719,44 +697,42 @@
                   type="checkbox"
                   formControlName="medicalApproved"
                 /><span
-                  >Medical discharge approved<small
+                  >{{ 'Medical discharge approved' | tr }}<small
                     class="muted"
                     style="display: block"
-                    >Veterinarian approval required</small
+                    >{{ 'Veterinarian approval required' | tr }}</small
                   ></span
                 ></label
               ><label class="check-label checklist-row"
                 ><input
                   type="checkbox"
                   formControlName="instructionsReady"
-                />Owner instructions prepared</label
+                />{{ 'Owner instructions prepared' | tr }}</label
               ><label class="check-label checklist-row"
                 ><input
                   type="checkbox"
                   formControlName="medicinesReady"
-                />Take-home medicines reconciled / not required</label
+                />{{ 'Take-home medicines reconciled / not required' | tr }}</label
               ><label class="check-label checklist-row"
                 ><input
                   type="checkbox"
                   formControlName="followUpAssigned"
-                />Follow-up and pending-result responsibility assigned</label
+                />{{ 'Follow-up and pending-result responsibility assigned' | tr }}</label
               ><label class="check-label checklist-row"
-                ><input type="checkbox" formControlName="ownerInformed" />Owner
-                informed and collection arranged</label
+                ><input type="checkbox" formControlName="ownerInformed" />{{ 'Owner informed and collection arranged' | tr }}</label
               >
             </div>
             @if (!isDischarged() && canPrepare) {
               <div class="form-actions">
                 <button class="button" type="submit" [disabled]="busy()">
-                  Save preparation
+                  {{ 'Save preparation' | tr }}
                 </button>
               </div>
             }
           </form>
           @if (lateCount()) {
             <div class="notice warning" style="margin-top: 20px">
-              {{ lateCount() }} overdue care occurrence(s) need an explicit
-              outcome before departure.
+              {{ lateCount() }} {{ 'overdue care occurrence(s) need an explicit outcome before departure.' | tr }}
             </div>
           }
           @if (!isDischarged() && canPrepare) {
@@ -766,33 +742,31 @@
               class="task-form"
               style="margin-top: 24px"
             >
-              <h3>Record actual departure</h3>
+              <h3>{{ 'Record actual departure' | tr }}</h3>
               @if (role === "vet") {
                 <label style="margin-bottom: 14px"
-                  >Departure disposition<select
-                    aria-label="Departure disposition"
+                  >{{ 'Departure disposition' | tr }}<select
+                    [attr.aria-label]="'Departure disposition' | tr"
                     formControlName="disposition"
                   >
-                    <option value="routine">Routine discharge</option>
+                    <option value="routine">{{ 'Routine discharge' | tr }}</option>
                     <option value="transfer">
-                      Transfer to another facility
+                      {{ 'Transfer to another facility' | tr }}
                     </option>
                     <option value="against_advice">
-                      Owner departure against advice
+                      {{ 'Owner departure against advice' | tr }}
                     </option>
-                    <option value="deceased">Deceased</option>
+                    <option value="deceased">{{ 'Deceased' | tr }}</option>
                   </select></label
                 >
               }
               @if (departureForm.controls.disposition.value !== "routine") {
                 <div class="notice warning" style="margin-bottom: 14px">
-                  This records actual departure without claiming that care was
-                  completed. Unresolved tasks and results stay in continuing
-                  care. A veterinarian must record the reason.
+                  {{ 'This records actual departure without claiming that care was completed. Unresolved tasks and results stay in continuing care. A veterinarian must record the reason.' | tr }}
                 </div>
               }
               <label
-                >Departure / handover note<textarea
+                >{{ 'Departure / handover note' | tr }}<textarea
                   formControlName="note"
                   rows="2"
                   required
@@ -809,7 +783,7 @@
                       checkCount() !== 5)
                   "
                 >
-                  Record patient departure
+                  {{ 'Record patient departure' | tr }}
                 </button>
               </div>
             </form>
@@ -820,7 +794,7 @@
   } @else {
     <div class="dialog-body">
       <div class="notice danger" role="alert">
-        {{ error() || "Patient record unavailable." }}
+        {{ (error() || "Patient record unavailable.") | tr }}
       </div>
     </div>
   }

@@ -1,37 +1,29 @@
-// Translate static menu metadata only. Never rewrite user or clinical content.
-const titles: Record<string,string> = {
-  "Front desk":"الاستقبال", "Patient care":"رعاية المرضى", "Medicines & stock":"الأدوية والمخزون",
-  Business:"الأعمال", "Practice setup":"إعداد العيادة", More:"المزيد",
-  Masters:"البيانات الأساسية", Reception:"الاستقبال", Registration:"التسجيل", Appointments:"المواعيد",
-  "Registration records":"سجلات التسجيل", "Clinical EMR":"السجل الطبي", Consultations:"الاستشارات",
-  "Treatment planning":"تخطيط العلاج", "Continuing care":"متابعة الرعاية", Inpatient:"التنويم",
-  Ward:"الجناح", "Care records":"سجلات الرعاية", "Handover & discharge":"التسليم والخروج",
-  Surgery:"الجراحة", "Operating theatre":"غرفة العمليات", "Dental care":"طب الأسنان",
-  Diagnostics:"التشخيص", Investigations:"الفحوصات", Results:"النتائج", Pharmacy:"الصيدلية",
-  "Prescribing & supply":"الوصف والصرف", "Medication records":"سجلات الأدوية",
-  Inventory:"المخزون", "Products & purchasing":"المنتجات والمشتريات", "Stock control":"مراقبة المخزون",
-  Billing:"الفوترة", "Billing desk":"مكتب الفوترة", Coverage:"التغطية", "Specialty care":"الرعاية التخصصية",
-  "Long-term care":"الرعاية طويلة الأمد", "Field services":"الخدمات الميدانية", "Rescue & wildlife":"الإنقاذ والحياة البرية",
-  "Client services":"خدمات العملاء", Communication:"التواصل", "Additional services":"خدمات إضافية",
-  Operations:"العمليات", "Staff & facilities":"الموظفون والمرافق", "Quality & reports":"الجودة والتقارير",
-  Administration:"الإدارة", "Workspace setup":"إعداد مساحة العمل", "Audit & privacy":"التدقيق والخصوصية",
-  Platform:"المنصة", "Clinic setup":"إعداد العيادة", "Locations & policy":"المواقع والسياسات",
-  "Patient administration":"إدارة المرضى", "Doctor scheduling":"جدولة الأطباء", "Doctor availability":"توفر الأطباء",
-  "Reception desk":"مكتب الاستقبال", "Tariff management":"إدارة التعرفة", "Rates & quotations":"الأسعار والعروض",
-  Cashier:"الصندوق", Collections:"التحصيل", "Insurance & plans":"التأمين والخطط", Commissions:"العمولات",
-  "Provider earnings":"مستحقات الأطباء", "Finance & reports":"المالية والتقارير", Accounts:"الحسابات",
-  Reconciliation:"التسويات", "Staff & payroll":"الموظفون والرواتب", Purchasing:"المشتريات", Procurement:"التوريد",
-  "Pharmacy fulfilment":"صرف الأدوية", "Stock ledger":"سجل المخزون", "Clinical services":"الخدمات الطبية",
-  "Orders & treatment":"الطلبات والعلاج", "Animal programmes":"برامج الحيوانات", "Prevention & support":"الوقاية والدعم",
-  "Field & facilities":"الميدان والمرافق", "Life events":"أحداث الحياة", "Owner services":"خدمات المالك",
-  "Client contact":"التواصل مع العملاء", "Data exchange":"تبادل البيانات", Integrations:"الربط الخارجي",
-  "Financial statements":"القوائم المالية", "Bank reconciliation":"التسوية البنكية", "Supplier balances":"أرصدة الموردين",
-  "General ledger":"دفتر الأستاذ", "Unmatched postings":"قيود غير مطابقة", "Reconciliation history":"سجل التسويات",
-  "Doctor shifts":"مناوبات الأطباء", "Available slots":"الأوقات المتاحة", "Token queue":"قائمة الانتظار", "Base tariffs":"التعرفة الأساسية",
-  "Inpatient whiteboard":"لوحة التنويم", "Attention queue":"قائمة المتابعة", "Animal list":"قائمة الحيوانات", "Owner list":"قائمة المالكين",
-  "Today":"اليوم", "All modules":"كل الوحدات", "Settings":"الإعدادات", "Shift handover":"تسليم المناوبة",
-  "Care plans":"خطط الرعاية", "Clinical notes":"الملاحظات الطبية", "Prescriptions":"الوصفات", "Dispensing":"الصرف",
-  "Laboratory":"المختبر", "Imaging":"التصوير", "Staff":"الموظفون", "Branches":"الفروع", "Kennels":"الأقفاص", "Products":"المنتجات",
-  "Services":"الخدمات", "Species":"الأنواع", "Breeds":"السلالات", "Suppliers":"الموردون", "Currencies":"العملات",
-};
-export function arabicTitle(label: string) {return Object.hasOwn(titles,label) ? titles[label] : label;}
+import { arabic } from "./arabic";
+
+function lookup(key: string): string | undefined {
+  const normalized = key.toLowerCase().replace(/[_\s]+/g, " ");
+  return Object.hasOwn(arabic, normalized) ? arabic[normalized] : undefined;
+}
+
+/** Translate interface text only. Keep unknown labels and reference values intact. */
+export function arabicTitle(label: string): string {
+  const key = label.trim();
+  if (!key) return label;
+  const exact = lookup(key);
+  if (exact) return label.replace(key, () => exact);
+
+  // Legacy formatters compose these labels for both the UI and English exports.
+  if (/^\d/.test(key)) {
+    return key
+      .replace(/^(\d+) min overdue$/, "متأخر بمقدار $1 دقيقة")
+      .replace(/^(\d+) overdue care occurrences?$/, "مهام الرعاية المتأخرة: $1")
+      .replace(/^(\d+) results? awaiting clinical review$/, "نتائج بانتظار المراجعة السريرية: $1")
+      .replace(/^(\d+) yr (\d+) mo$/, "$1 سنة و$2 شهر")
+      .replace(/^(\d+) mo$/, "$1 شهر");
+  }
+  const reference = key.match(/^(.+) Reference ([\w-]+)\.$/);
+  if (reference) return (lookup(reference[1]) ?? reference[1]) + " المرجع \u2066" + reference[2] + "\u2069.";
+  return label
+    .replace(/^Due in (\d+) min$/, "يحين خلال $1 دقيقة")
+    .replace(/^Due (\d.*)$/, "الموعد $1");
+}

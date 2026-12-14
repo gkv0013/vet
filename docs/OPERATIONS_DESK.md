@@ -7,7 +7,7 @@ This evaluation uses fictional records. Default Compose starts no provider worke
 1. Back up the database and private configuration separately. Retain the current password and keys.
 2. Fresh installations generate random keys. On an existing demo run `python scripts/configure_demo.py --add-keys` once. It appends missing keys only. Preserve VET_MFA_KEY with the deployment secrets. A different key changes every enrolled authenticator seed.
 3. Run `Start-Veterinary.cmd` or `docker compose up --build -d`. Check `docker compose ps -a` for the migration exit and API readiness. Keep the database volume.
-4. Sign in and open **Operations desk** in the sidebar. Choose a branch and apply the filters. Switch to **العربية** for the desk's Arabic controls and right-to-left layout. Names, clinical text, provider vocabulary and some shared controls retain their original language.
+4. Sign in and open **Operations desk** in the sidebar. Choose a branch and apply the filters. Switch to **العربية** to use Arabic across the workspace. The choice persists in this browser. Names, clinical text and provider vocabulary retain their original language.
 
 ## Staff and security
 

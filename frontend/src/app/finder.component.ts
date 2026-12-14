@@ -1,3 +1,4 @@
+import { TranslatePipe } from "./translate.pipe";
 import { ClinicNavigation, searchMenu } from "./clinic-menu";
 import { Component, inject, computed, output } from "@angular/core";
 import { RouterLink } from "@angular/router";
@@ -7,7 +8,7 @@ import { ModalComponent } from "./shared/modal.component";
 @Component({
   selector: "v-finder",
   standalone: true,
-  imports: [RouterLink, PetComponent, IconComponent, ModalComponent],
+  imports: [TranslatePipe, RouterLink, PetComponent, IconComponent, ModalComponent],
   templateUrl: "./finder.component.html",
 })
 export class FinderComponent {

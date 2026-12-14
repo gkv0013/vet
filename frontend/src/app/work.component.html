@@ -1,26 +1,26 @@
 @if (error()) {
   <p class="notice danger" role="alert">
-    {{ error() }} <button class="button" (click)="load()">Retry</button>
+    {{ error() | tr }} <button class="button" (click)="load()">{{ 'Retry' | tr }}</button>
   </p>
 }
 @if (form(); as f) {
   @if (visit(); as v) {
-    <section class="visit-context" aria-label="Current visit">
+    <section class="visit-context" [attr.aria-label]="'Current visit' | tr">
       <div class="visit-lead">
         <div>
           <small
-            >VISIT {{ v.id.slice(0, 8).toUpperCase() }} · {{ v.status }} ·
+            >{{ 'VISIT' | tr }} {{ v.id.slice(0, 8).toUpperCase() }} · {{ v.status | tr }} ·
             {{ stamp(v.starts) }}</small
           >
           <h2>
             <a [routerLink]="['/patient', v.patient.id]">{{
               v.patient.name
             }}</a>
-            <span>{{ v.patient.species }} · {{ v.patient.ownerName }}</span>
+            <span>{{ v.patient.species }} · <bdi>{{ v.patient.ownerName }}</bdi></span>
           </h2>
           <p>
             {{ v.service }} · {{ name(v.branch) }} ·
-            {{ name(v.clinician) || "Unassigned" }}
+            {{ name(v.clinician) || ("Unassigned" | tr) }}
           </p>
         </div>
         <div class="visit-tools">
@@ -31,15 +31,15 @@
               class="button primary"
               routerLink="/whiteboard"
               [queryParams]="{ admit: v.patient.id, visit: v.id }"
-              >Admit from visit</a
+              >{{ 'Admit from visit' | tr }}</a
             >
           } @else if (v.patient.admissionId) {
             <a class="button" [routerLink]="['/patient', v.patient.id]"
-              >Inpatient chart</a
+              >{{ 'Inpatient chart' | tr }}</a
             >
           }
-          <a routerLink="/today" class="button">Today</a>
-          <a [routerLink]="['/work', kind()]" class="button">All records</a>
+          <a routerLink="/today" class="button">{{ 'Today' | tr }}</a>
+          <a [routerLink]="['/work', kind()]" class="button">{{ 'All records' | tr }}</a>
         </div>
       </div>
       @if (v.patient.alerts.length) {
@@ -47,14 +47,14 @@
           {{ v.patient.alerts.join(" · ") }}
         </p>
       }
-      <nav aria-label="Visit steps">
+      <nav [attr.aria-label]="'Visit steps' | tr">
         @for (step of visitSteps(); track step.key) {
           <a
             [routerLink]="['/work', step.key]"
             [queryParams]="{ visit: v.id }"
             [attr.aria-current]="step.key === kind() ? 'page' : null"
           >
-            {{ step.label }} <span>{{ step.count }}</span>
+            {{ step.label | tr }} <span>{{ step.count }}</span>
           </a>
         }
       </nav>
@@ -69,26 +69,26 @@
         ><v-icon [name]="navigation.selected().area?.icon ?? 'file'"
       /></span>
       <div>
-        <h1>{{ f.title }}</h1>
-        <p>{{ description() }}</p>
+        <h1>{{ f.title | tr }}</h1>
+        <p>{{ description() | tr }}</p>
       </div>
     </div>
     <div class="heading-actions">
       @if (viewOnly()) {
-        <span class="view-only"><v-icon name="lock" />View only</span>
+        <span class="view-only"><v-icon name="lock" />{{ 'View only' | tr }}</span>
       }
       <button
         type="button"
         class="button"
         (click)="load()"
         [disabled]="busy()"
-        aria-label="Refresh"
+        [attr.aria-label]="'Refresh' | tr"
       >
-        <v-icon name="refresh" /> Refresh
+        <v-icon name="refresh" /> {{ 'Refresh' | tr }}
       </button>
       @if (visit() && kind() === "encounter" ? encounter() : null; as note) {
         <button type="button" class="button primary" (click)="review(note)">
-          Review note
+          {{ 'Review note' | tr }}
         </button>
       } @else if (canAdd()) {
         <button
@@ -97,7 +97,7 @@
           (click)="open()"
           [disabled]="busy()"
         >
-          <v-icon name="plus" />{{ actionTitle() }}
+          <v-icon name="plus" />{{ actionTitle() | tr }}
         </button>
       }
     </div>
@@ -107,32 +107,32 @@
     (links().length ||
       ["invoice", "rate", "slots", "shift", "block", "queue"].includes(kind()))
   ) {
-    <nav class="related" aria-label="Related pages">
+    <nav class="related" [attr.aria-label]="'Related pages' | tr">
       @for (k of links(); track $index) {
         <a [routerLink]="['/work', k]"
-          >{{ store()!.forms[k].title }} <v-icon name="chevron"
+          >{{ store()!.forms[k].title | tr }} <v-icon name="chevron"
         /></a>
       }
       @if (kind() === "rate" || kind() === "invoice") {
         <a routerLink="/masters/tariffs"
-          >Base tariffs <v-icon name="chevron"
+          >{{ 'Base tariffs' | tr }} <v-icon name="chevron"
         /></a>
       }
       @if (["slots", "shift", "block", "queue"].includes(kind())) {
-        <a routerLink="/today">Today <v-icon name="chevron" /></a>
+        <a routerLink="/today">{{ 'Today' | tr }} <v-icon name="chevron" /></a>
       }
     </nav>
   }
   @if (success()) {
-    <div class="notice quiet" role="status">{{ success() }}</div>
+    <div class="notice quiet" role="status">{{ success() | tr }}</div>
   }
   @if (code()) {
     <div class="notice warning">
       <strong
-        >Give this code only to the verified owner. It appears once.</strong
+        >{{ 'Give this code only to the verified owner. It appears once.' | tr }}</strong
       >
-      <p class="access">{{ code() }}</p>
-      <button class="button" (click)="code.set('')">Hide code</button>
+      <p class="access" dir="ltr">{{ code() }}</p>
+      <button class="button" (click)="code.set('')">{{ 'Hide code' | tr }}</button>
     </div>
   }
   <section class="workspace-list panel">
@@ -142,17 +142,17 @@
           type="search"
           [ngModel]="query()"
           (ngModelChange)="query.set($event); filter()"
-          aria-label="Search records"
-          maxlength="160" placeholder="Search records"
+          [attr.aria-label]="'Search records' | tr"
+          maxlength="160" [placeholder]="'Search records' | tr"
         />
       }
       @if (!visit() && kind() !== "branch") {
         <select
-          aria-label="Filter by branch"
+          [attr.aria-label]="'Filter by branch' | tr"
           [ngModel]="branch()"
           (ngModelChange)="branch.set($event); status.set(''); filter()"
         >
-          <option value="">All branches</option>
+          <option value="">{{ 'All branches' | tr }}</option>
           @for (b of sites(); track b.id) {
             <option [value]="b.id">{{ b.name }}</option>
           }
@@ -160,20 +160,19 @@
       }
       @if (states().length) {
         <select
-          aria-label="Filter by status"
+          [attr.aria-label]="'Filter by status' | tr"
           [ngModel]="status()"
           (ngModelChange)="status.set($event); filter()"
         >
-          <option value="">All statuses</option>
+          <option value="">{{ 'All statuses' | tr }}</option>
           @for (state of states(); track $index) {
-            <option [value]="state">{{ state }}</option>
+            <option [value]="state">{{ state | tr }}</option>
           }
         </select>
       }
       @if (["slots", "report", "journal"].includes(kind())) {
         <label
-          >{{ kind() === "slots" ? "Visit day" : "Posting date"
-          }}<input
+          >{{ (kind() === "slots" ? "Visit day" : "Posting date") | tr }}<input
             type="date"
             [ngModel]="day()"
             (ngModelChange)="
@@ -182,7 +181,7 @@
         /></label>
       }
       @if (busy()) {
-        <span role="status">Updating…</span>
+        <span role="status">{{ 'Updating…' | tr }}</span>
       }
     </div>
     <vet-pager
@@ -201,15 +200,14 @@
         <div class="slot-grid">
           @for (x of visible(openings()); track $index) {
             <a class="slot" routerLink="/modules" [queryParams]="booking(x)"
-              ><small>{{ name(x.branch) }} · {{ x.minutes }} min</small
+              ><small>{{ name(x.branch) }} · {{ x.minutes }} {{ 'min' | tr }}</small
               ><strong>{{ stamp(x.starts) }}</strong
               ><span>{{ name(x.provider) }} {{ x.resource }}</span
-              ><span class="go">Book appointment →</span></a
+              ><span class="go">{{ 'Book appointment →' | tr }}</span></a
             >
           } @empty {
             <p class="empty">
-              No open slots on this day. Check the date, doctor shifts and
-              closures.
+              {{ 'No open slots on this day. Check the date, doctor shifts and closures.' | tr }}
             </p>
           }
         </div>
@@ -218,20 +216,20 @@
         <div class="cards">
           @for (g of report(); track g.currency) {
             <article>
-              <h2>{{ g.currency }} · {{ day() || "All posting dates" }}</h2>
+              <h2>{{ g.currency }} · {{ (day() || "All posting dates") | tr }}</h2>
               <dl>
-                <dt>Billed</dt>
-                <dd>{{ money(g.billed, g.currency) }}</dd>
-                <dt>Allocated to invoices</dt>
-                <dd>{{ money(g.received, g.currency) }}</dd>
-                <dt>Refunds</dt>
-                <dd>{{ money(g.refund, g.currency) }}</dd>
-                <dt>Outstanding now · all dates</dt>
-                <dd>{{ money(g.due, g.currency) }}</dd>
+                <dt>{{ 'Billed' | tr }}</dt>
+                <dd><bdi dir="ltr">{{ money(g.billed, g.currency) }}</bdi></dd>
+                <dt>{{ 'Allocated to invoices' | tr }}</dt>
+                <dd><bdi dir="ltr">{{ money(g.received, g.currency) }}</bdi></dd>
+                <dt>{{ 'Refunds' | tr }}</dt>
+                <dd><bdi dir="ltr">{{ money(g.refund, g.currency) }}</bdi></dd>
+                <dt>{{ 'Outstanding now · all dates' | tr }}</dt>
+                <dd><bdi dir="ltr">{{ money(g.due, g.currency) }}</bdi></dd>
               </dl>
             </article>
           } @empty {
-            <p class="empty">No posted amounts or open invoices.</p>
+            <p class="empty">{{ 'No posted amounts or open invoices.' | tr }}</p>
           }
         </div>
       }
@@ -240,30 +238,30 @@
           <table class="operation-table">
             <thead>
               <tr>
-                <th>Posted</th>
-                <th>Reference</th>
-                <th>Debit</th>
-                <th>Credit</th>
-                <th>Amount</th>
+                <th>{{ 'Posted' | tr }}</th>
+                <th>{{ 'Reference' | tr }}</th>
+                <th>{{ 'Debit' | tr }}</th>
+                <th>{{ 'Credit' | tr }}</th>
+                <th>{{ 'Amount' | tr }}</th>
               </tr>
             </thead>
             <tbody>
               @for (j of visible(journal()); track j.id) {
                 <tr>
-                  <td data-column="Posted">{{ stamp(j.created) }}</td>
-                  <td data-column="Reference">
+                  <td [attr.data-column]="'Posted' | tr">{{ stamp(j.created) }}</td>
+                  <td [attr.data-column]="'Reference' | tr">
                     {{ name(j.sourceId) }}<small>{{ name(j.branch) }}</small>
                   </td>
-                  <td data-column="Debit">{{ j.debit }}</td>
-                  <td data-column="Credit">{{ j.credit }}</td>
-                  <td data-column="Amount">
-                    {{ money(j.amount, j.currency) }}
+                  <td [attr.data-column]="'Debit' | tr">{{ j.debit | tr }}</td>
+                  <td [attr.data-column]="'Credit' | tr">{{ j.credit | tr }}</td>
+                  <td [attr.data-column]="'Amount' | tr">
+                    <bdi dir="ltr">{{ money(j.amount, j.currency) }}</bdi>
                   </td>
                 </tr>
               } @empty {
                 <tr>
                   <td colspan="5" class="empty">
-                    No journal entries for these filters.
+                    {{ 'No journal entries for these filters.' | tr }}
                   </td>
                 </tr>
               }
@@ -276,40 +274,38 @@
           <table class="operation-table">
             <thead>
               <tr>
-                <th>Batch</th>
-                <th>Item</th>
-                <th>Site</th>
-                <th>Expiry</th>
-                <th>On hand</th>
-                <th>Status</th>
+                <th>{{ 'Batch' | tr }}</th>
+                <th>{{ 'Item' | tr }}</th>
+                <th>{{ 'Site' | tr }}</th>
+                <th>{{ 'Expiry' | tr }}</th>
+                <th>{{ 'On hand' | tr }}</th>
+                <th>{{ 'Status' | tr }}</th>
               </tr>
             </thead>
             <tbody>
               @for (b of visible(stock()); track $index) {
                 <tr>
-                  <td data-column="Batch">
+                  <td [attr.data-column]="'Batch' | tr">
                     <button class="link" (click)="review(b.row)">
                       {{ b.row.label }}
                     </button>
                   </td>
-                  <td data-column="Item">
+                  <td [attr.data-column]="'Item' | tr">
                     {{ name(b.row.detail["product"]) }}
                   </td>
-                  <td data-column="Site">{{ name(b.branch) }}</td>
-                  <td data-column="Expiry">{{ b.row.detail["through"] }}</td>
-                  <td data-column="On hand">{{ b.available }}</td>
-                  <td data-column="Status">
-                    {{
-                      name(b.row.detail["through"]) < today
+                  <td [attr.data-column]="'Site' | tr">{{ name(b.branch) }}</td>
+                  <td [attr.data-column]="'Expiry' | tr">{{ b.row.detail["through"] }}</td>
+                  <td [attr.data-column]="'On hand' | tr">{{ b.available }}</td>
+                  <td [attr.data-column]="'Status' | tr">
+                    {{ (name(b.row.detail["through"]) < today
                         ? "Expired"
-                        : b.row.state
-                    }}
+                        : b.row.state) | tr }}
                   </td>
                 </tr>
               } @empty {
                 <tr>
                   <td colspan="6" class="empty">
-                    Receive a purchase order to see a batch here.
+                    {{ 'Receive a purchase order to see a batch here.' | tr }}
                   </td>
                 </tr>
               }
@@ -322,57 +318,55 @@
           <table class="operation-table">
             <thead>
               <tr>
-                <th>Reference · {{ list().length }}</th>
-                <th>Branch & team</th>
-                <th>When</th>
-                <th>Details</th>
-                <th>Status</th>
-                <th>Action</th>
+                <th>{{ 'Reference ·' | tr }} {{ list().length }}</th>
+                <th>{{ 'Branch &amp; team' | tr }}</th>
+                <th>{{ 'When' | tr }}</th>
+                <th>{{ 'Details' | tr }}</th>
+                <th>{{ 'Status' | tr }}</th>
+                <th>{{ 'Action' | tr }}</th>
               </tr>
             </thead>
             <tbody>
               @for (r of visible(list()); track r.id) {
                 <tr>
-                  <td data-column="Reference">
+                  <td [attr.data-column]="'Reference' | tr">
                     <button class="link" (click)="review(r)">
                       {{ r.label }}
                     </button>
                     @if (r.patientName) {
-                      <small>{{ r.patientName }}</small>
+                      <small><bdi>{{ r.patientName }}</bdi></small>
                     }
                   </td>
-                  <td data-column="Branch & team">
+                  <td [attr.data-column]="'Branch &amp; team' | tr">
                     {{ name(r.branch) }}<small>{{ r.providerName }}</small>
                   </td>
-                  <td data-column="When">
+                  <td [attr.data-column]="'When' | tr">
                     {{ stamp(r.starts || r.created) }}
                     @if (r.ends) {
-                      <small>Until {{ stamp(r.ends) }}</small>
+                      <small>{{ 'Until' | tr }} {{ stamp(r.ends) }}</small>
                     }
                   </td>
-                  <td data-column="Details">
+                  <td [attr.data-column]="'Details' | tr">
                     @if (r.amount !== null) {
-                      <b>{{ money(r.amount, r.currency) }}</b>
+                      <b><bdi dir="ltr">{{ money(r.amount, r.currency) }}</bdi></b>
                       @if (
                         r.kind === "invoice" &&
                         ["issued", "partial"].includes(r.state)
                       ) {
-                        <small>Due {{ money(remaining(r), r.currency) }}</small>
+                        <small>{{ 'Due' | tr }} <bdi dir="ltr">{{ money(remaining(r), r.currency) }}</bdi></small>
                       }
                     }
                     @if (r.quantity !== null) {
-                      <small>Quantity {{ r.quantity }}</small>
+                      <small>{{ 'Quantity' | tr }} {{ r.quantity }}</small>
                     }
                     @if (r.ref) {
                       <small>{{ name(r.ref) }}</small>
                     }
                     @if (r.kind === "result" && r.detail["flag"]) {
-                      <strong [class.due]="resultRank(r) < 2">{{
-                        r.detail["flag"]
-                      }}</strong>
+                      <strong [class.due]="resultRank(r) < 2">{{ r.detail["flag"] | tr }}</strong>
                     }
                     @if (r.detail["priority"]) {
-                      <strong>{{ r.detail["priority"] }}</strong>
+                      <strong>{{ r.detail["priority"] | tr }}</strong>
                     }
                     @if (r.detail["through"]) {
                       <small [class.due]="name(r.detail['through']) <= today">{{
@@ -393,7 +387,7 @@
                       }}</small>
                     }
                   </td>
-                  <td data-column="Status">
+                  <td [attr.data-column]="'Status' | tr">
                     <span
                       class="state"
                       [class.closed]="
@@ -406,10 +400,10 @@
                           'denied',
                         ].includes(r.state)
                       "
-                      >{{ r.state }}</span
+                      >{{ r.state | tr }}</span
                     >
                   </td>
-                  <td data-column="Action">
+                  <td [attr.data-column]="'Action' | tr">
                     <div class="work-actions">
                       @if (
                         !visit() &&
@@ -422,16 +416,16 @@
                           class="button"
                           [routerLink]="['/work', ws.visitPage()]"
                           [queryParams]="{ visit: visitId(r) }"
-                          >Open visit</a
+                          >{{ 'Open visit' | tr }}</a
                         >
                       }
                       @for (m of moves(r); track m.to) {
                         <button class="button" (click)="review(r, m)">
-                          {{ m.label }}
+                          {{ m.label | tr }}
                         </button>
                       } @empty {
                         <button class="button" (click)="review(r)">
-                          Details
+                          {{ 'Details' | tr }}
                         </button>
                       }
                     </div>
@@ -447,22 +441,20 @@
                         />
                       </div>
                       @if (query() || status() || branch()) {
-                        <h3>No matching records</h3>
+                        <h3>{{ 'No matching records' | tr }}</h3>
                         <button
                           class="button small"
                           (click)="
                             status.set(''); query.set(''); branch.set(''); filter()
                           "
                         >
-                          Clear filters
+                          {{ 'Clear filters' | tr }}
                         </button>
                       } @else {
                         <h3>
-                          {{
-                            visit()
+                          {{ (visit()
                               ? "No records for this visit"
-                              : "No records yet"
-                          }}
+                              : "No records yet") | tr }}
                         </h3>
                         @if (canAdd()) {
                           <button
@@ -471,16 +463,15 @@
                             (click)="open()"
                             [disabled]="busy()"
                           >
-                            {{ actionTitle() }} →
+                            {{ actionTitle() | tr }} →
                           </button>
                         } @else if (kind() === "earning") {
                           <p>
-                            Eligible invoice and receipt transactions will
-                            appear here.
+                            {{ 'Eligible invoice and receipt transactions will appear here.' | tr }}
                           </p>
                         } @else {
                           <p>
-                            Records will appear here when your team adds them.
+                            {{ 'Records will appear here when your team adds them.' | tr }}
                           </p>
                         }
                       }
@@ -499,18 +490,18 @@
     <vet-modal (closed)="close()">
       <div class="dialog-header">
         <div>
-          <h2>{{ actionTitle() }}</h2>
+          <h2>{{ actionTitle() | tr }}</h2>
           <p>
-            {{ f.title }} · {{ zone }}
+            {{ f.title | tr }} · {{ zone }}
             @if (visit(); as v) {
-              · {{ v.patient.name }} · #{{ v.id.slice(0, 8) }}
+              · <bdi>{{ v.patient.name }}</bdi> · #{{ v.id.slice(0, 8) }}
             }
           </p>
         </div>
         <button
           class="close"
           type="button"
-          aria-label="Close"
+          [attr.aria-label]="'Close' | tr"
           (click)="close()"
         >
           ×
@@ -518,7 +509,7 @@
       </div>
       <form [apiIssues]="fieldError()" class="dialog-body" (ngSubmit)="save()">
         <div class="editor-hint">
-          <p class="muted">{{ f.hint }}</p>
+          <p class="muted">{{ f.hint | tr }}</p>
           @if (hasLists()) {
             <button
               type="button"
@@ -527,79 +518,78 @@
               (click)="refreshOptions()"
             >
               <v-icon name="refresh" />
-              {{ busy() ? "Updating…" : "Refresh choices" }}
+              {{ (busy() ? "Updating…" : "Refresh choices") | tr }}
             </button>
           }
         </div>
         @if (error()) {
-          <div class="notice danger" role="alert">{{ error() }}</div>
+          <div class="notice danger" role="alert">{{ error() | tr }}</div>
         }
         @if (visit() && kind() === "encounter") {
           <details class="local-tools">
-            <summary>Offline draft and note search</summary>
-            <p>Only the four consultation note fields are exported. Reopen this same visit and account to restore. No automatic upload or merge.</p>
-            <label>Find passages in this draft
+            <summary>{{ 'Offline draft and note search' | tr }}</summary>
+            <p>{{ 'Only the four consultation note fields are exported. Reopen this same visit and account to restore. No automatic upload or merge.' | tr }}</p>
+            <label>{{ 'Find passages in this draft' | tr }}
               <input type="search" maxlength="120" name="noteSearch" [(ngModel)]="noteSearch" />
             </label>
             @if (noteSearch.trim()) {
               @for (hit of matchesInNotes(draftText(),noteSearch); track hit.i) {
                 <p>{{ hit.sentence }}</p>
-              } @empty { <p>No matching passages</p> }
+              } @empty { <p>{{ 'No matching passages' | tr }}</p> }
             }
-            <p>Optional on-device AI uses an already available browser model to select English passages. Review the full draft for omissions. No suggested text is saved.</p>
+            <p>{{ 'Optional on-device AI uses an already available browser model to select English passages. Review the full draft for omissions. No suggested text is saved.' | tr }}</p>
             <button type="button" class="button" [disabled]="extracting() || !draftText().trim() || draftText().length > 6000"
-              (click)="extractNotes()">{{ extracting() ? "Selecting passages…" : "Suggest passages for review" }}</button>
+              (click)="extractNotes()">{{ (extracting() ? "Selecting passages…" : "Suggest passages for review") | tr }}</button>
             @if (extracts(); as picks) {
               @if (picks.source === draftText()) {
                 @for (quote of picks.hits; track quote.number) {
-                  <p>Source {{ quote.number }} · {{ quote.text }}</p>
+                  <p>{{ 'Source' | tr }} {{ quote.number }} · {{ quote.text }}</p>
                 }
               }
             }
-            <label>Draft passphrase · at least 12 characters
+            <label>{{ 'Draft passphrase · at least 12 characters' | tr }}
               <input type="password" #passphrase maxlength="128" autocomplete="new-password" />
             </label>
             <div class="form-actions">
-              <button class="button" type="button" [disabled]="fileBusy()" (click)="draftFile(passphrase)">Export encrypted draft</button>
-              <button class="button" type="button" [disabled]="fileBusy()" (click)="upload.click()">Inspect draft file</button>
+              <button class="button" type="button" [disabled]="fileBusy()" (click)="draftFile(passphrase)">{{ 'Export encrypted draft' | tr }}</button>
+              <button class="button" type="button" [disabled]="fileBusy()" (click)="upload.click()">{{ 'Inspect draft file' | tr }}</button>
             </div>
-            <input type="file" hidden #upload aria-label="Draft file" accept=".vetdraft" (change)="upload.files?.length && draftFile(passphrase,upload.files![0]); upload.value=''" />
-            @if (draftStatus()) {<p role="status">{{draftStatus()}}</p>}
+            <input type="file" hidden #upload [attr.aria-label]="'Draft file' | tr" accept=".vetdraft" (change)="upload.files?.length && draftFile(passphrase,upload.files![0]); upload.value=''" />
+            @if (draftStatus()) {<p role="status">{{ draftStatus() | tr }}</p>}
             @if (draftReview(); as review) {
-              <strong>File created {{ stamp(review.created) }}</strong>
+              <strong>{{ 'File created' | tr }} {{ stamp(review.created) }}</strong>
               @for (field of noteFields; track field[0]) {
-                <p><b>{{ field[1] }}</b> {{review.notes[field[0]]}}</p>
+                <p><b>{{ field[1] | tr }}</b> {{review.notes[field[0]]}}</p>
               }
-              @if (draftText().trim()) {<p>Existing notes are protected. Clear them manually to apply this draft.</p>}
-              <button type="button" class="button" [disabled]="!!draftText().trim()" (click)="acceptDraft()">Use in blank note</button>
-              <button type="button" class="button" (click)="draftReview.set(null)">Discard preview</button>
+              @if (draftText().trim()) {<p>{{ 'Existing notes are protected. Clear them manually to apply this draft.' | tr }}</p>}
+              <button type="button" class="button" [disabled]="!!draftText().trim()" (click)="acceptDraft()">{{ 'Use in blank note' | tr }}</button>
+              <button type="button" class="button" (click)="draftReview.set(null)">{{ 'Discard preview' | tr }}</button>
             }
           </details>
         }
         <div class="fields">
           @if (findingLots()) {
-            <p role="status">Checking stock at this branch…</p>
+            <p role="status">{{ 'Checking stock at this branch…' | tr }}</p>
           }
           @if (supply(); as s) {
             <section class="notice quiet full">
               <strong
                 >{{ s.order.patient }} · {{ s.order.product }} ·
-                {{ s.order.remaining }} units remaining</strong
+                {{ s.order.remaining }} {{ 'units remaining' | tr }}</strong
               >
               <p>
                 {{ s.order.instructions }} {{ s.order.route }}
                 {{ s.order.frequency }}
               </p>
               @if (s.order.through) {
-                <p>Dispense by {{ s.order.through }}</p>
+                <p>{{ 'Dispense by' | tr }} {{ s.order.through }}</p>
               }
               @if (s.order.alerts.length) {
                 <p class="visit-alert">{{ s.order.alerts.join(" · ") }}</p>
               }
               @if (!s.items.length) {
                 <p role="alert">
-                  No unexpired stock is available for this product at this
-                  branch.
+                  {{ 'No unexpired stock is available for this product at this branch.' | tr }}
                 </p>
               } @else {
                 <label
@@ -609,7 +599,7 @@
                     name="verified"
                     [(ngModel)]="checked"
                   />
-                  I verified the patient, prescription and selected lot.</label
+                  {{ 'I verified the patient, prescription and selected lot.' | tr }}</label
                 >
               }
             </section>
@@ -619,7 +609,7 @@
               visit() && (field.key === "patient" || field.key === "branch")
             ) {
               <div>
-                <strong>{{ field.label }}</strong>
+                <strong>{{ field.label | tr }}</strong>
                 <p>
                   {{
                     field.key === "branch"
@@ -638,7 +628,7 @@
                         ? 'owner'
                         : 'staff'
                   "
-                  [caption]="field.label"
+                  [caption]="field.label | tr"
                   [value]="draft[field.key] || ''"
                   [staffRole]="field.type === 'vet' ? 'vet' : ''"
                   [required]="isRequired(field)"
@@ -646,23 +636,23 @@
                 />
               } @else if (field.type === "lines") {
                 <fieldset class="full">
-                  <legend>Services</legend>
+                  <legend>{{ 'Services' | tr }}</legend>
                   @for (line of lines; track line; let i = $index) {
                     <div class="bill-line">
                       <label
-                        >Base tariff<select
+                        >{{ 'Base tariff' | tr }}<select
                           [name]="'tariff' + i"
                           [(ngModel)]="line.tariff"
                           required
                         >
-                          <option value="">Choose a tariff</option>
+                          <option value="">{{ 'Choose a tariff' | tr }}</option>
                           @for (opt of options("#tariffs"); track opt.id) {
                             <option [value]="opt.id">{{ opt.name }}</option>
                           }
                         </select></label
                       >
                       <label
-                        >Units<input
+                        >{{ 'Units' | tr }}<input
                           type="number"
                           min="1"
                           max="9999"
@@ -673,7 +663,7 @@
                       <button
                         type="button"
                         class="button"
-                        aria-label="Remove service"
+                        [attr.aria-label]="'Remove service' | tr"
                         [disabled]="lines.length === 1"
                         (click)="lines.splice(i, 1)"
                       >
@@ -686,7 +676,7 @@
                       routerLink="/masters/tariffs"
                       target="_blank"
                       rel="noopener"
-                      >Configure a tariff first</a
+                      >{{ 'Configure a tariff first' | tr }}</a
                     >
                   }
                   <button
@@ -695,12 +685,12 @@
                     [disabled]="lines.length >= 50"
                     (click)="addLine()"
                   >
-                    + Add service
+                    {{ '+ Add service' | tr }}
                   </button>
                 </fieldset>
               } @else {
                 <label [class.full]="field.type === 'memo'"
-                  >{{ field.label }}{{ isRequired(field) ? " *" : "" }}
+                  >{{ field.label | tr }}{{ isRequired(field) ? " *" : "" }}
                   @if (choices(field)) {
                     <select
                       [attr.data-field]="field.key"
@@ -709,7 +699,7 @@
                       [ngModel]="draft[field.key] || ''"
                       (ngModelChange)="set(field.key, $event)"
                     >
-                      <option value="">Choose…</option>
+                      <option value="">{{ 'Choose…' | tr }}</option>
                       @for (opt of options(field.type); track opt.id) {
                         <option [value]="opt.id">{{ opt.name }}</option>
                       }
@@ -720,17 +710,17 @@
                           target="_blank"
                           rel="noopener"
                           [routerLink]="['/masters', field.type.slice(1)]"
-                          >View master list</a
+                          >{{ 'View master list' | tr }}</a
                         >
                       } @else {
                         <small
-                          >No eligible records.
+                          >{{ 'No eligible records.' | tr }}
                           @for (source of sources(field); track source) {
                             <a
                               [routerLink]="['/work', source]"
                               target="_blank"
                               rel="noopener"
-                              >Open {{ store()!.forms[source].title }} ↗</a
+                              >{{ 'Open' | tr }} {{ store()!.forms[source].title | tr }} ↗</a
                             >
                           }
                         </small>
@@ -766,7 +756,7 @@
           }
         </div>
         @if (editorError()) {
-          <p class="notice danger" role="alert">{{ editorError() }}</p>
+          <p class="notice danger" role="alert">{{ editorError() | tr }}</p>
         }
         <div class="form-actions">
           <button
@@ -775,15 +765,13 @@
             [disabled]="saving()"
             (click)="close()"
           >
-            Cancel</button
+            {{ 'Cancel' | tr }}</button
           ><button class="button primary" type="submit" [disabled]="saving()">
-            {{
-              saving()
+            {{ (saving()
                 ? "Saving…"
                 : kind() === "invoice"
                   ? "Calculate quote"
-                  : "Save"
-            }}
+                  : "Save") | tr }}
           </button>
         </div>
       </form></vet-modal
@@ -796,7 +784,7 @@
         <button
           class="close"
           type="button"
-          aria-label="Close"
+          [attr.aria-label]="'Close' | tr"
           (click)="close()"
         >
           ×
@@ -804,10 +792,10 @@
       </div>
       <div class="dialog-body">
         <div class="summary">
-          <span>{{ name(r.branch) }} · {{ r.state }}</span>
-          <h3>{{ r.patientName }} {{ r.providerName }}</h3>
+          <span>{{ name(r.branch) }} · {{ r.state | tr }}</span>
+          <h3><bdi>{{ r.patientName }}</bdi> {{ r.providerName }}</h3>
           @if (r.amount !== null) {
-            <strong>{{ money(r.amount, r.currency) }}</strong>
+            <strong><bdi dir="ltr">{{ money(r.amount, r.currency) }}</bdi></strong>
           }
           <small
             >{{ stamp(r.starts || r.created) }}
@@ -819,12 +807,12 @@
         }
         @if (barcode(); as code) {
           <figure class="lot-label" dir="ltr">
-            <svg [attr.viewBox]="'0 0 ' + code.width + ' 42'" role="img" aria-label="Code 39 batch barcode">
+            <svg [attr.viewBox]="'0 0 ' + code.width + ' 42'" role="img" [attr.aria-label]="'Code 39 batch barcode' | tr">
               @for (bar of code.bars; track bar.x) {
                 <rect [attr.x]="bar.x" y="1" [attr.width]="bar.width" height="40" fill="black"/>
               }
             </svg>
-            <figcaption>{{ r.label }} · {{ r.detail["through"] }} · {{ r.state }}</figcaption>
+            <figcaption>{{ r.label }} · {{ r.detail["through"] }} · {{ r.state | tr }}</figcaption>
           </figure>
         }
         @if (r.kind === "invoice") {
@@ -832,12 +820,12 @@
             <table>
               <thead>
                 <tr>
-                  <th>Service</th>
-                  <th>Qty</th>
-                  <th>Rate</th>
-                  <th>Discount</th>
-                  <th>Tax</th>
-                  <th>Total</th>
+                  <th>{{ 'Service' | tr }}</th>
+                  <th>{{ 'Qty' | tr }}</th>
+                  <th>{{ 'Rate' | tr }}</th>
+                  <th>{{ 'Discount' | tr }}</th>
+                  <th>{{ 'Tax' | tr }}</th>
+                  <th>{{ 'Total' | tr }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -857,16 +845,16 @@
         }
         <dl>
           @for (pair of detail(r); track $index) {
-            <dt>{{ pair.key }}</dt>
+            <dt>{{ pair.key | tr }}</dt>
             <dd>{{ pair.value }}</dd>
           }
         </dl>
         @if (r.kind === "video" && role === "vet" && r.provider === api.session()?.user?.id && ["planned","active"].includes(r.state)) {
-          <a class="button primary" [href]="'/room.html#' + r.id" target="_blank" rel="noopener noreferrer">Open consultation room</a>
+          <a class="button primary" [href]="'/room.html#' + r.id" target="_blank" rel="noopener noreferrer">{{ 'Open consultation room' | tr }}</a>
         }
         @if (r.detail["link"]) {
           <a [href]="r.detail['link']" target="_blank" rel="noopener noreferrer"
-            >Open external record</a
+            >{{ 'Open external record' | tr }}</a
           >
         }
         @for (h of history(); track $index) {
@@ -878,7 +866,7 @@
           ) {
             <div class="notice quiet">
               <strong
-                >{{ reasons[h.event] }} · {{ h.actor }} ·
+                >{{ reasons[h.event] | tr }} · {{ h.actor }} ·
                 {{ stamp(h.at) }}</strong
               >
               <p style="white-space: pre-wrap">{{ h.reason }}</p>
@@ -889,8 +877,7 @@
           @if (m.to === "revise") {
             @for (field of noteFields; track field[0]) {
               <label
-                >{{ field[1]
-                }}<textarea
+                >{{ field[1] | tr }}<textarea
                   rows="3"
                   maxlength="8000"
                   [(ngModel)]="amendment[field[0]]"
@@ -900,8 +887,7 @@
           }
           @if (reasons[m.to]) {
             <label
-              >{{ reasons[m.to]
-              }}<textarea
+              >{{ reasons[m.to] | tr }}<textarea
                 rows="3"
                 maxlength="1000"
                 required
@@ -912,13 +898,11 @@
           @if (m.to === "authorised" && alerts(r).length) {
             <p class="visit-alert">{{ alerts(r).join(" · ") }}</p>
             <label
-              ><input type="checkbox" [(ngModel)]="checked" /> I reviewed these
-              alerts for this prescription.</label
+              ><input type="checkbox" [(ngModel)]="checked" /> {{ 'I reviewed these alerts for this prescription.' | tr }}</label
             >
           }
           <div class="notice warning">
-            Confirm “{{ m.label }}” for {{ r.label }}. This will be recorded in
-            the history.
+            {{ 'Confirm “' | tr }}{{ m.label | tr }}{{ '” for' | tr }} {{ r.label }}{{ '. This will be recorded in the history.' | tr }}
           </div>
         } @else {
           @if (
@@ -931,14 +915,14 @@
             <a
               [routerLink]="['/work', ws.visitPage()]"
               [queryParams]="{ visit: visitId(r) }"
-              >Open linked visit →</a
+              >{{ 'Open linked visit →' | tr }}</a
             >
           }
           <details>
-            <summary>History · {{ history().length }} shown</summary>
+            <summary>{{ 'History ·' | tr }} {{ history().length }} {{ 'shown' | tr }}</summary>
             @if (historyList.error()) {
               <p role="alert" class="notice danger">
-                {{ historyList.error() }}
+                {{ historyList.error() | tr }}
               </p>
             }
             <vet-pager
@@ -951,20 +935,20 @@
             />
             @for (h of history(); track $index) {
               <p>
-                {{ stamp(h.at) }} · {{ h.actor }} · {{ h.state }} ·
-                {{ h.event }}
+                {{ stamp(h.at) }} · {{ h.actor }} · {{ h.state | tr }} ·
+                {{ h.event | tr }}
                 @if (h.version) {
-                  (v{{ h.version }})
+                  {{ '(v' | tr }}{{ h.version }})
                 }
                 {{ h.reason }}
               </p>
               @if (h.note; as note) {
                 <details>
-                  <summary>Note at this version</summary>
+                  <summary>{{ 'Note at this version' | tr }}</summary>
                   @for (field of noteFields; track field[0]) {
                     @if (note[field[0]]) {
                       <p style="white-space: pre-wrap">
-                        <strong>{{ field[1] }}</strong> {{ note[field[0]] }}
+                        <strong>{{ field[1] | tr }}</strong> {{ note[field[0]] }}
                       </p>
                     }
                   }
@@ -974,7 +958,7 @@
           </details>
         }
         @if (editorError()) {
-          <p class="notice danger" role="alert">{{ editorError() }}</p>
+          <p class="notice danger" role="alert">{{ editorError() | tr }}</p>
         }
         <div class="form-actions">
           <button
@@ -983,7 +967,7 @@
             [disabled]="saving()"
             (click)="close()"
           >
-            Close
+            {{ 'Close' | tr }}
           </button>
           @if (action(); as m) {
             <button
@@ -991,15 +975,15 @@
               (click)="save()"
               [disabled]="saving()"
             >
-              {{ saving() ? "Saving…" : m.label }}
+              {{ (saving() ? "Saving…" : m.label) | tr }}
             </button>
           } @else {
             <button type="button" class="button" (click)="print()">
-              Print
+              {{ 'Print' | tr }}
             </button>
             @for (m of moves(r); track m.to) {
               <button class="button primary" (click)="review(r, m)">
-                {{ m.label }}
+                {{ m.label | tr }}
               </button>
             }
           }
@@ -1008,5 +992,5 @@
     >
   }
 } @else if (busy()) {
-  <div role="status">Loading clinic workspace…</div>
+  <div role="status">{{ 'Loading clinic workspace…' | tr }}</div>
 }

@@ -277,12 +277,13 @@ class BrowserJourneys(unittest.TestCase):
         self.page.screenshot(path=str(OUT/'whiteboard-mobile.png'),full_page=False)
         self.page.set_viewport_size({'width':1440,'height':1000})
         self.page.goto(BASE+'/settings',wait_until='domcontentloaded')
-        self.page.get_by_role('button',name='Preview right-to-left layout',exact=True).click()
+        self.page.locator('.settings-language').click()
         expect(self.page.locator('.app-shell')).to_have_attribute('dir','rtl')
         self.page.goto(BASE+'/whiteboard',wait_until='domcontentloaded')
-        # Direction is session-memory preference; changing routes via navigation keeps it.
+        # A full navigation and subsequent in-app transitions preserve language.
+        expect(self.page.locator('html')).to_have_attribute('lang', 'ar')
         self.open_page('admin', 'settings')
-        self.page.get_by_role('button',name='Preview right-to-left layout',exact=True).click()
+        expect(self.page.locator('.settings-language')).to_have_text('English')
         self.open_page('inpatient', 'whiteboard')
         expect(self.page.locator('.app-shell')).to_have_attribute('dir','rtl')
         self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),1441)
@@ -488,7 +489,7 @@ class BrowserJourneys(unittest.TestCase):
 
         def round_trip():
             self.open_page('admin', 'settings')
-            expect(self.page.get_by_role('button', name='Preview right-to-left layout')).to_be_visible()
+            expect(self.page.locator('.settings-language')).to_be_visible()
             self.open_page('inpatient', 'whiteboard')
             expect(self.page.get_by_role('button', name='Rocky', exact=True)).to_be_visible()
 
@@ -696,6 +697,60 @@ class BrowserJourneys(unittest.TestCase):
             expect(dialog).not_to_be_visible()
             expect(desk.locator(".list")).to_contain_text(self.prefix+" shift")
             p.goto(BASE+"/desk?view=team")
+        self.assert_clean()
+
+    def test_22_arabic_interface(self):
+        from responsive import check_widths
+        p = self.page
+        p.goto(BASE + '/whiteboard')
+        p.locator('.login-panel .language-action').click()
+        expect(p.locator('html')).to_have_attribute('lang', 'ar')
+        expect(p.locator('html')).to_have_attribute('dir', 'rtl')
+        check_widths(p, 'Arabic login')
+        p.locator('[formcontrolname=tenantCode]').fill('demo')
+        p.locator('[formcontrolname=email]').fill('admin@demo.vet')
+        p.locator('[formcontrolname=password]').fill(PASSWORD)
+        p.get_by_role('button', name='تسجيل الدخول', exact=True).click()
+        expect(p.get_by_role('heading', name='لوحة التنويم', exact=True)).to_be_visible()
+        expect(p.locator('option[value="stable"]').first).to_have_text('مستقرة')
+        expect(p.get_by_role('button', name='Rocky', exact=True)).to_be_visible()
+        check_widths(p, 'Arabic whiteboard')
+        p.set_viewport_size({'width': 320, 'height': 640})
+        p.locator('.mobile-toggle').click()
+        sidebar = p.locator('.sidebar.expanded')
+        expect(sidebar).to_be_in_viewport()
+        expect(sidebar).to_contain_text('جميع الوحدات')
+        p.keyboard.press('Escape')
+        p.locator('.add-global').click()
+        expect(p.get_by_role('dialog')).to_contain_text('تسجيل مريض')
+        check_widths(p, 'Arabic registration')
+        p.keyboard.press('Escape')
+        for route, selector in [('/masters/tariffs', '.master-title h1'),
+                                ('/work/invoice', '.work-head h1'),
+                                ('/desk?view=team', 'vet-desk h1'),
+                                ('/modules?module=clients', '.page-content h1')]:
+            p.goto(BASE + route)
+            expect(p.locator('html')).to_have_attribute('dir', 'rtl')
+            expect(p.locator(selector).first).to_have_text(re.compile('[ء-ي]'))
+            check_widths(p, 'Arabic ' + route)
+        p.get_by_role('button', name='+ إضافة سجل عميل', exact=True).click()
+        dialog = p.get_by_role('dialog')
+        field = dialog.locator('select[data-field=party_type]')
+        expect(field.locator('option[value=Person]')).to_have_text('شخص')
+        field.select_option(label='شخص')
+        expect(field).to_have_value('Person')
+        name = dialog.locator('[data-field=display_name]')
+        name.fill('منى • Sam 123')
+        check_widths(p, 'Arabic register')
+        expect(name).to_have_value('منى • Sam 123')
+        p.keyboard.press('Escape')
+        p.goto(BASE + '/room.html')
+        expect(p.locator('h1')).to_have_text('استشارة بالفيديو')
+        p.locator('#language').click()
+        expect(p.locator('html')).to_have_attribute('dir', 'ltr')
+        p.goto(BASE + '/whiteboard')
+        expect(p.get_by_role('heading', name='Inpatient whiteboard', exact=True)).to_be_visible()
+        expect(p.locator('html')).to_have_attribute('lang', 'en')
         self.assert_clean()
 
     def test_19_screen_matrix(self):

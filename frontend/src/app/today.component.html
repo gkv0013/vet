@@ -1,8 +1,7 @@
 <div class="page-heading schedule-title">
   <div>
     <div class="eyebrow">
-      {{
-        ws.role() === "reception"
+      {{ (ws.role() === "reception"
           ? "Reception"
           : ws.role() === "nurse"
             ? "Nursing"
@@ -10,10 +9,9 @@
               ? "Billing"
               : ws.role() === "inventory"
                 ? "Inventory"
-                : "Clinic overview"
-      }}
+                : "Clinic overview") | tr }}
     </div>
-    <h1>{{ day() === today() ? "Today at the clinic" : "Clinic schedule" }}</h1>
+    <h1>{{ (day() === today() ? "Today at the clinic" : "Clinic schedule") | tr }}</h1>
   </div>
   <div class="heading-actions">
     @if (ws.canRegister()) {
@@ -21,7 +19,7 @@
         class="button"
         routerLink="/modules"
         [queryParams]="{ module: 'appointments', create: 1, walk: 1 }"
-        >Walk-in</a
+        >{{ 'Walk-in' | tr }}</a
       >
     }
     <a
@@ -33,39 +31,37 @@
         day: day(),
         clinician: filter(),
       }"
-      ><v-icon name="plus" /> Book appointment</a
+      ><v-icon name="plus" /> {{ 'Book appointment' | tr }}</a
     >
   </div>
 </div>
 @if (ws.role() !== "inventory" && ws.role() !== "billing") {
-  <nav class="schedule-shortcuts" aria-label="Scheduling shortcuts">
+  <nav class="schedule-shortcuts" [attr.aria-label]="'Scheduling shortcuts' | tr">
     <a routerLink="/work/slots" [queryParams]="{ day: day() }"
-      ><v-icon name="clock" /> Available slots</a
+      ><v-icon name="clock" /> {{ 'Available slots' | tr }}</a
     >
-    <a routerLink="/work/shift"><v-icon name="today" /> Doctor shifts</a>
-    <a routerLink="/work/queue"><v-icon name="people" /> Queue</a>
+    <a routerLink="/work/shift"><v-icon name="today" /> {{ 'Doctor shifts' | tr }}</a>
+    <a routerLink="/work/queue"><v-icon name="people" /> {{ 'Queue' | tr }}</a>
   </nav>
 }
 @if (ws.notice()) {
   <div class="notice success row space-between" role="status">
-    {{ ws.notice()
-    }}<button class="link-button" (click)="ws.notice.set('')">Dismiss</button>
+    {{ ws.notice() | tr }}<button class="link-button" (click)="ws.notice.set('')">{{ 'Dismiss' | tr }}</button>
   </div>
 }
 @for (d of ws.drafts(); track d.id) {
   <div class="draft-line">
     <span
-      ><b>{{ d.pet?.name || "No patient selected" }}</b> ·
-      {{ d.key === "appointments" ? "Booking" : "Consultation" }} draft in this
-      tab</span
+      ><b>{{ d.pet?.name || ("No patient selected" | tr) }}</b> ·
+      {{ (d.key === "appointments" ? "Booking" : "Consultation") | tr }} {{ 'draft in this tab' | tr }}</span
     >
     <div class="row">
       <a
         routerLink="/modules"
         [queryParams]="{ module: d.key, create: 1, resume: d.id }"
-        >Resume</a
+        >{{ 'Resume' | tr }}</a
       >
-      <button class="link-button" (click)="ws.discard(d.id)">Discard</button>
+      <button class="link-button" (click)="ws.discard(d.id)">{{ 'Discard' | tr }}</button>
     </div>
   </div>
 }
@@ -75,20 +71,20 @@
       <div class="row">
         <v-icon name="today" />
         <h2>{{ caption(day()) }}</h2>
-        <button class="button small" (click)="ws.day.set('')">Today</button>
+        <button class="button small" (click)="ws.day.set('')">{{ 'Today' | tr }}</button>
       </div>
       <div class="row">
         <input
           type="date"
-          aria-label="Jump to date"
+          [attr.aria-label]="'Jump to date' | tr"
           [value]="day()"
           (change)="
             $any($event.target).value && ws.day.set($any($event.target).value)
           "
         />
-        <button class="round" aria-label="Previous week" (click)="move(-7)">
+        <button class="round" [attr.aria-label]="'Previous week' | tr" (click)="move(-7)">
           ‹</button
-        ><button class="round" aria-label="Next week" (click)="move(7)">
+        ><button class="round" [attr.aria-label]="'Next week' | tr" (click)="move(7)">
           ›
         </button>
       </div>
@@ -109,14 +105,14 @@
     </div>
     <div class="v-heading subheading">
       <h3>
-        Appointments <span class="count">{{ filtered().length }}</span>
+        {{ 'Appointments' | tr }} <span class="count">{{ filtered().length }}</span>
       </h3>
       <select
-        aria-label="Filter by veterinarian"
+        [attr.aria-label]="'Filter by veterinarian' | tr"
         [value]="filter()"
         (change)="filter.set($any($event.target).value)"
       >
-        <option value="">All clinicians</option>
+        <option value="">{{ 'All clinicians' | tr }}</option>
         @for (s of clinician(); track s.id) {
           <option [value]="s.id">{{ s.name }}</option>
         }
@@ -124,33 +120,33 @@
     </div>
     @if (error()) {
       <div role="alert" class="notice danger">
-        {{ error() }}
+        {{ error() | tr }}
         <button class="link-button" (click)="revision.update(increment)">
-          Retry
+          {{ 'Retry' | tr }}
         </button>
       </div>
     }
     @if (loading()) {
-      <p class="loading">Loading schedule…</p>
+      <p class="loading">{{ 'Loading schedule…' | tr }}</p>
     } @else {
       @for (v of filtered(); track v.id) {
         <div class="appointment" [attr.data-status]="v.status">
           <div>
             <b>{{ time(v) }}</b
-            ><small>{{ v.data["duration_minutes"] }} min</small>
+            ><small>{{ v.data["duration_minutes"] }} {{ 'min' | tr }}</small>
           </div>
           <div class="patient-link">
             <v-pet [species]="v.species" />
             <div>
               @if (linked(v.data["patient_id"]) && v.patientName) {
                 <a [routerLink]="['/patient', v.data['patient_id']]"
-                  ><b>{{ v.patientName }}</b></a
+                  ><b><bdi>{{ v.patientName }}</bdi></b></a
                 >
               } @else {
                 <b>{{ v.title }}</b>
               }
               <small
-                >{{ v.ownerName || "No linked owner" }} ·
+                >{{ v.ownerName || ("No linked owner" | tr) }} ·
                 {{ clinicianName(v) }}</small
               >
             </div>
@@ -160,7 +156,7 @@
               routerLink="/modules"
               [queryParams]="{ module: 'appointments', view: v.id }"
               >{{ v.data["service"] }}</a
-            ><small class="visit-status">{{ label(v.status) }}</small>
+            ><small class="visit-status">{{ label(v.status) | tr }}</small>
             @if (
               (v.status === "requested" || v.status === "confirmed") &&
               linked(v.data["patient_id"])
@@ -178,7 +174,7 @@
               [disabled]="!!saving()"
               (click)="checkIn(v)"
             >
-              {{ saving() === v.id ? "Saving…" : "Check in" }}
+              {{ (saving() === v.id ? "Saving…" : "Check in") | tr }}
             </button>
           } @else if (
             ["arrived", "completed"].includes(v.status) &&
@@ -189,14 +185,14 @@
               class="button small"
               [routerLink]="['/work', ws.visitPage()]"
               [queryParams]="{ visit: v.id }"
-              >{{ v.status === "completed" ? "Review visit" : "Open visit" }}</a
+              >{{ (v.status === "completed" ? "Review visit" : "Open visit") | tr }}</a
             >
           } @else {
             <a
               class="button small"
               routerLink="/modules"
               [queryParams]="{ module: 'appointments', view: v.id }"
-              >Details</a
+              >{{ 'Details' | tr }}</a
             >
           }
         </div>
@@ -207,13 +203,11 @@
               <v-pet species="Dog" /><v-pet species="Cat" />
             </div>
             <h3>
-              {{
-                filter()
+              {{ (filter()
                   ? "No appointments for this clinician"
-                  : "No appointments scheduled"
-              }}
+                  : "No appointments scheduled") | tr }}
             </h3>
-            <p>Choose a time to start a booking, or register a walk-in.</p>
+            <p>{{ 'Choose a time to start a booking, or register a walk-in.' | tr }}</p>
             <div class="slot-line">
               @for (
                 t of ["09:00", "10:30", "12:00", "14:30", "16:00", "17:30"];
@@ -233,17 +227,16 @@
               }
             </div>
             <small
-              >Suggested times · {{ zone }} · check availability before
-              booking</small
+              >{{ 'Suggested times ·' | tr }} {{ zone }} {{ '· check availability before booking' | tr }}</small
             >
           </div>
         }
       }
     }
     <div class="v-foot">
-      <span>{{ inClinic() }} checked in · {{ zone }}</span
+      <span>{{ inClinic() }} {{ 'checked in ·' | tr }} {{ zone }}</span
       ><a routerLink="/modules" [queryParams]="{ module: 'appointments' }"
-        >All appointments →</a
+        >{{ 'All appointments →' | tr }}</a
       >
     </div>
   </section>
@@ -251,56 +244,54 @@
     <div class="pulse-box">
       <div class="companions" aria-hidden="true"></div>
       <div class="row space-between">
-        <h3>On the ward</h3>
+        <h3>{{ 'On the ward' | tr }}</h3>
       </div>
       <div class="ward-stats">
         <a routerLink="/whiteboard"
           ><strong>{{ store.total() }}</strong
-          >Inpatients</a
+          >{{ 'Inpatients' | tr }}</a
         ><a routerLink="/attention"
           ><strong>{{ attention().length }}</strong
-          >Need attention</a
+          >{{ 'Need attention' | tr }}</a
         >
       </div>
       <a routerLink="/whiteboard" class="v-foot"
-        >Inpatient whiteboard <v-icon name="arrow"
+        >{{ 'Inpatient whiteboard' | tr }} <v-icon name="arrow"
       /></a>
     </div>
     @if (store.error() || store.truncated()) {
       <div class="notice warning">
-        {{ store.error() || "Incomplete ward snapshot" }}
+        {{ (store.error() || "Incomplete ward snapshot") | tr }}
       </div>
     }
     <section class="panel">
       <div class="v-heading">
-        <h3><v-icon name="bell" />Attention queue</h3>
-        <a routerLink="/attention">See all</a>
+        <h3><v-icon name="bell" />{{ 'Attention queue' | tr }}</h3>
+        <a routerLink="/attention">{{ 'See all' | tr }}</a>
       </div>
       @for (item of attention().slice(0, 4); track item.p.id) {
         <button class="queue-row" (click)="stay.set(item.p.id)">
           <v-pet [species]="item.p.species" /><span
-            ><b>{{ item.p.animalName }}</b> · {{ item.p.bed || item.p.ward
-            }}<small>{{ item.reasons[0] }}</small></span
+            ><b><bdi>{{ item.p.animalName }}</bdi></b> · {{ item.p.bed || item.p.ward
+            }}<small>{{ item.reasons[0] | tr }}</small></span
           ><v-icon name="arrow" />
         </button>
       } @empty {
         <p class="loading">
-          {{
-            store.lastSync() ? "No items to review" : "Waiting for ward data…"
-          }}
+          {{ (store.lastSync() ? "No items to review" : "Waiting for ward data…") | tr }}
         </p>
       }
     </section>
     <section class="panel">
       <div class="v-heading">
-        <h3><v-icon name="grid" />Quick access</h3>
+        <h3><v-icon name="grid" />{{ 'Quick access' | tr }}</h3>
       </div>
       @for (item of shortcuts(); track item[0]) {
         <a
           class="v-shortcut"
           routerLink="/modules"
           [queryParams]="{ module: item[0] }"
-          >{{ item[1] }} <v-icon name="arrow"
+          >{{ item[1] | tr }} <v-icon name="arrow"
         /></a>
       }
     </section>

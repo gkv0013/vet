@@ -1,5 +1,5 @@
 <div class="picker">
-  <span class="v-caption">{{ caption() }}{{ required() ? " *" : "" }}</span>
+  <span class="v-caption">{{ caption() | tr }}{{ required() ? " *" : "" }}</span>
   @if (value()) {
     <div class="pick-current">
       <span>
@@ -7,33 +7,31 @@
           <b>{{ x.name }}</b
           ><small>{{ details(x) }}</small>
         } @else if (resolving()) {
-          Loading…
+          {{ 'Loading…' | tr }}
         } @else {
-          <span>{{ error() || "Existing reference" }} · {{ value() }}</span>
+          <span>{{ (error() || "Existing reference") | tr }} · {{ value() }}</span>
         }
       </span>
       <button
         type="button"
         class="link-button"
         (click)="choose(null)"
-        [attr.aria-label]="'Change ' + caption()"
+        [attr.aria-label]="('Change ' | tr) + (caption() | tr)"
       >
-        Change
+        {{ 'Change' | tr }}
       </button>
     </div>
   } @else {
     <input
       type="search"
       autocomplete="off"
-      [attr.aria-label]="caption()"
+      [attr.aria-label]="caption() | tr"
       [attr.aria-expanded]="opened()"
-      [placeholder]="
-        kind() === 'patient'
+      [placeholder]="(kind() === 'patient'
           ? 'Pet, owner, phone or chip'
           : kind() === 'owner'
             ? 'Owner name or phone'
-            : 'Find a team member'
-      "
+            : 'Find a team member') | tr"
       [value]="search.query()"
       (focus)="find(search.query())"
       (click)="!opened() && find(search.query())"
@@ -46,9 +44,9 @@
     <div #options [hidden]="!opened()" class="pick-results">
       @if (opened()) {
         @if (search.busy()) {
-          <p>Searching…</p>
+          <p>{{ 'Searching…' | tr }}</p>
         } @else if (search.error()) {
-          <p role="alert">{{ search.error() }}</p>
+          <p role="alert">{{ search.error() | tr }}</p>
         } @else {
           @for (row of choices(); track row.id) {
             <button
@@ -61,14 +59,12 @@
             </button>
           } @empty {
             <p>
-              No matching
-              {{
-                kind() === "staff"
+              {{ 'No matching' | tr }}
+              {{ (kind() === "staff"
                   ? "staff"
                   : kind() === "patient"
                     ? "patients"
-                    : "owners"
-              }}.
+                    : "owners") | tr }}.
             </p>
           }
           @if (search.page() || search.more()) {
@@ -79,7 +75,7 @@
                   (mousedown)="$event.preventDefault()"
                   (click)="find(search.query(), search.page() - 1)"
                 >
-                  Previous
+                  {{ 'Previous' | tr }}
                 </button>
               }
               @if (search.more()) {
@@ -88,7 +84,7 @@
                   (mousedown)="$event.preventDefault()"
                   (click)="find(search.query(), search.page() + 1)"
                 >
-                  Next
+                  {{ 'Next' | tr }}
                 </button>
               }
             </div>

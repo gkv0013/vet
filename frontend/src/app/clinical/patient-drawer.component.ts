@@ -1,3 +1,4 @@
+import { TranslatePipe } from "../translate.pipe";
 import { WardObservationsComponent } from "./ward-observations.component";
 import { RouterLink } from "@angular/router";
 import { MasterOptionsComponent } from "../master-options.component";
@@ -33,7 +34,7 @@ import {
 @Component({
   selector: "vet-patient-drawer",
   standalone: true,
-  imports: [
+  imports: [TranslatePipe,
     WardObservationsComponent,
     RouterLink,
     MasterOptionsComponent,

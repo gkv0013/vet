@@ -1,3 +1,4 @@
+import { TranslatePipe } from "./translate.pipe";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { Component, inject, signal } from "@angular/core";
 import { Router, RouterLink, ActivatedRoute } from "@angular/router";
@@ -9,7 +10,7 @@ import { Owner } from "./models";
 @Component({
   selector: "vet-registry",
   standalone: true,
-  imports: [RouterLink, RegisterComponent, PetComponent, IconComponent],
+  imports: [TranslatePipe, RouterLink, RegisterComponent, PetComponent, IconComponent],
   templateUrl: "./registry.component.html",
 })
 export class RegistryComponent {
