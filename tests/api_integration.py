@@ -792,6 +792,13 @@ class ApiIntegrationTests(unittest.TestCase):
                 self.assertEqual(record["moduleId"], module["id"])
                 found = next(r for r in self.call("admin", "GET", path) if r["id"] == record["id"])
                 self.assertEqual(found, record)
+                if module["id"] != "appointments":
+                    url = f"{path}/{record['id']}/transactions"
+                    view = self.call("admin", "GET", url)
+                    self.assertEqual((view["step"], view["version"], view["history"]), (0, 1, []))
+                    if not view["actions"]:
+                        view = self.call("vet", "GET", url)
+                    self.assertTrue(view["actions"], module["id"])
                 changed = {**body, "version": record["version"], "title": body["title"] + " updated", "status": module["states"][-1]}
                 updated = self.call("admin", "PUT", path + "/" + record["id"], changed)
                 self.assertEqual(updated["version"], record["version"] + 1)
@@ -853,6 +860,53 @@ class ApiIntegrationTests(unittest.TestCase):
         self.assertEqual(after, before)
         self.assertEqual(self.call("admin", "GET", "/api/auth/me")["user"]["role"], "admin")
         self.assertFalse(self.call("admin", "GET", "/api/operations")["externalIntegrationsConnected"])
+
+    def test_053b_explicit_register_execution_and_replay(self) -> None:
+        path = "/api/modules/clients/records"
+        name = self.new_name("linked owner")
+        record = self.call("admin", "POST", path, {
+            "title": name, "status": "draft",
+            "data": {"display_name": name, "party_type": "Person"},
+        })
+        url = f"{path}/{record['id']}/transactions"
+        command = {"version": 1, "step": 0, "action": "owner", "note": "Checked source"}
+        self.assertEqual(self.call("admin", "GET", url)["history"], [])
+        self.assertEqual(self.call("billing", "GET", url)["actions"], [])
+        self.call("other_admin", "GET", url, expected=404)
+        self.call("other_admin", "POST", url, command, expected=404)
+        self.call("billing", "POST", url, command, expected=403)
+        self.call("admin", "POST", url, {**command, "version": 2}, expected=409)
+        key = str(uuid.uuid4())
+        saved = self.call("admin", "POST", url, command, key=key)
+        self.assertEqual(self.call("admin", "POST", url, command, key=key), saved)
+        self.call("admin", "POST", url, {**command, "note": "Changed"}, key=key, expected=409)
+        self.call("admin", "POST", url, command, expected=409)
+        view = self.call("admin", "GET", url)
+        self.assertEqual(view["step"], 1)
+        self.assertEqual(view["actions"], [])
+        self.assertEqual(view["history"][0]["id"], saved["id"])
+        self.assertEqual([o["id"] for o in self.call("admin", "GET", "/api/owners") if o["name"] == name], [saved["id"]])
+
+    def test_053c_register_queue_and_racing_commands(self) -> None:
+        title = self.new_name("problem")
+        path = "/api/modules/problems/records"
+        doc = self.call("vet", "POST", path, {
+            "title": title, "status": "suspected",
+            "data": {"patient_id": self.animal()["id"], "problem": title,
+                     "responsible_staff_id": self.clients["vet"].user["id"]},
+        })
+        url = f"{path}/{doc['id']}/transactions"
+        start = {"version": 1, "step": 0, "action": "confirmProblem", "note": "Fictional example"}
+        def confirm(_: int) -> int:
+            return self.clients["vet"].request("POST", url, start, key=str(uuid.uuid4())).status
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            self.assertEqual(sorted(pool.map(confirm, range(2))), [200, 409])
+        queue = "/api/register-tasks?page=0&q=" + title
+        self.assertEqual([r["id"] for r in self.call("vet", "GET", queue)["items"]], [doc["id"]])
+        self.assertEqual(self.call("nurse", "GET", queue)["items"], [])
+        self.assertEqual(self.call("other_admin", "GET", queue)["items"], [])
+        self.call("vet", "POST", url, {**start, "step": 1, "action": "resolveProblem"})
+        self.assertEqual(self.call("vet", "GET", queue)["items"], [])
 
     def test_054_appointment_validation_and_clinic_boundaries(self) -> None:
         path = "/api/modules/appointments/records"

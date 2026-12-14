@@ -1,9 +1,16 @@
 @if (error()) {
   <p class="notice danger" role="alert">
-    {{ error() | tr }} <button class="button" (click)="load()">{{ 'Retry' | tr }}</button>
+    {{ error() | tr }} <button class="button" (click)="sourceRequested() ? openSource() : load()">{{ 'Retry' | tr }}</button>
   </p>
 }
 @if (form(); as f) {
+  @if (source(); as record) {
+    <div class="notice">
+      <a routerLink="/modules" [queryParams]="{module:record.moduleId,view:record.id}">
+        {{ "Back to register" | tr }} · <bdi>{{ record.title }}</bdi> · {{ "Version" | tr }} {{ record.version }}
+      </a>
+    </div>
+  }
   @if (visit(); as v) {
     <section class="visit-context" [attr.aria-label]="'Current visit' | tr">
       <div class="visit-lead">
@@ -508,6 +515,15 @@
         </button>
       </div>
       <form [apiIssues]="fieldError()" class="dialog-body" (ngSubmit)="save()">
+        @if (source(); as record) {
+          <details class="notice">
+            <summary>{{ "Source record" | tr }} · <bdi>{{ record.title }}</bdi> · {{ "Version" | tr }} {{ record.version }}</summary>
+            <p>{{ "Verify patient, references, quantities and amounts before saving." | tr }}</p>
+            @for (field of sourceFields(); track field.key) {
+              <p style="overflow-wrap:anywhere"><strong>{{ field.label | tr }}</strong> · <bdi>{{ field.value }}</bdi></p>
+            }
+          </details>
+        }
         <div class="editor-hint">
           <p class="muted">{{ f.hint | tr }}</p>
           @if (hasLists()) {
@@ -794,6 +810,7 @@
         <div class="summary">
           <span>{{ name(r.branch) }} · {{ r.state | tr }}</span>
           <h3><bdi>{{ r.patientName }}</bdi> {{ r.providerName }}</h3>
+          <code dir="ltr" style="overflow-wrap:anywhere;user-select:all">{{ r.id }}</code>
           @if (r.amount !== null) {
             <strong><bdi dir="ltr">{{ money(r.amount, r.currency) }}</bdi></strong>
           }

@@ -12,6 +12,8 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { ApiService } from "./api.service";
 import { Practice, message, isId, Pet } from "./practice";
 import { ModuleRecord } from "./models";
+import { registerDefaults } from "./register-prefill";
+import { Transactions, transactionPath } from "./register-transactions.component";
 import { combineLatest } from "rxjs";
 import { dateText, localInput, zonedIso } from "./clinical";
 import { LookupComponent } from "./lookup.component";
@@ -360,6 +362,16 @@ export class WorkComponent {
   readonly editing = signal(false);
   readonly code = signal("");
   readonly visit = signal<VisitContext | null>(null);
+  readonly source = signal<ModuleRecord | null>(null);
+  readonly sourceRequested = signal(false);
+  readonly linked = signal(false);
+  readonly sourceFields = computed(() => {
+    const rec = this.source();
+    if (!rec) return [];
+    return this.ws.catalog().find(m => m.id === rec.moduleId)?.fields
+      .filter(f => rec.data[f.key] != null)
+      .map(f => ({key:f.key, label:f.label, value:String(rec.data[f.key])})) ?? [];
+  });
   readonly visitSteps = computed(() => {
     if (!this.visit()) return [];
     const available = this.store()?.forms;
@@ -386,6 +398,7 @@ export class WorkComponent {
     this.rows().find((r) => r.kind === "encounter" && r.state !== "cancelled"),
   );
   readonly canAdd = computed(() => {
+    if (this.sourceRequested() && (!this.source() || this.linked())) return false;
     if (!this.form()?.write.includes(this.role)) return false;
     if (!this.visit()) return true;
     if (this.kind() === "queue") return false;
@@ -688,6 +701,9 @@ export class WorkComponent {
       .pipe(takeUntilDestroyed())
       .subscribe(([p, params]) => {
         this.visit.set(null);
+          this.source.set(null);
+          this.sourceRequested.set(params.has("source") || params.has("fromModule"));
+          this.linked.set(false);
         this.kind.set(p.get("kind") ?? "");
         this.branch.set("");
         this.store.set(null);
@@ -701,8 +717,40 @@ export class WorkComponent {
         this.success.set("");
         this.code.set("");
         this.close();
-        void this.load(params.get("record"));
+          if (this.sourceRequested()) void this.openSource();
+          else void this.load(params.get("record"));
       });
+  }
+  async openSource() {
+    const params = this.route.snapshot.queryParamMap;
+    const id = params.get("source"), module = params.get("fromModule");
+    const kind = this.kind();
+    if (!isId(id) || !module || !/^[a-z_]+$/.test(module) || params.has("visit")) {
+      this.error.set("Refresh the register before continuing.");
+      return;
+    }
+    const loading = this.load();
+    const req = this.controller;
+    await loading;
+    if (!req || req.signal.aborted || this.error()) return;
+    try {
+      const record = await this.api.get<ModuleRecord>(`/modules/${module}/records/${id}`, req.signal);
+      const tx = await this.api.get<Transactions>(transactionPath(record), req.signal);
+      if (req.signal.aborted) return;
+      if (tx.work) {
+        this.linked.set(true);
+        this.source.set(record);
+        if (tx.work.kind === kind) await this.load(tx.work.id);
+        return;
+      }
+      if (tx.version !== record.version || tx.version !== Number(params.get("sourceVersion")) ||
+          tx.step !== 0 || !tx.actions.some(a => a.work && a.action === kind))
+        throw new Error("Refresh the register before continuing.");
+      this.source.set(record);
+      if (this.canAdd()) await this.open();
+    } catch (e) {
+      if (!req.signal.aborted) this.error.set(message(e));
+    }
   }
   private async workspace(signal: AbortSignal) {
     const query = new URLSearchParams({ section: this.kind() });
@@ -1029,6 +1077,7 @@ export class WorkComponent {
     this.lines.push({ tariff: "", qty: 1 });
   }
   async open() {
+    if (!this.canAdd()) return;
     if (!(await this.loadOptions())) return;
     this.fieldError.set(null);
     this.editorError.set("");
@@ -1052,6 +1101,15 @@ export class WorkComponent {
       this.draft["branch"] = visit.branch;
       if (visit.clinician) this.draft["provider"] = visit.clinician;
       if (this.kind() === "encounter") this.draft["name"] = visit.service;
+    }
+    const source = this.source();
+    if (source) {
+      delete this.draft["patient"];
+      const defaults = registerDefaults(source, this.kind(), this.zone);
+      for (const field of this.form()?.fields ?? []) {
+        const value = defaults[field.key];
+        if (value) this.set(field.key, value);
+      }
     }
     this.editing.set(true);
   }
@@ -1161,12 +1219,17 @@ export class WorkComponent {
             ? { fields, visitId: this.visit()!.id }
             : { fields };
       }
+      const source = !row && this.source();
+      if (!row && this.sourceRequested() && (!source || this.linked()))
+        throw new Error("Refresh the register before continuing.");
       const saved = await this.api.post<{
         id: string;
         label: string;
         state: string;
         code?: string;
-      }>("/work/" + k, payload);
+      }>(source ? transactionPath(source) : "/work/" + k,
+        source ? { version: source.version, step: 0, action: k, command: payload } : payload);
+      if (source) this.linked.set(true);
       this.saving.set(false);
       this.close();
       this.success.set(saved.label + " · " + this.language.text(saved.state));

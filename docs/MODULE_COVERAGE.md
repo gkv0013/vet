@@ -4,9 +4,13 @@
 
 This catalog contains **60 modules, 607 tailored fields and 12 functional groups**, mapped to every **F01–F50** workflow in the Global Veterinary App Blueprint. It is a coverage and implementation contract, not a statement that all listed workflows are clinically validated or production complete.
 
+## Register actions
+
+Migration 0025 adds [explicit transactions and decision queues](REGISTER_TRANSACTIONS.md) to every supplementary register. The original inventory below describes the design baseline. Use the workflow map for current actions, reference requirements and limits. The document editor never dispatches an operational command from its status field.
+
 ## Current operational scope
 
-The [delivery guide](DELIVERY_STATUS.md) describes migrations 0021 through 0024 and the limits of the branch, owner, pharmacy, laboratory, staff, finance and video workflows. Use the catalog below for register coverage. A register entry alone cannot trigger operational actions.
+The [delivery guide](DELIVERY_STATUS.md) describes migrations 0021 through 0025 and the limits of the branch, owner, pharmacy, laboratory, staff, finance and video workflows. Use the catalog below for register coverage. A register entry alone cannot trigger operational actions.
 
 ## Operations desk
 

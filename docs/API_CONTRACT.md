@@ -1,5 +1,27 @@
 # Veterinary Workspace API contract
 
+## Register commands
+
+Migration 0025 adds the following authenticated routes. See [the action map](REGISTER_TRANSACTIONS.md) for supported reference formats. Appointments continue through their existing routes.
+
+| Route | Contract |
+| --- | --- |
+| GET /api/modules/{moduleId}/records/{id}/transactions | Returns document version, transaction step, role-filtered actions, optional linked work with current state, and newest-first immutable decision history. |
+| POST /api/modules/{moduleId}/records/{id}/transactions | Requires version, step, action, CSRF and UUID Idempotency-Key. Use exactly one of the two command shapes below. Returns id, label, state and, for the first successful invitation or share only, a private code. |
+| GET /api/register-tasks | Accepts page, size and q. Returns pending cases with an available next decision for the caller. Assignments sort first, followed by due time. Only the named witness sees a witness task. |
+
+Use the action value returned by GET. For a work action supply the existing create payload in command, including fields and optional visitId. Use the ordinary work route for subsequent moves. For internal actions supply a trimmed note of 2–600 characters, taskKind for schedule, or branch, day and opening for cashClose. Cash close accepts notes up to 300 characters. Examples follow.
+
+```json
+{"version":1,"step":0,"action":"owner","note":"Identity and contact verified"}
+```
+
+```json
+{"version":2,"step":0,"action":"payment","command":{"fields":{"ref":"b499e1a3-ccca-4a7c-a2fb-801982f34bd8","name":"Demo receipt 17","method":"Cash","amount":"15.00"}}}
+```
+
+The server locks the source and checks the current version and step. A new key cannot repeat a completed step. A stale version, mismatched context or invalid transition rolls back all effects. Reuse the same key and body after an uncertain response. Receipts omit private codes. A linked list row adds transaction with state, source version, assignment and due time. A later document edit does not repost work or amend its transaction history.
+
 ## Branch operations and staff access
 
 Migration 0018 adds the following endpoints. Use the existing version 2 envelope. The authenticated access and desk commands require a UUID Idempotency-Key and session CSRF token. Use a new key for a changed intent. Auth endpoints have their own single-use codes. Keep them out of logs, URLs and persistent client storage.
@@ -27,7 +49,7 @@ Internal endpoints are blocked by the web proxy. API services expose `/api/inter
 
 ## Hospital workflows
 
-Rebuild the API, worker and web client together through migration 0024. Use the version 2 envelope described below. Authenticated writes require the session CSRF token and a fresh UUID Idempotency-Key for each new command. Retry the same command with the original key.
+Rebuild the API, worker and web client together through migration 0025. Use the version 2 envelope described below. Authenticated writes require the session CSRF token and a fresh UUID Idempotency-Key for each new command. Retry the same command with the original key.
 
 | Endpoint | Request and response |
 | --- | --- |

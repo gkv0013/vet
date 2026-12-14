@@ -1,4 +1,5 @@
 import { PreferencesService } from "./preferences.service";
+import { RegisterTransactionsComponent } from "./register-transactions.component";
 import { TranslatePipe } from "./translate.pipe";
 import { PagedList, PagerComponent } from "./paging";
 import { ApiError, ApiIssuesDirective } from "./api-contract";
@@ -83,6 +84,7 @@ type FieldValue = string | number | boolean | null;
   selector: "vet-modules",
   standalone: true,
   imports: [TranslatePipe,
+    RegisterTransactionsComponent,
     PagerComponent,
     ApiIssuesDirective,
     MasterOptionsComponent,
@@ -223,6 +225,15 @@ export class ModulesComponent implements OnDestroy {
   }
 
   readonly list = new PagedList<ModuleRecord>();
+  readonly tasks = new PagedList<{
+    id: string; moduleId: string; state: string; title: string;
+    assigned: string | null; due: string | null; at: string;
+  }>();
+  readonly queueOpen = signal(false);
+  toggleQueue() {
+    this.queueOpen.update(v => !v);
+    if (this.queueOpen()) void this.tasks.load();
+  }
   readonly history = new PagedList<
     ModuleRecord & { actor: string | null; at: string; reason: string }
   >();
@@ -326,6 +337,8 @@ export class ModulesComponent implements OnDestroy {
         this.changes?.unsubscribe();
         this.adding.set(false);
         this.current.set(module);
+        this.tasks.reset("/register-tasks");
+        this.queueOpen.set(false);
         this.success.set("");
         this.list.reset(module ? "/modules/" + module.id + "/records" : "");
         this.hasSignature.set(false);
@@ -637,7 +650,7 @@ export class ModulesComponent implements OnDestroy {
       this.showRecord(saved);
       await this.loadRecords();
       this.success.set(
-        "Record saved. This documentation does not execute a connected clinical, financial or access-control action.",
+        this.booking ? "Record saved." : "Record saved. Review transactions separately below.",
       );
     } catch (error) {
       this.fieldError.set(error instanceof ApiError ? error : null);

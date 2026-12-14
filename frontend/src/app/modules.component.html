@@ -9,6 +9,35 @@
   @if (loading()) {
     <div class="loading">{{ 'Loading modules…' | tr }}</div>
   } @else if (!error()) {
+    <div class="form-actions">
+      <button class="button" (click)="toggleQueue()" [attr.aria-expanded]="queueOpen()">
+        {{ "Register tasks" | tr }}
+      </button>
+    </div>
+    @if (queueOpen()) {
+      <section class="panel">
+        <div class="toolbar">
+          <h3>{{ "Review queue" | tr }}</h3>
+          <input class="search" type="search" [attr.aria-label]="'Search' | tr" [placeholder]="'Search' | tr"
+            [ngModel]="tasks.query()" (ngModelChange)="tasks.search($event)" maxlength="200" />
+          <button class="button small" (click)="tasks.load()" [disabled]="tasks.busy()">{{ "Refresh" | tr }}</button>
+        </div>
+        @if (tasks.error()) { <p role="alert" class="notice danger">{{ tasks.error() | tr }}</p> }
+        @if (tasks.busy()) { <p role="status">{{ "Loading…" | tr }}</p> }
+        @else if (!tasks.error()) {
+          @for (task of tasks.rows(); track task.id) {
+            <div class="panel-header">
+              <a routerLink="/modules" [queryParams]="{module:task.moduleId,view:task.id}">
+                <bdi>{{ task.title }}</bdi> · {{ label(task.state) | tr }}
+              </a>
+              <span><bdi>{{ task.assigned }}</bdi> · {{ fmt(task.due || task.at) }}</span>
+            </div>
+          } @empty { <p class="panel-body">{{ "No records yet" | tr }}</p> }
+          <vet-pager [page]="tasks.page()" [more]="tasks.more()" [count]="tasks.rows().length"
+            [busy]="tasks.busy()" [changed]="tasks.changed()" (go)="tasks.load($event)" />
+        }
+      </section>
+    }
     <v-module-directory />
   }
 } @else if (current(); as module) {
@@ -40,7 +69,7 @@
           ? "View only"
           : booking
             ? "Appointment booking"
-            : "Documentation only") | tr }}
+            : "Records and transactions") | tr }}
       · {{ module.fields.length }} {{ 'fields' | tr }}</span
     >
     @if (coreRoute(module); as route) {
@@ -57,7 +86,7 @@
         @if (booking) {
           {{ 'Appointments appear on the daily schedule. Times are shown in the clinic time zone (' | tr }}{{ zone }}).
         } @else {
-          {{ coverage(module) | tr }}{{ '. Saving a record documents the workflow. Use the separate clinical, stock or billing action to complete a transaction.' | tr }}
+          {{ "Saving keeps the document. Open a saved record to review and confirm a transaction." | tr }}
         }
       </p>
       @if (!canWrite) {
@@ -121,6 +150,12 @@
                   <button class="link-button" (click)="showRecord(record)">
                     {{ record.title }}</button
                   ><span class="sub-value">{{ 'Version' | tr }} {{ record.version }}</span>
+                  @if (record.transaction; as tx) {
+                    <span class="sub-value">{{ "Transaction" | tr }} · {{ label(tx.state) | tr }}
+                      @if (tx.assigned === api.session()?.user?.id) { · {{ "Assigned to me" | tr }} }
+                      @if (tx.due) { · {{ fmt(tx.due) }} }
+                    </span>
+                  }
                 </td>
                 <td [attr.data-column]="'Status' | tr">
                   <span
@@ -217,6 +252,10 @@
               >
             }
           </div>
+          @if (!booking) {
+            <small>{{ "Source ID" | tr }} · <code dir="ltr" style="overflow-wrap:anywhere;user-select:all">{{ record.id }}</code></small>
+            <vet-register-transactions [record]="record" [branches]="branches()" (changed)="loadRecords()" />
+          }
           @if (historyEnabled()) {
             @if (history.busy()) {
               <p role="status">{{ 'Checking signed versions…' | tr }}</p>

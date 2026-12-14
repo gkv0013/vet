@@ -41,6 +41,11 @@ pub fn router(state: AppState) -> Router {
             "/api/modules/{module_id}/records/{id}/revisions",
             get(revisions),
         )
+        .route(
+            "/api/modules/{module_id}/records/{id}/transactions",
+            get(crate::registers::view).post(crate::registers::execute),
+        )
+        .route("/api/register-tasks", get(crate::registers::tasks))
         .route("/api/auth/login", post(auth::login))
         .route(
             "/api/access",
@@ -1222,7 +1227,7 @@ pub(crate) fn module_read_allowed(s: &AppState, a: &Auth, id: &str) -> ApiResult
     }
     Ok(())
 }
-fn module_write_allowed(s: &AppState, a: &Auth, module_id: &str) -> ApiResult<()> {
+pub(crate) fn module_write_allowed(s: &AppState, a: &Auth, module_id: &str) -> ApiResult<()> {
     let m = s
         .catalog
         .as_array()
@@ -1250,9 +1255,15 @@ async fn records(
     module_read_allowed(&s, &a, &module_id)?;
     let p = filter.validate(1000, true, false)?;
     let (mut tx, revision) = page::snapshot(&s.pool, a.tenant.id).await?;
-    let rows=sqlx::query_scalar("SELECT document FROM module_documents WHERE tenant_id=$1 AND module_id=$5
+    let rows=sqlx::query_scalar("SELECT md.document || coalesce((
+      SELECT jsonb_build_object('transaction',jsonb_build_object('state',coalesce(w.state,e.state),'version',e.source_version,
+        'assigned',e.result->>'assigned','due',e.result->>'due'))
+      FROM register_events e LEFT JOIN clinic_entries w ON w.tenant_id=e.tenant_id AND w.id=e.work_id
+        AND clinic_form()->w.kind->'read' ? $6
+      WHERE e.tenant_id=md.tenant_id AND e.record_id=md.id ORDER BY e.step DESC LIMIT 1
+    ),'{}') FROM module_documents md WHERE tenant_id=$1 AND module_id=$5
     AND ($4='' OR strpos(lower(concat_ws(' ',document->>'title',document->>'status',document->'data')),lower($4))>0)
-    ORDER BY updated_at DESC,id LIMIT $2 OFFSET $3").bind(a.tenant.id).bind(p.limit+1).bind(p.offset).bind(&p.q).bind(&module_id).fetch_all(&mut *tx).await?;
+    ORDER BY updated_at DESC,id LIMIT $2 OFFSET $3").bind(a.tenant.id).bind(p.limit+1).bind(p.offset).bind(&p.q).bind(&module_id).bind(&a.user.role).fetch_all(&mut *tx).await?;
     tx.commit().await?;
     Ok(p.result(rows, revision))
 }

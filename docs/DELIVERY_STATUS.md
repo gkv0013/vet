@@ -1,6 +1,6 @@
 # Veterinary Workspace delivery guide
 
-**14 December 2026 · Evaluation build · Migrations through 0024**
+**15 December 2026 · Evaluation build · Migrations through 0025**
 
 Use fictional data. Run **Start-Veterinary.cmd** in the Veterinary project to build the three application services against the upgraded database. Check [readiness](http://localhost:8080/api/ready) and sign in at [the local app](http://localhost:8080). Preserve the deployment keys and database volume on upgrades. Follow the [release checks](RELEASE_CHECKS.md) before using any external service.
 
@@ -41,7 +41,7 @@ Export a processing lab order as FHIR ServiceRequest. From **Exchange log** open
 | Access and clinical governance | Extend full clinical navigation under branch-specific grants if required. Independently verify credentials, clinical rules, signed workflows, privacy, consent, audit retention and recovery. Arrange an independent security assessment and clinical user acceptance. |
 | Providers and devices | Test real provider sandboxes with approved test accounts and local standards. Complete payer and ERP integrations, country-specific validation, certified signing, lab/device and PACS interfaces, video relay and a monitored delivery process before relying on them. |
 | Usability | Test on physical phones, tablets, scanners, screen readers and slow networks. Validate Arabic terminology, right-to-left forms and printed documents with fluent clinic staff before rollout. |
-| Coverage | The 60 registers document work. They do not execute transactions. Some editor lookups, reports, visit context and slot views still retrieve multiple pages. Household access, staff payroll, specialist workflows, assistive tools and offline operation have the limits listed above. |
+| Coverage | [Explicit actions](REGISTER_TRANSACTIONS.md) connect 59 supplementary registers to operational forms and internal decisions. Appointments retain their booking workflow. Verify each enabled variant with fictional data. Some editor lookups, reports, visit context and slot views still retrieve multiple pages. Household access, staff payroll, specialist workflows, assistive tools and offline operation have the limits listed above. |
 
 ## Verification
 

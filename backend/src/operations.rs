@@ -135,7 +135,7 @@ pub async fn branches(State(s): State<AppState>, a: Auth) -> ApiResult<Json<Vec<
     Ok(Json(rows))
 }
 
-fn validate_command(body: &Value) -> ApiResult<()> {
+pub(crate) fn validate_command(body: &Value) -> ApiResult<()> {
     if body.get("move").is_some() {
         let allowed: &[&str] = match body["move"].as_str() {
             Some("revise") => &["id", "version", "move", "note", "reason"],

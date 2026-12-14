@@ -157,6 +157,7 @@ export interface ModuleDefinition {
   [key: string]: unknown;
 }
 export interface ModuleRecord {
+  transaction?: { state: string; version: number; assigned: string | null; due: string | null } | null;
   id: string;
   moduleId: string;
   title: string;

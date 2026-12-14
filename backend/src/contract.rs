@@ -110,6 +110,9 @@ fn success<T: serde::Serialize>(method: &Method, path: &str, data: T, id: &str) 
         ("POST", "/api/directory/search" | "/api/owner-summary") | ("GET", _) => {
             ("OK", "Request completed.")
         }
+        ("POST", p) if p.ends_with("/transactions") => {
+            ("REGISTER_ACTION", "Register action recorded.")
+        }
         ("POST", p) if p.starts_with("/api/work/") => ("WORK_SAVED", "Workflow saved."),
         _ => ("SAVED", "Changes saved."),
     };
