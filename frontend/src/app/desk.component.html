@@ -20,9 +20,20 @@
       }
     </div>
   </header>
+  <label class="section-picker"
+    >{{ t("Desk section", "قسم المكتب") }}
+    <select [ngModel]="section()" (ngModelChange)="navigate($event)">
+      @for (tab of tabs; track tab[0]) {
+        <option [value]="tab[0]">{{ t(tab[1], tab[2]) }}</option>
+      }
+    </select>
+  </label>
   <nav [attr.aria-label]="t('Operations', 'العمليات')">
     @for (tab of tabs; track tab[0]) {
-      <button [attr.aria-pressed]="section() === tab[0]" (click)="pick(tab[0])">
+      <button
+        [attr.aria-pressed]="section() === tab[0]"
+        (click)="navigate(tab[0])"
+      >
         {{ t(tab[1], tab[2]) }}
       </button>
     }
@@ -36,6 +47,33 @@
         <a routerLink="/work/rate">{{
           t("Manage tariffs", "إدارة التسعير")
         }}</a>
+      }
+      @if (data && (area === "accounts" || area === "ledger")) {
+        <button
+          [disabled]="exporting() || !data.items.length"
+          (click)="exportLedger()"
+        >
+          {{
+            exporting()
+              ? t("Exporting…", "تصدير…")
+              : t("Export CSV", "تصدير CSV")
+          }}
+        </button>
+        @if (admin && area === "ledger") {
+          <button class="accent" (click)="open('adjust')">
+            {{ caption("adjust") }}
+          </button>
+        }
+      }
+      @if (area === "bank" && data) {
+        @if (admin) {
+          <button (click)="open('closeBank')">
+            {{ caption("closeBank") }}
+          </button>
+        }
+        <button class="accent" (click)="open('importBank')">
+          {{ caption("importBank") }}
+        </button>
       }
       @if (admin && data) {
         @if (area === "documents") {
@@ -73,11 +111,13 @@
             </select></label
           >
         }
-        @if (area !== "stock") {
-          <label
-            >{{ t("From", "من")
-            }}<input name="from" type="date" [(ngModel)]="from"
-          /></label>
+        @if (area !== "stock" && area !== "payables") {
+          @if (area !== "unmatched") {
+            <label
+              >{{ t("From", "من")
+              }}<input name="from" type="date" [(ngModel)]="from"
+            /></label>
+          }
           <label
             >{{ t("Through", "حتى")
             }}<input name="through" type="date" [(ngModel)]="through"
@@ -149,21 +189,81 @@
     }
     @if (data.summary; as summary) {
       <div class="metrics">
-        @for (item of totals; track item[0]) {
+        @for (item of metrics(); track item[0]) {
           <div>
             <small>{{ t(item[1], item[2]) }}</small
             ><strong dir="auto">{{ money(summary[item[0]]) }}</strong>
           </div>
         }
       </div>
-      <p class="hint">
-        {{
-          t(
-            "Outstanding balances cover all dates. Period totals cover the entire branch, including rows outside the search.",
-            "الأرصدة المستحقة تشمل كل التواريخ. إجماليات الفترة تشمل كامل الفرع."
-          )
-        }}
-      </p>
+      @if (accounting()) {
+        <div class="hint" aria-live="polite">
+          @if (metrics() === bankTotals) {
+            <div
+              class="recon-summary"
+              [class.pending]="summary.openLines || summary.openBooks"
+            >
+              <strong
+                >{{ summary.openLines }}
+                {{ t("open statement lines", "سطور غير مطابقة") }} ·
+                {{ summary.openBooks }}
+                {{ t("unresolved postings", "قيود غير مطابقة") }}</strong
+              >
+              <span
+                >{{ t("Balances through", "الأرصدة حتى") }}
+                {{ data.through }}</span
+              >
+              @if (summary.closedThrough) {
+                <span
+                  >{{ t("Signed off through", "معتمد حتى") }}
+                  {{ summary.closedThrough }}</span
+                >
+              }
+            </div>
+            <p>
+              {{
+                t(
+                  "One bank account per branch. Totals include all dates through the end date, regardless of search.",
+                  "حساب بنكي واحد لكل فرع. تشمل الإجماليات كل القيود حتى تاريخ الانتهاء."
+                )
+              }}
+            </p>
+            @if (area === "bankHistory") {
+              <p>
+                {{
+                  t(
+                    "History is filtered by action date.",
+                    "يتم عرض السجل حسب تاريخ الإجراء."
+                  )
+                }}
+              </p>
+            }
+          } @else if (area === "payables") {
+            {{
+              t(
+                "All orders with receipts. Returns reduce the balance. Record only payments already made by bank.",
+                "تظهر كل الطلبات المستلمة. تقلل المرتجعات الرصيد. سجل المدفوعات البنكية المنفذة فقط."
+              )
+            }}
+          } @else {
+            {{
+              t(
+                "Period totals cover the entire branch. Positive balances are debits. Negative balances are credits.",
+                "تشمل الإجماليات الفرع بالكامل. الموجب مدين والسالب دائن."
+              )
+            }}
+          }
+        </div>
+      } @else {
+        <p class="hint">
+          {{
+            t(
+              "Outstanding balances cover all dates. Period totals cover the entire branch, including rows outside the search.",
+              "الأرصدة المستحقة تشمل كل التواريخ. إجماليات الفترة تشمل كامل الفرع."
+            )
+          }}
+        </p>
+      }
     }
     @if (area === "documents") {
       <div class="hint">
@@ -214,6 +314,47 @@
                 ><span
                   >{{ t("Insurer", "التأمين") }} {{ money(row.insurer) }}</span
                 >
+              }
+              @case ("accounts") {
+                <span
+                  >{{ t("Opening", "الافتتاحي") }}
+                  {{ money(row.opening) }}</span
+                >
+                <span
+                  >{{ t("Debit", "مدين") }} {{ money(row.debit) }} ·
+                  {{ t("Credit", "دائن") }} {{ money(row.credit) }}</span
+                >
+              }
+              @case ("ledger") {
+                <span
+                  >{{ t("Debit", "مدين") }} {{ row.debit }} ·
+                  {{ t("Credit", "دائن") }} {{ row.credit }}</span
+                >
+                <small
+                  >{{ row.actor }} {{ row.reference }} {{ row.note }}</small
+                >
+              }
+              @case ("payables") {
+                <span
+                  >{{ t("Net received", "صافي الاستلام") }}
+                  {{ money(row.total) }}</span
+                >
+                <span>{{ t("Paid", "المدفوع") }} {{ money(row.paid) }}</span>
+              }
+              @case ("bank") {
+                @if (row.reference) {
+                  <span>{{ row.reference }}</span>
+                }
+                @if (row.locked) {
+                  <small>{{ t("Signed off", "معتمد") }}</small>
+                }
+              }
+              @case ("unmatched") {
+                <span>{{ row.method }} {{ row.id?.slice(0, 8) }}</span>
+              }
+              @case ("bankHistory") {
+                <span>{{ row.actor }} · {{ row.note }}</span>
+                <small>{{ row.reference }}</small>
               }
               @case ("trial") {
                 <span>{{ t("Debit", "مدين") }} {{ money(row.debit) }}</span
@@ -277,6 +418,9 @@
             }
           </div>
           <div class="numbers">
+            @if (area === "accounts") {
+              <small>{{ t("Closing", "الختامي") }}</small>
+            }
             @if (row.amount != null) {
               <strong dir="auto">{{ money(row.amount) }}</strong>
             }
@@ -348,6 +492,234 @@
         (ngSubmit)="editor.valid && submit()"
       >
         <strong>{{ selected.label || selected.name }}</strong>
+        @if (accounting()) {
+          <small
+            >{{ branchName(branch) }} · {{ data?.currency }}
+            {{ selected.amount ? money(selected.amount) : "" }}</small
+          >
+          @if (act === "adjust") {
+            <p>
+              {{
+                t(
+                  "This posts a balanced entry today. Use the original workflow for invoices, stock and payroll.",
+                  "يسجل القيد اليوم. استخدم المسار الأصلي للفواتير والمخزون والرواتب."
+                )
+              }}
+            </p>
+            <div class="pair">
+              @for (side of ["debit", "credit"]; track side) {
+                <label
+                  >{{
+                    side === "debit" ? t("Debit", "مدين") : t("Credit", "دائن")
+                  }}
+                  <select required [name]="side" [(ngModel)]="form[side]">
+                    @for (name of adjustmentAccounts; track name) {
+                      <option [value]="name">{{ name }}</option>
+                    }
+                  </select>
+                </label>
+              }
+            </div>
+          }
+          @if (act === "reverse") {
+            <p>
+              {{
+                t(
+                  "Post a new entry today reversing the original debit and credit. The original stays in the ledger.",
+                  "تسجيل قيد عكسي اليوم مع الاحتفاظ بالقيد الأصلي."
+                )
+              }}
+            </p>
+            <span
+              >{{ t("Debit", "مدين") }} {{ selected.credit }} ·
+              {{ t("Credit", "دائن") }} {{ selected.debit }}</span
+            >
+          }
+          @if (act === "paySupplier") {
+            <p>
+              {{ selected.provider }} ·
+              {{
+                t(
+                  "Confirm a bank payment already made. No money is transferred.",
+                  "تأكيد دفعة منفذة بالفعل. لا يتم تحويل أموال."
+                )
+              }}
+            </p>
+          }
+          @if (["reverse", "adjust", "paySupplier"].includes(act)) {
+            <label
+              >{{ t("Unique transaction reference", "مرجع الحركة الفريد")
+              }}<input
+                name="reference"
+                required
+                minlength="2"
+                maxlength="100"
+                [(ngModel)]="form.reference"
+            /></label>
+          }
+          @if (act === "closeBank") {
+            <p>
+              {{
+                t(
+                  "This permanently locks matching and bank postings through the selected day. Enter the actual signed balance from your statement.",
+                  "سيتم قفل المطابقة والقيود حتى التاريخ المحدد. أدخل الرصيد الفعلي من الكشف."
+                )
+              }}
+            </p>
+            <label
+              >{{ t("Through", "حتى")
+              }}<input name="day" type="date" required [(ngModel)]="form.day"
+            /></label>
+          }
+          @if (["paySupplier", "adjust", "closeBank"].includes(act)) {
+            <label
+              >{{
+                act === "closeBank"
+                  ? t("Statement closing balance", "رصيد إغلاق الكشف")
+                  : t("Amount", "المبلغ")
+              }}
+              · {{ data?.currency }}
+              <input
+                name="amount"
+                required
+                maxlength="17"
+                [attr.inputmode]="act === 'closeBank' ? 'text' : 'decimal'"
+                [pattern]="
+                  act === 'closeBank'
+                    ? '-?[0-9]+([.][0-9]{1,3})?'
+                    : '[0-9]+([.][0-9]{1,3})?'
+                "
+                [(ngModel)]="form.amount"
+              />
+            </label>
+          }
+          @if (act === "importBank") {
+            <p>
+              {{
+                t(
+                  "Choose a CSV or paste up to 200 lines. Use a unique reference without commas and a minus sign for withdrawals. Only import fictional data.",
+                  "اختر ملفاً أو الصق حتى ٢٠٠ سطر. استخدم مرجعاً فريداً بدون فواصل ورقماً سالباً للسحب. بيانات تجريبية فقط."
+                )
+              }}
+            </p>
+            <label
+              >{{ t("CSV file", "ملف CSV")
+              }}<input
+                type="file"
+                accept=".csv,text/csv"
+                (change)="readStatement($event)"
+            /></label>
+            <label
+              >{{ t("Statement lines", "سطور الكشف") }} · {{ data?.currency }}
+              <textarea
+                name="statement"
+                dir="ltr"
+                rows="6"
+                required
+                maxlength="64000"
+                placeholder="date,reference,amount&#10;2026-01-31,REF100,-12.50"
+                [ngModel]="statement()"
+                (ngModelChange)="statement.set($event)"
+              ></textarea>
+            </label>
+          }
+          @if (act === "match") {
+            <label
+              >{{
+                t(
+                  "Find a posting by reference or amount",
+                  "البحث بالمرجع أو المبلغ"
+                )
+              }}
+              <input
+                name="matchQuery"
+                type="search"
+                [(ngModel)]="matchQuery"
+                (keydown.enter)="$event.preventDefault(); findCandidates()"
+              />
+            </label>
+            <button type="button" (click)="findCandidates()">
+              {{ t("Search postings", "بحث القيود") }}
+            </button>
+            @if (finding()) {
+              <span role="status">{{ t("Loading…", "جارٍ التحميل…") }}</span>
+            }
+            @if (candidates(); as list) {
+              <div class="match-list">
+                @for (item of list.items; track item.id) {
+                  <label
+                    ><input
+                      type="checkbox"
+                      [checked]="isChosen(item)"
+                      [disabled]="!isChosen(item) && chosen().length >= 50"
+                      (change)="toggle(item)"
+                    />
+                    <span
+                      >{{ item.label
+                      }}<small
+                        >{{ date(item.at) }} · {{ item.kind }}</small
+                      ></span
+                    >
+                    <bdi>{{ money(item.amount) }}</bdi>
+                  </label>
+                } @empty {
+                  <p>
+                    {{ t("No unmatched postings.", "لا توجد قيود متاحة.") }}
+                  </p>
+                }
+              </div>
+              <vet-pager
+                [count]="list.items.length"
+                [page]="list.page"
+                [more]="list.more"
+                [busy]="finding()"
+                (go)="findCandidates($event)"
+              />
+            }
+            <div class="match-total" role="status">
+              <strong
+                >{{ chosen().length }} {{ t("selected", "محدد") }} ·
+                {{ t("Difference", "الفرق") }} {{ money(difference()) }}</strong
+              >
+              @for (item of chosen(); track item.id) {
+                <button type="button" (click)="toggle(item)">
+                  {{ item.label }} ×
+                </button>
+              }
+            </div>
+          }
+          @if (act === "unmatch") {
+            <p>
+              {{
+                t(
+                  "Release the linked postings for review.",
+                  "إعادة القيود للمراجعة."
+                )
+              }}
+              {{ selected.reference }}
+            </p>
+          }
+          @if (act === "voidLine") {
+            <p>
+              {{
+                t(
+                  "Exclude this statement line and keep its history.",
+                  "استبعاد السطر والاحتفاظ بالسجل."
+                )
+              }}
+            </p>
+          }
+          <label
+            >{{ t("Source or reason", "المصدر أو السبب")
+            }}<textarea
+              name="note"
+              required
+              minlength="2"
+              maxlength="300"
+              [(ngModel)]="form.note"
+            ></textarea>
+          </label>
+        }
         @if (act === "view" || act === "review") {
           @if (selected.profile; as p) {
             <div>
@@ -669,7 +1041,13 @@
           <button
             class="accent"
             type="submit"
-            [disabled]="saving() || editor.invalid"
+            [disabled]="
+              saving() ||
+              editor.invalid ||
+              (act === 'match' &&
+                (!chosen().length || difference() !== '0.000')) ||
+              (act === 'adjust' && form.debit === form.credit)
+            "
           >
             {{ saving() ? t("Saving…", "جارٍ الحفظ…") : caption(act) }}
           </button>

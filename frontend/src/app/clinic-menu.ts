@@ -1,3 +1,4 @@
+import { financeViews } from "./accounting";
 import { workGroups, workAccess, workActions } from "./work-menu";
 import { masterGroups, masterLists } from "./master-catalog";
 import { computed, inject, Injectable } from "@angular/core";
@@ -351,6 +352,12 @@ const workflows: Record<string, Destination> = {
       { path: "/masters/" + m.key, params: {} },
     ]),
   ),
+  ...Object.fromEntries(
+    Object.keys(financeViews).map((view) => [
+      "desk_" + view,
+      { path: "/desk", params: { view } },
+    ]),
+  ),
   schedule: { path: "/today", params: {} },
   directory: { path: "/registry", params: {} },
   owner_directory: { path: "/registry", params: { view: "owners" } },
@@ -465,6 +472,8 @@ export function createMenu(
       const pages: MenuPage[] = [];
       for (const [id, title] of section.pages) {
         const definition = byId.get(id);
+        if (id.startsWith("desk_") && !["admin", "billing"].includes(role))
+          continue;
         if (id === "audit" && !["admin", "vet"].includes(role)) continue;
         if (workAccess[id] && !workAccess[id].includes(role)) continue;
         const route = workflows[id];

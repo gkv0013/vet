@@ -50,21 +50,27 @@ pub async fn list(
             "Select a page size from 1 to 100.",
         ));
     }
-    domain::one_of(
-        &q.section,
-        &[
-            "balances",
-            "trial",
-            "closings",
-            "stock",
-            "earnings",
-            "rates",
-            "documents",
-            "jobs",
-            "sources",
-        ],
-        "section",
-    )?;
+    let accounting = matches!(
+        q.section.as_str(),
+        "accounts" | "ledger" | "payables" | "bank" | "unmatched" | "bankHistory"
+    );
+    if !accounting {
+        domain::one_of(
+            &q.section,
+            &[
+                "balances",
+                "trial",
+                "closings",
+                "stock",
+                "earnings",
+                "rates",
+                "documents",
+                "jobs",
+                "sources",
+            ],
+            "section",
+        )?;
+    }
     let search = domain::text(&q.q, "q", 160, false)?.to_lowercase();
     let (mut tx, rev) = page::snapshot(&s.pool, t).await?;
     let (zone,country,currency,today,_role):(String,String,String,NaiveDate,String)=sqlx::query_as(
@@ -84,22 +90,34 @@ pub async fn list(
             "Choose a range of up to 366 days.",
         ));
     }
-    let mut rows: Vec<Value> =
-        sqlx::query_scalar("SELECT * FROM desk_rows($1,$2,$3,$4,$5,$6,$7,$8,$9)")
+    let mut rows: Vec<Value> = sqlx::query_scalar(if accounting {
+        "SELECT * FROM accounting_rows($1,$2,$3,$4,$5,$6,$7,$8,$9)"
+    } else {
+        "SELECT * FROM desk_rows($1,$2,$3,$4,$5,$6,$7,$8,$9)"
+    })
+    .bind(t)
+    .bind(b)
+    .bind(u)
+    .bind(&q.section)
+    .bind(lo)
+    .bind(hi)
+    .bind(search)
+    .bind(i64::from(q.page) * i64::from(limit))
+    .bind(i64::from(limit) + 1)
+    .fetch_all(&mut *tx)
+    .await?;
+    let more = rows.len() > limit as usize;
+    rows.truncate(limit as usize);
+    let summary: Value = if accounting {
+        sqlx::query_scalar("SELECT accounting_summary($1,$2,$3,$4,$5)")
             .bind(t)
             .bind(b)
-            .bind(u)
             .bind(&q.section)
             .bind(lo)
             .bind(hi)
-            .bind(search)
-            .bind(i64::from(q.page) * i64::from(limit))
-            .bind(i64::from(limit) + 1)
-            .fetch_all(&mut *tx)
-            .await?;
-    let more = rows.len() > limit as usize;
-    rows.truncate(limit as usize);
-    let summary: Value = if matches!(a.user.role.as_str(), "admin" | "billing")
+            .fetch_one(&mut *tx)
+            .await?
+    } else if matches!(a.user.role.as_str(), "admin" | "billing")
         && matches!(q.section.as_str(), "balances" | "trial" | "closings")
     {
         sqlx::query_scalar("SELECT desk_summary($1,$2,$3,$4)")
@@ -129,8 +147,91 @@ pub async fn list(
     ))
 }
 
+fn validate_accounting(body: &Value, action: &str) -> ApiResult<&'static str> {
+    let mut allowed = vec!["action", "branch", "currency", "note"];
+    if matches!(
+        action,
+        "match" | "unmatch" | "voidLine" | "paySupplier" | "reverse"
+    ) {
+        uuid_field(body, "id")?;
+        ver(body)?;
+        allowed.extend(["id", "version"]);
+    }
+    str_field(body, "currency", true, 3)?;
+    str_field(body, "note", true, 300)?;
+    if matches!(action, "adjust" | "paySupplier" | "reverse") {
+        str_field(body, "reference", true, 100)?;
+        allowed.push("reference");
+    }
+    if matches!(action, "adjust" | "paySupplier" | "closeBank") {
+        str_field(body, "amount", true, 17)?;
+        allowed.push("amount");
+    }
+    match action {
+        "adjust" => {
+            for account in ["debit", "credit"] {
+                str_field(body, account, true, 40)?;
+                allowed.push(account);
+            }
+        }
+        "closeBank" => {
+            date(&str_field(body, "day", true, 10)?)?;
+            allowed.push("day");
+        }
+        "importBank" => {
+            allowed.push("lines");
+            let lines = body["lines"]
+                .as_array()
+                .filter(|v| (1..=200).contains(&v.len()))
+                .ok_or_else(|| {
+                    ApiError::invalid(
+                        "lines",
+                        "INVALID_STATEMENT",
+                        "Provide 1 to 200 statement lines.",
+                    )
+                })?;
+            for line in lines {
+                fields(line, &["reference", "day", "amount"])?;
+                str_field(line, "reference", true, 100)?;
+                date(&str_field(line, "day", true, 10)?)?;
+                str_field(line, "amount", true, 17)?;
+            }
+        }
+        "match" => {
+            allowed.push("sources");
+            let sources = body["sources"]
+                .as_array()
+                .filter(|v| (1..=50).contains(&v.len()))
+                .ok_or_else(|| {
+                    ApiError::invalid("sources", "INVALID_MATCH", "Select 1 to 50 postings.")
+                })?;
+            for id in sources {
+                Uuid::parse_str(id.as_str().unwrap_or("")).map_err(|_| {
+                    ApiError::invalid("sources", "INVALID_ID", "Select a valid posting.")
+                })?;
+            }
+        }
+        _ => {}
+    }
+    fields(body, &allowed)?;
+    Ok("accounting")
+}
+
 fn validate(body: &Value) -> ApiResult<&'static str> {
     let op = body["action"].as_str().unwrap_or("");
+    if matches!(
+        op,
+        "adjust"
+            | "paySupplier"
+            | "reverse"
+            | "closeBank"
+            | "importBank"
+            | "match"
+            | "unmatch"
+            | "voidLine"
+    ) {
+        return validate_accounting(body, op);
+    }
     let mut allowed = vec!["action", "branch"];
     if !matches!(op, "profile" | "close") {
         uuid_field(body, "id")?;
@@ -208,6 +309,7 @@ pub async fn save(
         body["priority"] = json!("Routine");
     }
     let sql = match service {
+        "accounting" => "SELECT accounting_save($1,$2,$3,$4)",
         "finance" => "SELECT desk_finance($1,$2,$3,$4)",
         "exchange" => "SELECT desk_exchange($1,$2,$3,$4)",
         _ => "SELECT desk_documents($1,$2,$3,$4)",
@@ -324,6 +426,22 @@ pub async fn broker(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn accounting_validates_before_posting() {
+        let mut batch = json!({"action":"importBank","currency":"GBP","note":"demo","lines":[{"day":"2026-02-28","reference":"DEP-1","amount":"-10.45"}]});
+        assert_eq!(validate(&batch).unwrap(), "accounting");
+        batch["lines"][0]["day"] = json!("2026-02-29");
+        assert!(validate(&batch).is_err());
+        batch["lines"] = json!([]);
+        assert!(validate(&batch).is_err());
+        let mut payment = json!({"action":"paySupplier","currency":"INR","id":Uuid::new_v4(),"amount":"7","note":"demo","reference":"S1"});
+        assert!(validate(&payment).is_err());
+        payment["version"] = json!(1);
+        assert!(validate(&payment).is_ok());
+        payment["role"] = json!("admin");
+        assert!(validate(&payment).is_err());
+    }
+
     #[test]
     fn rejects_bad_dates_and_unknown_fields() {
         assert!(date("2026-02-29").is_err());

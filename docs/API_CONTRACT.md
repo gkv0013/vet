@@ -194,3 +194,21 @@ Server-enforced tenant and role scope; PostgreSQL transactions and RLS defense; 
 ## Verification
 
 From the backend directory, run `cargo test --locked`. From the frontend directory, run `npm test`. With a disposable PostgreSQL database, run `psql -X -v ON_ERROR_STOP=1 -f tests/operations_runner.sql` from the repository root using a role able to create the isolated test role. The SQL runner rolls back its transaction. The integration suite in `tests/api_integration.py` exercises v1 and v2 against the demo stack, including explicit photo removal and rejected updates. Use fictional records only.
+
+## Accounting in the operations desk
+
+Use authenticated GET /api/desk with branch, section, from, through, q, page and size. The accounting sections are accounts, ledger, payables, bank, unmatched and bankHistory. Each returns items, more, a revision and a branch summary. Amounts are decimal strings. The ledger row ID identifies the journal leg. Its source UUID identifies the posting for reversal. An unmatched row ID identifies a bank source. Read [the accounting guide](ACCOUNTING.md) for report cutoffs and restrictions.
+
+All commands below use POST /api/desk with the session, CSRF header, UUID Idempotency-Key, action, branch UUID, currency and note. Clients must preserve the key after an uncertain response. Server time, actor, role and clinic come from the session and database. Billing and administrators can read the six sections and record bank matches and supplier payments. Adjustments, reversals and bank sign-off require administrator access.
+
+| Action | Additional request fields |
+| --- | --- |
+| adjust | reference, debit, credit, amount |
+| paySupplier | order id, version, reference, amount |
+| reverse | source id, version, reference |
+| importBank | lines array of 1–200 objects containing day, reference, amount |
+| match | statement id, version, sources array of 1–50 bank source UUIDs |
+| unmatch / voidLine | statement id, version |
+| closeBank | day and signed closing amount |
+
+For each target use the key id. Success contains id and state, with count on import. No endpoint sends a payment. Conflicting allocations, reuse and out-of-date versions return HTTP 409. Input errors return 400 and unauthorized roles return 403.

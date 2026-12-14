@@ -302,6 +302,8 @@ def run_module_checks(browser: Browser, base_url: str, password: str,
             heading = {"consultations": "New consultation", "appointments": "Book appointment"}.get(module["id"], module["primaryAction"])
             dialog = page.get_by_role("dialog", name=heading, exact=True)
             expect(dialog).to_be_visible(timeout=limit())
+            from responsive import check_widths
+            check_widths(page, module["id"])
             controls = _controls(dialog, module)
             title = f"UI {run_id} {module['id']}"
             dialog.get_by_label(re.compile(r"^Record title\b")).fill(title, timeout=limit())

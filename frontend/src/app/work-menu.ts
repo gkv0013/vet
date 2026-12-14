@@ -118,10 +118,22 @@ export const workGroups: ModuleLayout[] = [
           ["op_journal", "Journal"],
           ["op_expense", "Operating expenses"],
           ["op_report", "Branch performance"],
+          ["desk_accounts", "Financial statements"],
+          ["desk_ledger", "General ledger"],
+          ["desk_payables", "Supplier balances"],
+        ],
+      },
+      {
+        title: "Reconciliation",
+        pages: [
+          ["desk_bank", "Bank reconciliation"],
+          ["desk_unmatched", "Unmatched postings"],
+          ["desk_bankHistory", "Reconciliation history"],
         ],
       },
     ],
-    aliases: "journal expense report",
+    aliases:
+      "journal expense report profit reconciliation statement bank suppliers",
   },
   {
     id: "financeplus",

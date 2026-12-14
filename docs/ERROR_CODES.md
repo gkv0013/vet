@@ -220,3 +220,13 @@ These identifiers come from explicit rule calls in migration 0013. Application-o
 ## Success codes
 
 OK, SAVED, SIGNED_IN, APPT_CREATED and WORK_SAVED indicate successful requests. A 204 logout does not carry a body.
+
+## Branch accounting
+
+| HTTP | Codes | Recovery |
+| --- | --- | --- |
+| 400 | INVALID_STATEMENT, INVALID_MATCH, INVALID_MONEY, INVALID_NOTE, INVALID_REFERENCE, INVALID_ACCOUNTS | Check the indicated field, currency precision and file format. |
+| 403 | BRANCH_FORBIDDEN, FORBIDDEN | Use an authorized branch and role. |
+| 409 | DUPLICATE_STATEMENT, DUPLICATE_POSTING, VERSION_CONFLICT, CURRENCY_MISMATCH | Reload and verify prior activity before retrying. |
+| 409 | BANK_MATCH_MISMATCH, BANK_LINE_LOCKED, INVALID_BANK_DAY, BANK_NOT_RECONCILED, BANK_PERIOD_CLOSED | Review statement dates, outstanding postings and closing balances. |
+| 409 | NOT_REVERSIBLE, SUPPLIER_BALANCE_EXCEEDED | Recheck the original posting or payable. |

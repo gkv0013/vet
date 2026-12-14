@@ -1148,6 +1148,45 @@ class ApiIntegrationTests(unittest.TestCase):
         self.call("nurse","POST","/api/work/result",dict(id=result["id"],version=2,move="communicated",reason="Called owner"))
         self.assertNotIn(stay["id"],[p["id"] for p in self.call("vet","GET","/api/follow-ups")])
 
+    def test_accounting_and_reconciliation(self):
+        ref = self.prefix + '-recon'
+        branch = self.clients['admin'].tenant['id']
+        common = dict(branch=branch, currency='INR', note='Fictional test')
+        def page(section, role='admin'):
+            return self.call(role, 'GET', '/api/desk?section='+section+'&size=5&q='+ref)
+        for section in ('accounts', 'ledger', 'payables', 'bank', 'unmatched', 'bankHistory'):
+            self.assertLessEqual(len(page(section,'billing')['items']),5)
+            self.call('vet','GET','/api/desk?section='+section,expected=403)
+        body = dict(common, action='adjust', reference=ref+'-interest', debit='Bank',
+                    credit='Interest income', amount='34.10')
+        self.call('billing','POST','/api/desk',body,expected=403)
+        self.call('admin','POST','/api/desk',dict(body,amount='0.001'),expected=400)
+        key = str(uuid.uuid4())
+        entry = self.call('admin','POST','/api/desk',body,key=key)
+        self.assertEqual(entry,self.call('admin','POST','/api/desk',body,key=key))
+        self.call('admin','POST','/api/desk',body,expected=409)
+        self.assertTrue(any(r['id']==entry['id'] for r in page('unmatched')['items']))
+        line = dict(reference=ref+'-statement', amount='34.10', day=page('bank')['today'])
+        batch = dict(common,action='importBank',lines=[line])
+        self.call('billing','POST','/api/desk',dict(batch,lines=[line,line]),expected=409)
+        self.assertEqual(page('bank')['items'],[])
+        self.call('billing','POST','/api/desk',batch)
+        row = page('bank')['items'][0]
+        match = dict(common,action='match',id=row['id'],version=row['version'],sources=[entry['id']])
+        self.call('billing','POST','/api/desk',dict(match,sources=[entry['id']]*2),expected=409)
+        self.call('billing','POST','/api/desk',match)
+        self.call('billing','POST','/api/desk',match,expected=409)
+        self.assertEqual(page('unmatched')['items'],[])
+        self.assertEqual(page('bank')['items'][0]['state'],'matched')
+        self.assertEqual(page('bank','other_admin')['items'],[])
+        self.assertEqual(page('ledger','other_admin')['items'],[])
+        self.assertEqual(len(page('bankHistory')['items']),2)
+        self.call('admin','POST','/api/desk',dict(common,action='unmatch',id=row['id'],version=2))
+        self.assertEqual(page('bank')['items'][0]['state'],'open')
+        self.call('admin','POST','/api/desk',dict(common,action='reverse',id=entry['id'],
+                  version=1,reference=ref+'-reversal'))
+        self.assertEqual(len(page('unmatched')['items']),2)
+
     def test_089_operations_access_and_mfa(self):
         import base64
         import hmac

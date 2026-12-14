@@ -2,11 +2,15 @@
 
 Veterinary Workspace uses Angular, Rust/Axum, Tokio, SQLx and PostgreSQL. **27 modules and 54 submodules** contain 60 registers, 10 original workflow pages, 26 master lists and 57 new operational pages. This evaluation build uses fictional records.
 
+## Finance and mobile access
+
+Open [Finance & reports](http://localhost:8080/modules?area=finance) for financial statements, ledger export, supplier payments and bank reconciliation. On a phone, open Operations desk and choose a page from Desk section. See the [accounting walkthrough](docs/ACCOUNTING.md). Run Start-Veterinary.cmd to upgrade the UI, API and database together through migration 0019.
+
 ## Operations, access and international evaluation
 
 Open **Operations desk** from the sidebar, or go to [the local desk](http://localhost:8080/desk). The desk includes staff access, MFA, receivables, tariffs, commissions, stock valuation, cash close, trial balances, country reviews and exchange jobs. Each role sees its permitted sections. The Arabic toggle applies to the desk. Existing clinic workflows are still available under their original modules.
 
-Rebuild the stack together for migration 0018. Read the [setup and acceptance guide](docs/OPERATIONS_DESK.md) before enabling optional services. The default installation never submits data to providers or authorities. Continue to use fictional records.
+Rebuild the stack together for migration 0019. Read the [setup and acceptance guide](docs/OPERATIONS_DESK.md) before enabling optional services. The default installation never submits data to providers or authorities. Continue to use fictional records.
 
 ## Phase 2 hospital workflows
 
@@ -24,7 +28,7 @@ The Angular app uses [API version 2](docs/API_CONTRACT.md) and the [error code r
 
 ## Operations update
 
-Run **Start-Veterinary.cmd** to rebuild the web and API containers and apply migrations through 0017. Use **admin@demo.vet** in the **demo** clinic for all modules. Existing credentials and demo data are retained. The default doctor account has a more limited menu.
+Run **Start-Veterinary.cmd** to rebuild the web and API containers and apply migrations through 0019. Use **admin@demo.vet** in the **demo** clinic for all modules. Existing credentials and demo data are retained. The default doctor account has a more limited menu.
 
 - [Doctor shifts](http://localhost:8080/work/shift) → [Available slots](http://localhost:8080/work/slots) → [Token queue](http://localhost:8080/work/queue)
 - [Base tariffs](http://localhost:8080/masters/tariffs) → [Price rules](http://localhost:8080/work/rate) → [Estimates and invoices](http://localhost:8080/work/invoice)

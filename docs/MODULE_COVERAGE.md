@@ -316,3 +316,7 @@ The default starter content is fictional. It supplies no diagnostic decision sup
 - `checkbox` values are booleans; `number` values are finite JSON numbers. Empty optional values must not be mistaken for a verified normal result.
 - No secrets belong in generic records. Integration fields store secret-manager references, never actual API keys or passwords.
 
+
+## Branch accounting update
+
+Finance & reports includes Financial statements, General ledger and Supplier balances under Accounts. Reconciliation includes Bank reconciliation, Unmatched postings and Reconciliation history. These are six role-restricted operational views backed by journal entries and bank matches. Generic payment and invoice registers remain documentation. The [accounting walkthrough](ACCOUNTING.md) defines the internal ledger scope, export, close and external dependencies.

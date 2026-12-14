@@ -585,6 +585,106 @@ class BrowserJourneys(unittest.TestCase):
         self.assert_clean()
 
 
+    def test_18_accounting_mobile_journey(self):
+        self.login(email='admin@demo.vet')
+        p = self.page
+        p.set_viewport_size({'width': 360, 'height': 740})
+        p.goto(BASE+'/desk?view=ledger')
+        desk = p.locator('vet-desk')
+        dialog = p.get_by_role('dialog')
+        def command(scope, label):
+            scope.get_by_role('button', name=label, exact=True).click()
+        def save(label):
+            dialog.locator('[name=note]').fill('Fictional monthly charge')
+            command(dialog, label)
+            expect(dialog).not_to_be_visible()
+            expect(desk.locator('.list')).to_be_visible()
+        command(desk, 'Post adjustment')
+        expect(dialog.locator('button[type=submit]')).to_be_disabled()
+        dialog.locator('[name=reference]').fill(self.prefix+'-fee')
+        dialog.locator('[name=amount]').fill('7.15')
+        save('Post adjustment')
+        expect(desk.locator('article').filter(has_text=self.prefix+'-fee')).to_be_visible()
+        picker = desk.locator('.section-picker select')
+        picker.select_option('bank')
+        command(desk,'Import statement')
+        day = desk.locator('input[name=through]').input_value()
+        dialog.locator('[name=statement]').fill(f'date,reference,amount\n{day},{self.prefix}-statement,-7.15')
+        save('Import statement')
+        row = desk.locator('article').filter(has_text=self.prefix+'-statement')
+        command(row,'Match postings')
+        dialog.locator('[name=matchQuery]').fill(self.prefix+'-fee')
+        command(dialog,'Search postings')
+        dialog.locator('.match-list label').filter(has_text=self.prefix+'-fee').locator('input').check()
+        expect(dialog.locator('.match-total')).to_contain_text('0.00')
+        self.assertLessEqual(dialog.evaluate('d=>d.scrollWidth-d.clientWidth'),1)
+        save('Match postings')
+        expect(row).to_contain_text(self.prefix+'-fee')
+        command(row,'Undo match')
+        save('Undo match')
+        expect(row).to_contain_text('Match postings')
+        picker.select_option('accounts')
+        with p.expect_download() as exported:
+            command(desk,'Export CSV')
+        self.assertIn('Bank fees',exported.value.path().read_text(encoding='utf-8-sig'))
+        self.assert_clean()
+
+    def test_19_screen_matrix(self):
+        from responsive import check_widths
+        p = self.page
+        p.goto(BASE+'/today')
+        expect(p.locator('input[type=password]').first).to_be_visible()
+        check_widths(p, 'login')
+        self.login(email='admin@demo.vet')
+        p.locator('.skip-content').focus()
+        p.keyboard.press('Enter')
+        expect(p.locator('#clinic-content')).to_be_focused()
+        p.set_viewport_size({'width':320,'height':640})
+        opener=p.get_by_role('button',name='Toggle navigation',exact=True)
+        opener.click()
+        expect(p.locator('.mobile-sidebar-close')).to_be_focused()
+        p.keyboard.press('Shift+Tab')
+        expect(p.locator('.sidebar > a[href="/desk"]')).to_be_focused()
+        p.keyboard.press('Escape')
+        expect(opener).to_be_focused()
+        p.set_viewport_size({'width':1440,'height':960})
+        p.goto(BASE+'/modules')
+        expect(p.locator('.directory-heading').first).to_be_visible()
+        check_widths(p,'directory')
+        areas=set(p.locator('a.directory-heading').evaluate_all('links=>links.map(a=>a.getAttribute("href"))'))
+        self.assertGreaterEqual(len(areas), 20)
+        targets=set()
+        for href in sorted(areas):
+            p.goto(BASE+href,wait_until='domcontentloaded')
+            expect(p.locator('.menu-page').first).to_be_visible()
+            check_widths(p,href)
+            targets.update(p.locator('a.menu-page:not(.register-link)').evaluate_all('links=>links.map(a=>a.getAttribute("href"))'))
+        self.assertGreaterEqual(len([url for url in targets if url.startswith('/masters/')]),26)
+        self.assertGreaterEqual(len([url for url in targets if url.startswith('/work/')]),50)
+        p.goto(BASE+'/desk')
+        expect(p.locator('vet-desk .list')).to_be_visible()
+        views=p.locator('.section-picker option').evaluate_all('options=>options.map(o=>o.value)')
+        self.assertIn('bank',views)
+        targets.update('/desk?view='+v for v in views)
+        for href in sorted(targets):
+            p.goto(BASE+href,wait_until='domcontentloaded')
+            if href.startswith('/desk'):
+                expect(p.locator('vet-desk .list, vet-desk .panel').first).to_be_visible()
+            elif href.startswith('/work/'):
+                expect(p.locator('.work-head h1')).to_be_visible()
+            elif href.startswith('/masters/'):
+                expect(p.locator('.master-title')).to_be_visible()
+                add=p.locator('.page-content .heading-actions button.primary')
+                add.click()
+                expect(p.get_by_role('dialog')).to_be_visible()
+                check_widths(p,href+' editor')
+                p.keyboard.press('Escape')
+            else:
+                expect(p.locator('.page-content h1,.page-content h2').first).to_be_visible()
+            check_widths(p,href)
+        print('Responsive audit covered',len(areas),'module groups and',len(targets),'destinations plus all register forms',flush=True)
+        self.assert_clean()
+
 if __name__ == '__main__':
     suite=(unittest.defaultTestLoader.loadTestsFromNames(
         ['BrowserJourneys.'+name for name in sys.argv[1:]], module=sys.modules[__name__])

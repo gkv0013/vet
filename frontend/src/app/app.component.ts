@@ -252,10 +252,19 @@ import { PreferencesService } from "./preferences.service";
         [class.rtl-preview]="rtl()"
         [attr.dir]="rtl() ? 'rtl' : 'ltr'"
       >
+        <a
+          class="skip-content"
+          href="#clinic-content"
+          (click)="skipNavigation($event)"
+          [attr.inert]="mobileMenu() ? '' : null"
+          >Skip to content</a
+        >
         <aside
           class="sidebar"
           [class.expanded]="mobileMenu()"
           id="workspace-navigation"
+          aria-label="Clinic navigation"
+          (keydown.tab)="cycleMenu($event)"
         >
           <button
             class="mobile-sidebar-close"
@@ -441,6 +450,30 @@ export class AppComponent {
   readonly loginBusy = signal(false);
   readonly loginError = signal("");
   readonly mobileMenu = signal(false);
+  skipNavigation(event: Event) {
+    event.preventDefault();
+    document.getElementById("clinic-content")?.focus();
+  }
+  cycleMenu(event: Event) {
+    if (!this.mobileMenu() || !(event instanceof KeyboardEvent)) return;
+    const links = Array.from(
+      (event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>(
+        "a[href], button:enabled, input:enabled",
+      ),
+    ).filter(
+      (element) => element.tabIndex >= 0 && element.getClientRects().length > 0,
+    );
+    const first = links[0],
+      last = links.at(-1);
+    if (
+      first &&
+      last &&
+      document.activeElement === (event.shiftKey ? first : last)
+    ) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  }
   openNav() {
     this.mobileMenu.set(true);
     requestAnimationFrame(() => {

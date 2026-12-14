@@ -182,8 +182,7 @@ article .buttons {
 }
 .editor {
   gap: 14px;
-  overflow: auto;
-  max-height: 72vh;
+
 }
 .editor code,
 code {
@@ -236,5 +235,207 @@ code {
   }
   .editor {
     max-height: none;
+  }
+}
+
+.section-picker {
+  display: none;
+}
+.desk .top {
+  gap: 14px;
+}
+.desk nav {
+  gap: 5px;
+}
+.desk nav button {
+  border-color: transparent;
+  background: transparent;
+  color: #345b59;
+  padding-inline: 10px;
+}
+.desk nav button:hover {
+  background: #e3f2ee;
+}
+.desk nav button[aria-pressed="true"] {
+  background: #086655;
+  color: white;
+}
+.desk :is(.top, .toolbar, .buttons, .filters, article, .editor) > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.desk .metrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+}
+.desk .metrics strong,
+.match-total {
+  font-variant-numeric: tabular-nums;
+}
+.desk .main strong {
+  font-size: 15px;
+}
+.desk .list article:hover {
+  background: #f4faf8;
+}
+.recon-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  color: #085844;
+  background: #e0f6ef;
+  border-radius: 12px;
+  padding: 12px 16px;
+}
+.recon-summary.pending {
+  color: #764011;
+  background: #fff1da;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.editor {
+  max-height: none;
+  overflow: visible;
+  grid-template-columns: minmax(0, 1fr);
+}
+.editor textarea {
+  resize: vertical;
+}
+.editor input[type="file"] {
+  white-space: normal;
+}
+.match-list {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.match-list label {
+  cursor: pointer;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 10px;
+  gap: 10px;
+  min-height: 48px;
+}
+.match-list label + label {
+  border-top: 1px solid var(--line);
+}
+.match-list label:has(:checked) {
+  background: #e0f6ef;
+}
+.match-list small {
+  display: block;
+}
+.match-list input[type="checkbox"] {
+  min-height: 0;
+  width: 20px;
+  height: 20px;
+  accent-color: #086655;
+}
+.match-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.match-total strong {
+  flex-basis: 100%;
+}
+.desk label:has(.ng-touched.ng-invalid) {
+  color: #91331e;
+}
+.desk .ng-touched.ng-invalid:not(form) {
+  border-color: #b84c35;
+}
+@media (max-width: 940px) {
+  .desk {
+    padding: 0;
+  }
+  .section-picker {
+    display: grid;
+    margin: 16px 0;
+  }
+  .desk > nav {
+    display: none;
+  }
+  .desk :is(button, a, input:not([type="checkbox"]), select) {
+    min-height: 44px;
+  }
+  .desk :is(input, textarea, select) {
+    font-size: 16px;
+  }
+  .desk .buttons {
+    justify-content: flex-start;
+  }
+  .desk .filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .desk .filters label:has(select),
+  .desk .filters label.grow,
+  .desk .filters button {
+    grid-column: 1/-1;
+  }
+  .desk .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .desk .metrics div {
+    padding: 12px;
+  }
+  .desk .metrics div:first-child:nth-last-child(odd) {
+    grid-column: 1/-1;
+  }
+  .desk .metrics strong {
+    font-size: 16px;
+  }
+}
+@media (max-width: 550px) {
+  .desk .main {
+    gap: 3px;
+  }
+  .desk article .numbers {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .desk article .numbers strong {
+    font-size: 17px;
+  }
+  .desk article .buttons:empty,
+  .desk article .detail:empty {
+    display: none;
+  }
+  .desk article .buttons button {
+    flex: 1 1 auto;
+  }
+  .desk .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .match-list label {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .match-list bdi {
+    grid-column: 2;
+  }
+}
+@media (max-width: 420px) {
+  .desk .filters,
+  .desk .metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .desk .metrics div {
+    display: flex;
+    justify-content: space-between;
+    gap: 7px;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 10px 12px;
+  }
+  .desk .metrics strong {
+    margin: 0;
   }
 }
