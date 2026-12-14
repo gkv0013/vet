@@ -1193,6 +1193,35 @@ class ApiIntegrationTests(unittest.TestCase):
         self.call('admin','POST','/api/desk',dict(offset,action='undoOffset',version=2))
         self.assertEqual(len(page('unmatched')['items']),2)
 
+    def test_089_service_access_and_household(self):
+        branch = self.clients["admin"].tenant["id"]
+        patient = self.animal()["id"]
+        access = f"/api/animals/{patient}/booking-access"
+        grant = self.call("admin","POST",access,dict(action="family",branch=branch,consent="Household demo"))
+        client = ApiClient(self.base)
+        code = dict(code=grant["code"])
+        doc = client.request("POST","/api/owner-summary",code)
+        self.assertEqual(doc.status,200)
+        self.assertTrue(doc.body["pets"])
+        self.assertEqual(set(doc.body["pets"][0]),{"name","species","balance","appointments"})
+        self.call("admin","POST",access,dict(action="revokeFamily",branch=branch))
+        self.assertNotEqual(client.request("POST","/api/owner-summary",code).status,200)
+        self.call("vet","GET","/api/desk?section=settlements",expected=403)
+        page = self.call("admin","GET","/api/work?section=purchase&index=true&page=0")
+        self.assertLessEqual(len(page["rows"]),50)
+        self.assertIn("states",page)
+        for role in ("vet","nurse","reception"):
+            email = self.prefix + role + "@branch.example"
+            invite = self.call("admin","POST","/api/access",dict(action="invite",name="Branch Staff",email=email,role=role,branch=branch))
+            password = str(uuid.uuid4())
+            client=ApiClient(self.base)
+            self.assertEqual(client.request("POST","/api/auth/activate",dict(code=invite["code"],password=password)).status,200)
+            client.login(self.tenant_code,email,password)
+            self.assertEqual(client.request("GET","/api/desk?section=visits").status,200)
+            self.assertEqual(client.request("GET","/api/owners").status,403)
+            team=client.request("GET","/api/desk?section=team")
+            self.assertEqual([row["id"] for row in team.body["items"]],[invite["id"]])
+
     def test_089_operations_access_and_mfa(self):
         import base64
         import hmac
@@ -1226,9 +1255,16 @@ class ApiIntegrationTests(unittest.TestCase):
             digest = hmac.digest(seed, (int(time.time())//30).to_bytes(8, "big"), "sha256")
             offset = digest[-1] & 15
             otp = f"{(int.from_bytes(digest[offset:offset+4],'big')&0x7fffffff)%1000000:06d}"
-            self.assertEqual(user.request("POST", factor, dict(action="confirm", otp=otp)).status, 200)
+            verified = user.request("POST", factor, dict(action="confirm", otp=otp))
+            self.assertEqual(verified.status, 200)
+            codes = verified.body["recoveryCodes"]
+            self.assertEqual(len(set(codes)), 8)
             login = dict(tenantCode=self.tenant_code, email=email, password=activation["password"], otp=otp)
             self.assertNotEqual(ApiClient(self.base).request("POST", "/api/auth/login", login).status, 200)
+            login["otp"] = codes[0]
+            self.assertEqual(ApiClient(self.base).request("POST", "/api/auth/login", login).status, 200)
+            self.assertNotEqual(ApiClient(self.base).request("POST", "/api/auth/login", login).status, 200)
+            self.assertEqual(user.request("GET", "/api/auth/me").status, 401)
         row = self.call("admin", "GET", "/api/access?page=0&size=10&q="+email)["items"][0]
         self.assertEqual(row["id"], invite["id"])
         self.call("admin", "POST", "/api/access", dict(action="disable", id=row["id"], version=row["version"]))

@@ -88,6 +88,35 @@ pub fn verify_factor(id: Uuid, nonce: Uuid, code: &str, last: Option<i64>) -> Ap
     ))
 }
 
+pub async fn consume_factor(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    id: Uuid,
+    nonce: Uuid,
+    code: &str,
+    step: Option<i64>,
+) -> ApiResult<()> {
+    // Caller holds the user row lock. Consume a backup and revoke old sessions atomically.
+    if code.len() == 32 && code.bytes().all(|b| b.is_ascii_hexdigit()) {
+        let updated = sqlx::query("UPDATE app_users SET recovery_hashes=array_remove(recovery_hashes,$2),account_version=account_version+1 WHERE id=$1 AND mfa_nonce=$3 AND $2=ANY(recovery_hashes)")
+            .bind(id).bind(auth::hash(&code.to_lowercase())).bind(nonce).execute(&mut **tx).await?;
+        if updated.rows_affected() != 1 {
+            return Err(ApiError::unauthenticated());
+        }
+        sqlx::query("DELETE FROM sessions WHERE user_id=$1")
+            .bind(id)
+            .execute(&mut **tx)
+            .await?;
+    } else {
+        let current = verify_factor(id, nonce, code, step)?;
+        sqlx::query("UPDATE app_users SET mfa_step=$2 WHERE id=$1")
+            .bind(id)
+            .bind(current)
+            .execute(&mut **tx)
+            .await?;
+    }
+    Ok(())
+}
+
 pub async fn factor(
     State(s): State<AppState>,
     a: Auth,
@@ -102,14 +131,14 @@ pub async fn factor(
     let mut tx = db::tenant_tx(&s.pool, t).await?;
     match action.as_str() {
         "begin" => {
-            fields(&body, &["action", "password"])?;
+            fields(&body, &["action", "password", "otp"])?;
             let password = body["password"]
                 .as_str()
                 .filter(|v| !v.is_empty() && v.len() <= 512)
                 .ok_or_else(ApiError::forbidden)?
                 .to_owned();
-            let hash: String = sqlx::query_scalar(
-                "SELECT password_hash FROM app_users WHERE id=$1 AND active AND mfa_nonce IS NULL",
+            let (hash, active, last): (String, Option<Uuid>, Option<i64>) = sqlx::query_as(
+                "SELECT password_hash,mfa_nonce,mfa_step FROM app_users WHERE id=$1 AND active AND oidc_subject IS NULL FOR UPDATE",
             )
             .bind(id)
             .fetch_optional(&mut *tx)
@@ -132,9 +161,22 @@ pub async fn factor(
             if !valid {
                 return Err(ApiError::forbidden());
             }
+            if let Some(n) = active {
+                // A replacement requires a fresh authenticator code or another offline code.
+                let code = str_field(&body, "otp", true, 32)?;
+                if code.len() == 32 {
+                    let update=sqlx::query("UPDATE app_users SET recovery_hashes=array_remove(recovery_hashes,$2) WHERE id=$1 AND $2=ANY(recovery_hashes)")
+                        .bind(id).bind(auth::hash(&code.to_lowercase())).execute(&mut *tx).await?;
+                    if update.rows_affected() != 1 {
+                        return Err(ApiError::forbidden());
+                    }
+                } else {
+                    consume_factor(&mut tx, id, n, &code, last).await?;
+                }
+            }
             let nonce = Uuid::new_v4();
             let secret = base32(seed(id, nonce)?.as_ref());
-            let updated=sqlx::query("UPDATE app_users SET pending_factor=$2,pending_until=now()+interval '10 minutes' WHERE id=$1 AND active AND mfa_nonce IS NULL").bind(id).bind(nonce).execute(&mut *tx).await?;
+            let updated=sqlx::query("UPDATE app_users SET pending_factor=$2,pending_until=now()+interval '10 minutes' WHERE id=$1 AND active").bind(id).bind(nonce).execute(&mut *tx).await?;
             if updated.rows_affected() == 0 {
                 return Err(ApiError::forbidden());
             }
@@ -145,9 +187,13 @@ pub async fn factor(
         }
         "confirm" => {
             fields(&body, &["action", "otp"])?;
-            let nonce:Uuid=sqlx::query_scalar("SELECT pending_factor FROM app_users WHERE id=$1 AND pending_until>now() AND mfa_nonce IS NULL AND active FOR UPDATE").bind(id).fetch_optional(&mut *tx).await?.ok_or_else(||ApiError::collision("FACTOR_EXPIRED","otp","Restart authenticator enrolment."))?;
+            let nonce:Uuid=sqlx::query_scalar("SELECT pending_factor FROM app_users WHERE id=$1 AND pending_until>now() AND active FOR UPDATE").bind(id).fetch_optional(&mut *tx).await?.ok_or_else(||ApiError::collision("FACTOR_EXPIRED","otp","Restart authenticator enrolment."))?;
             let step = verify_factor(id, nonce, &str_field(&body, "otp", true, 6)?, None)?;
-            sqlx::query("UPDATE app_users SET mfa_nonce=$2,mfa_step=$3,pending_factor=NULL,pending_until=NULL,account_version=account_version+1 WHERE id=$1").bind(id).bind(nonce).bind(step).execute(&mut *tx).await?;
+            let codes: Vec<_> = (0..8)
+                .map(|_| Uuid::new_v4().simple().to_string())
+                .collect();
+            let hashes: Vec<_> = codes.iter().map(|c| auth::hash(c)).collect();
+            sqlx::query("UPDATE app_users SET mfa_nonce=$2,mfa_step=$3,recovery_hashes=$4,pending_factor=NULL,pending_until=NULL,account_version=account_version+1 WHERE id=$1").bind(id).bind(nonce).bind(step).bind(hashes).execute(&mut *tx).await?;
             sqlx::query("DELETE FROM sessions WHERE user_id=$1 AND token_hash<>$2")
                 .bind(id)
                 .bind(&a.session_hash)
@@ -163,7 +209,7 @@ pub async fn factor(
             )
             .await?;
             tx.commit().await?;
-            Ok(Json(json!({"mfa":true})))
+            Ok(Json(json!({"mfa":true,"recoveryCodes":codes})))
         }
         _ => Err(ApiError::invalid(
             "action",
@@ -245,11 +291,11 @@ pub async fn manage(
                     .bind(b)
                     .fetch_one(&mut *tx)
                     .await?;
-                if !valid || !matches!(role.as_str(), "billing" | "inventory") {
+                if !valid {
                     return Err(ApiError::invalid(
                         "branch",
                         "INVALID_BRANCH",
-                        "Choose an eligible branch for billing or inventory.",
+                        "Choose a branch in this clinic.",
                     ));
                 }
             }

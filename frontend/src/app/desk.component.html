@@ -111,7 +111,7 @@
             </select></label
           >
         }
-        @if (area !== "stock" && area !== "payables") {
+        @if (!["stock","payables","team","materials"].includes(area)) {
           @if (area !== "unmatched") {
             <label
               >{{ t("From", "من")
@@ -157,6 +157,15 @@
         </p>
       } @else if (enrolled()) {
         <p>{{ t("Authenticator enabled", "المصادقة مفعلة") }}</p>
+        @if (recovery().length) {
+          <p role="status">{{ t("Store these eight single-use codes offline now. They appear only once. Keep a second code for replacing a lost authenticator.", "احفظ رموز الاسترداد الآن. يظهر كل رمز مرة واحدة. احتفظ برمز آخر لتغيير الجهاز.") }}</p>
+          @for (value of recovery(); track value) {
+            <p dir="ltr"><code>{{ value }}</code></p>
+          }
+          <button (click)="recovery.set([])">{{ t("Stored securely", "تم الحفظ") }}</button>
+        } @else {
+          <button (click)="open('begin')">{{ t("Replace authenticator", "تغيير جهاز المصادقة") }}</button>
+        }
       } @else {
         <button class="accent" (click)="open('begin')">
           {{ caption("begin") }}
@@ -297,6 +306,12 @@
         }}
       </p>
     }
+    @if (area === "materials") {
+      <p class="hint">{{ t("Search or scan a batch label, then apply filters. A hold blocks dispensing and stock issues until an administrator releases it.", "ابحث برقم الدفعة. الحجز يوقف الصرف حتى يرفعه المسؤول.") }}</p>
+    }
+    @if (area === "remittance" || area === "timebook") {
+      <p class="hint">{{ t("Internal review only. No funds move. A second administrator must review their own team’s requests.", "مراجعة داخلية فقط. لا يتم تحويل أموال.") }}</p>
+    }
     <div class="list">
       @for (row of data.items; track row.id) {
         <article>
@@ -304,10 +319,15 @@
             <strong dir="auto">{{ row.label || row.name }}</strong>
             <small
               >{{ row.kind }} {{ row.at ? date(row.at) : "" }}
+              @if (tools.includes(area) && row.at) { {{ time(row.at) }} }
               {{ row.provider }} {{ row.channel }}</small
             >
           </div>
           <div class="detail">
+            @if (tools.includes(area)) {
+              <span dir="auto">{{ row.note }}</span>
+              <span dir="auto">{{ factLine(row) || row.reference }}</span>
+            }
             @switch (area) {
               @case ("balances") {
                 <span>{{ t("Owner", "المالك") }} {{ money(row.owner) }}</span
@@ -492,6 +512,38 @@
         (ngSubmit)="editor.valid && submit()"
       >
         <strong>{{ selected.label || selected.name }}</strong>
+        @if (tools.includes(area)) {
+          @if (choices[act]) {
+            <label>{{ t("Category", "الفئة") }}
+              <select required name="category" [(ngModel)]="form.category">
+                @for (choice of choices[act]; track choice) { <option>{{ choice }}</option> }
+              </select>
+            </label>
+          }
+          @if (["credential","leave","carePlan"].includes(act)) {
+            <label>{{ act === "credential" ? t("Valid through", "ساري حتى") : t("Date", "التاريخ") }}
+              <input required name="day" type="date" [min]="data?.today || ''" [(ngModel)]="form.day" />
+            </label>
+          }
+          @if (["credential","supplierBill","adjudicate","temperature"].includes(act)) {
+            <label>{{ t("Document or device reference", "مرجع المستند أو الجهاز") }}
+              <input required name="reference" minlength="2" maxlength="100" [(ngModel)]="form.reference"/>
+            </label>
+          }
+          @if (["temperature","fluid"].includes(act)) {
+            <label>{{ act === "fluid" ? t("Measured volume (mL)", "الحجم بالمليلتر") : t("Reading (°C)", "درجة الحرارة") }}
+              <input required name="value" maxlength="12" [(ngModel)]="form.value" />
+            </label>
+          }
+          @if (["supplierBill","grossPay","adjudicate"].includes(act)) {
+            <label>{{ act === "grossPay" ? t("Hourly rate", "الأجر بالساعة") : act === "adjudicate" ? t("Approved amount", "المبلغ المعتمد") : t("Net invoice amount", "صافي الفاتورة") }} · {{ data?.currency }}
+              <input required name="amount" inputmode="decimal" maxlength="16" [(ngModel)]="form.amount" />
+            </label>
+          }
+          <label>{{ t("Notes and supporting evidence", "الملاحظات والأدلة") }}
+            <textarea required minlength="2" maxlength="600" name="note" [(ngModel)]="form.note"></textarea>
+          </label>
+        }
         @if (accounting()) {
           <small
             >{{ branchName(branch) }} · {{ data?.currency }}
@@ -817,7 +869,7 @@
                 }
               </select></label
             >
-            @if (form.role === "inventory" || form.role === "billing") {
+
               <label
                 >{{ t("Limit to branch desk", "تقييد بصلاحيات الفرع")
                 }}<select name="scope" [(ngModel)]="form.branch">
@@ -827,7 +879,6 @@
                   }
                 </select></label
               >
-            }
             @if (sso()) {
               <label
                 >{{
@@ -843,6 +894,11 @@
             }
           }
           @case ("begin") {
+            @if (enrolled()) {
+              <label>{{ t("Fresh authenticator code or unused recovery code", "رمز المصادقة أو رمز الاسترداد") }}
+                <input name="otp" required maxlength="32" autocomplete="one-time-code" [(ngModel)]="form.otp" />
+              </label>
+            }
             <label
               >{{ t("Current password", "كلمة المرور الحالية")
               }}<input

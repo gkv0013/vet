@@ -285,18 +285,30 @@ export class OwnerBookingComponent {
               Revoke current code
             </button>
           </div>
+          @if (!visit) {
+            <details>
+              <summary>Household portal · all pets at this branch</summary>
+              <p>Confirm the owner’s identity and authority for every pet. This separate 24-hour code shows upcoming visits and new owner balances only.</p>
+              <label>Household consent reference
+                <input [(ngModel)]="consent" maxlength="180" autocomplete="off" />
+              </label>
+              <div class="form-actions">
+                <button class="button" [disabled]="busy() || consent.trim().length < 2" (click)="run('family')">Issue household code</button>
+                <button class="button" [disabled]="busy()" (click)="run('revokeFamily')">Revoke household access</button>
+              </div>
+            </details>
+          }
           @if (receipt(); as r) {
             @if (r.code) {
               <label
-                >One-use code<input
+                >{{ r.state === "family" ? "Household code" : "One-use code" }}<input
                   readonly
                   [value]="r.code"
                   #token
                   (click)="token.select()"
               /></label>
               <p>
-                Give this code directly to the verified owner. Use “Manage an
-                appointment” on the sign-in page. Expires
+                Give this code directly to the verified owner. Use {{ r.state === "family" ? "Owner access" : "Manage an appointment" }} on the sign-in page. Expires
                 {{ fmt(r.expires, tenant.timeZone, true) }}. It is shown only
                 here.
               </p>
@@ -404,6 +416,7 @@ export class BookingAccessComponent {
           {
             action,
             ...scope,
+            ...(action === "family" ? { consent: this.consent.trim() } : {}),
             ...(action === "remind"
               ? { channel: this.channel, consent: this.consent.trim() }
               : {}),

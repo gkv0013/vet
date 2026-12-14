@@ -27,6 +27,8 @@ interface Profile {
   locale: string;
 }
 interface Entry extends Partial<Branch> {
+  due?: string;
+  facts?: Record<string, string | number>;
   opening?: string;
   source?: string;
   locked?: boolean;
@@ -132,9 +134,34 @@ const sections: Label[] = [
   ["sources", "Send & export", "الإرسال والتصدير"],
   ["jobs", "Exchange log", "سجل التبادل"],
   ["access", "Staff access", "حسابات الموظفين"],
+  ["visits", "Branch visits", "زيارات الفرع"],
+  ["contacts", "Contact log", "سجل الاتصال"],
+  ["rounds", "Specialty & ICU rounds", "الجولات التخصصية والعناية"],
+  ["team", "Attendance & credentials", "الحضور والتراخيص"],
+  ["timebook", "Leave & payroll review", "الإجازات والرواتب"],
+  ["materials", "Batch checks", "فحص الدفعات"],
+  ["stockLog", "Cold chain log", "سجل سلسلة التبريد"],
+  ["remittance", "Invoices & claims review", "مراجعة الفواتير والمطالبات"],
+  ["settlements", "Review history", "سجل المراجعات"],
   ["security", "My security", "أمان حسابي"],
 ];
 const commands: Record<string, [string, string]> = {
+  contact: ["Log contact", "تسجيل اتصال"],
+  carePlan: ["Schedule review", "جدولة المراجعة"],
+  completePlan: ["Complete review", "إتمام المراجعة"],
+  fluid: ["Record fluid", "تسجيل السوائل"],
+  clockIn: ["Clock in", "تسجيل الحضور"],
+  clockOut: ["Clock out", "تسجيل الانصراف"],
+  credential: ["Review credential", "مراجعة الترخيص"],
+  leave: ["Request leave", "طلب إجازة"],
+  approveLeave: ["Approve leave", "قبول الإجازة"],
+  declineLeave: ["Decline leave", "رفض الإجازة"],
+  grossPay: ["Calculate gross pay", "حساب الأجر الإجمالي"],
+  temperature: ["Record temperature", "تسجيل الحرارة"],
+  holdLot: ["Quarantine", "حجز"],
+  releaseLot: ["Release hold", "رفع الحجز"],
+  supplierBill: ["Match invoice", "مطابقة الفاتورة"],
+  adjudicate: ["Record payer decision", "تسجيل قرار التأمين"],
   adjust: ["Post adjustment", "تسجيل قيد"],
   offset: ["Clear reversal pair", "تسوية القيد وعكسه"],
   undoOffset: ["Reopen pair", "إعادة فتح التسوية"],
@@ -189,10 +216,19 @@ export class DeskComponent {
   readonly lang = signal(inject(PreferencesService).rtl());
   readonly tabs = sections.filter(([id]) => {
     switch (id) {
+      case "visits":
+      case "contacts":
+        return this.admin || ["vet", "nurse", "reception"].includes(this.role);
+      case "rounds":
+        return this.admin || ["vet", "nurse"].includes(this.role);
+      case "team":
+      case "timebook":
       case "security":
         return true;
       case "access":
         return this.admin;
+      case "materials":
+      case "stockLog":
       case "stock":
         return this.admin || this.role === "inventory";
       case "documents":
@@ -222,6 +258,7 @@ export class DeskComponent {
   readonly action = signal("");
   readonly issue = signal("");
   readonly sso = signal(false);
+  readonly recovery = signal<string[]>([]);
   readonly enrolled = signal(!!this.user.mfa);
   readonly secret = signal("");
   readonly invite = signal("");
@@ -483,6 +520,7 @@ export class DeskComponent {
       : "";
   }
   pick(id: string, resetDates = false) {
+    this.recovery.set([]);
     this.section.set(id);
     this.q = "";
     this.success.set("");
@@ -535,8 +573,38 @@ export class DeskComponent {
       if (!req.signal.aborted) this.loading.set(false);
     }
   }
+  readonly choices: Record<string, string[]> = {
+    carePlan: ["Cardiology","Dental","Dermatology","Oncology","Ophthalmology","Neurology","Rehabilitation","Nutrition","ICU","Teleconsultation"],
+    contact: ["Confirmed by phone","Callback needed","No answer","Declined"],
+    fluid: ["Intake mL","Output mL"],
+  };
+  readonly feeds = ["rounds","contacts","timebook","stockLog","settlements"];
+  readonly tools = ["visits","team","materials","remittance",...this.feeds];
+  factLine(row: Entry) {
+    const f = row.facts;
+    return f ? [f["category"], f["value"], f["reference"], row.due, f["seconds"] != null ? f["seconds"]+" s" : "", row.kind==="grossPay" ? f["amount"]+" / h" : ""].filter(Boolean).join(" · ") : "";
+  }
+  time(value: string) {
+    return new Intl.DateTimeFormat(this.lang() ? "ar" : "en-GB", { timeZone: this.page()?.zone, timeStyle:"short" }).format(new Date(value));
+  }
   actions(row: Entry): string[] {
     switch (this.section()) {
+      case "visits":
+        if (this.admin || ["cancelled","no_show"].includes(row.state || "")) return [];
+        return this.role==="vet" ? ["carePlan","fluid","contact"] : this.role==="nurse" ? ["fluid","contact"] : ["contact"];
+      case "rounds":
+        return this.role==="vet" && row.kind==="carePlan" && row.state==="Open" ? ["completePlan"] : [];
+      case "team":
+        if (row.id===this.user.id) return [row.state==="On duty"?"clockOut":"clockIn", "leave"];
+        return this.admin && ["nurse","vet"].includes(row.kind || "") ? ["credential"] : [];
+      case "timebook":
+        if (!this.admin || row.state!=="Open") return [];
+        return row.kind==="leave" ? ["approveLeave","declineLeave"] : row.kind==="clockOut" ? ["grossPay"] : [];
+      case "materials":
+        return ["temperature",...(row.state==="On hold" ? (this.admin ? ["releaseLot"] : []) : ["holdLot"])];
+      case "remittance":
+        if (row.reference) return [];
+        return row.kind==="purchase" ? ["supplierBill"] : ["approved","submitted","authorised"].includes(row.state || "") ? ["adjudicate"] : [];
       case "bank":
         if (row.locked) return [];
         return row.state === "open"
@@ -611,6 +679,8 @@ export class DeskComponent {
     this.candidates.set(null);
     this.matchQuery = "";
     this.form = {};
+    if (this.choices[action]) this.form = {category:this.choices[action][0]};
+    if (action === "supplierBill") this.form = {amount:row.amount || ""};
     if (action === "adjust") this.form = { debit: "Bank fees", credit: "Bank" };
     if (action === "paySupplier") this.form = { amount: row.amount || "" };
     if (action === "closeBank") {
@@ -670,7 +740,7 @@ export class DeskComponent {
     if (staff) {
       if (
         !body["branch"] ||
-        !["inventory", "billing"].includes(this.form["role"])
+        action !== "invite"
       )
         delete body["branch"];
       if (!body["subject"]) delete body["subject"];
@@ -689,6 +759,8 @@ export class DeskComponent {
       const result = await this.api.post<{
         resource?: unknown;
         xml?: string;
+        section?: string;
+        recoveryCodes?: string[];
         secret?: string;
         code?: string;
       }>(
@@ -705,7 +777,10 @@ export class DeskComponent {
         this.action.set("confirm");
         return;
       }
-      if (action === "confirm") this.enrolled.set(true);
+      if (action === "confirm") {
+        this.enrolled.set(true);
+        this.recovery.set(result.recoveryCodes || []);
+      }
       if (result.resource) this.download(result.resource);
       if (result.xml) this.download(result.xml);
       this.action.set("");
@@ -716,7 +791,11 @@ export class DeskComponent {
           "تم الحفظ. حدّث لعرض التغييرات.",
         ),
       );
-      if (action === "queue") this.navigate("jobs");
+      if (result.section && this.feeds.includes(result.section)) {
+        this.from = this.through = "";
+        this.navigate(result.section);
+      }
+      else if (action === "queue") this.navigate("jobs");
       else if (action === "importBank") {
         const dates = (body["lines"] as ReturnType<typeof statementLines>)
           .map((line) => line.day)

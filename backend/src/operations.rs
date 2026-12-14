@@ -21,6 +21,10 @@ pub struct Filter {
     day: Option<NaiveDate>,
     page: Option<u32>,
     section: Option<String>,
+    index: Option<bool>,
+    site: Option<Uuid>,
+    q: Option<String>,
+    status: Option<String>,
 }
 
 pub async fn list(
@@ -28,7 +32,15 @@ pub async fn list(
     a: Auth,
     Query(filter): Query<Filter>,
 ) -> ApiResult<Json<Value>> {
-    if filter.page.is_some() || filter.section.is_some() {
+    let index = filter.index.unwrap_or_default();
+    if !index && (filter.q.is_some() || filter.site.is_some() || filter.status.is_some()) {
+        return Err(ApiError::invalid(
+            "index",
+            "INVALID_PAGE",
+            "Use index mode with list filters.",
+        ));
+    }
+    if filter.page.is_some() || filter.section.is_some() || index {
         let section = filter
             .section
             .filter(|x| !x.is_empty() && x.len() <= 64)
@@ -45,6 +57,26 @@ pub async fn list(
         }
         const SIZE: usize = 200;
         let (mut tx, revision) = crate::page::snapshot(&s.pool, a.tenant.id).await?;
+        if index {
+            let q = crate::domain::text(filter.q.as_deref().unwrap_or_default(), "q", 160, false)?;
+            let status = crate::domain::text(
+                filter.status.as_deref().unwrap_or_default(),
+                "status",
+                64,
+                false,
+            )?;
+            let mut doc: Value = sqlx::query_scalar("SELECT work_index($1,$2,$3,$4,$5)")
+                .bind(a.tenant.id)
+                .bind(a.user.id)
+                .bind(section)
+                .bind(json!({"q":q,"site":filter.site,"status":status}))
+                .bind(i64::from(number) * 50)
+                .fetch_one(&mut *tx)
+                .await?;
+            tx.commit().await?;
+            doc["revision"] = json!(revision.to_string());
+            return Ok(Json(doc));
+        }
         let mut doc: Value = sqlx::query_scalar("SELECT clinic_workspace_page($1,$2,$3,$4,$5,$6)")
             .bind(a.tenant.id)
             .bind(a.user.id)
@@ -257,7 +289,8 @@ pub async fn summary(
     }
     let mut tx = db::tenant_tx(&s.pool, tenant).await?;
     let doc:Value=sqlx::query_scalar("SELECT jsonb_build_object('title',label,'summary',detail->>'body','expires',ends)
-    FROM clinic_entries WHERE tenant_id=$1 AND kind='share' AND state='published' AND ends>now() AND share_hash=$2")
+    FROM clinic_entries WHERE tenant_id=$1 AND kind='share' AND state='published' AND ends>now() AND share_hash=$2
+    UNION ALL SELECT payload FROM household_read($1,$2) AS view_doc(payload) WHERE payload IS NOT NULL")
    .bind(tenant).bind(auth::hash(token)).fetch_one(&mut *tx).await?;
     tx.commit().await?;
     Ok(Json(doc))

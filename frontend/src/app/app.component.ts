@@ -113,10 +113,19 @@ import { PreferencesService } from "./preferences.service";
                 <p style="white-space:pre-wrap;overflow-wrap:anywhere">
                   {{ doc.summary }}
                 </p>
+                @for (pet of doc.pets || []; track $index) {
+                  <section style="overflow-wrap:anywhere">
+                    <h3>{{ pet.name }} · {{ pet.species }}</h3>
+                    <p>New balance · {{ pet.balance }}</p>
+                    @for (time of pet.appointments; track $index) {
+                      <p>{{ time }}</p>
+                    } @empty { <p>No upcoming visits here.</p> }
+                  </section>
+                }
                 <p class="muted">Access expires {{ doc.expires }}</p>
               } @else {
                 <p class="muted">
-                  Enter the access code provided by your veterinarian.
+                  Use your household code to see pets and appointments, or enter a shared visit code.
                 </p>
               }
               <label [hidden]="!!summary()"
@@ -183,11 +192,10 @@ import { PreferencesService } from "./preferences.service";
                   required
               /></label>
               <label
-                >Authenticator code (if enabled)<input
+                >Authenticator or recovery code (if enabled)<input
                   formControlName="otp"
                   autocomplete="one-time-code"
-                  inputmode="numeric"
-                  maxlength="6"
+                  maxlength="32"
               /></label>
               @if (activated()) {
                 <p role="status">
@@ -424,6 +432,7 @@ export class AppComponent {
   readonly bookingView = signal(false);
   readonly ownerView = signal(false);
   readonly summary = signal<{
+    pets?: {name:string; species:string; appointments:string[]; balance:string}[];
     title: string;
     summary: string;
     expires: string;
@@ -433,12 +442,13 @@ export class AppComponent {
     this.loginBusy.set(true);
     this.loginError.set("");
     try {
-      const result = await this.api.post<{
-        title: string;
-        summary: string;
-        expires: string;
-      }>("/owner-summary", { code });
-      if (this.ownerView()) this.summary.set(result);
+      const result = await this.api.post<NonNullable<ReturnType<typeof this.summary>>>("/owner-summary", { code });
+      if (this.ownerView()) {
+        this.summary.set(result);
+        setTimeout(() => {
+          if (this.summary()===result) {this.summary.set(null);this.ownerView.set(false);}
+        }, Math.max(0,Math.min(300000,Date.parse(result.expires)-Date.now())));
+      }
     } catch {
       this.loginError.set(
         "Unable to open this summary. Check the code or ask the clinic for a new one.",

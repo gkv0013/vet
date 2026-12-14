@@ -141,16 +141,16 @@
         <input
           type="search"
           [ngModel]="query()"
-          (ngModelChange)="page.set(0); query.set($event)"
+          (ngModelChange)="query.set($event); filter()"
           aria-label="Search records"
-          placeholder="Search records"
+          maxlength="160" placeholder="Search records"
         />
       }
       @if (!visit() && kind() !== "branch") {
         <select
           aria-label="Filter by branch"
           [ngModel]="branch()"
-          (ngModelChange)="page.set(0); branch.set($event)"
+          (ngModelChange)="branch.set($event); status.set(''); filter()"
         >
           <option value="">All branches</option>
           @for (b of sites(); track b.id) {
@@ -162,7 +162,7 @@
         <select
           aria-label="Filter by status"
           [ngModel]="status()"
-          (ngModelChange)="page.set(0); status.set($event)"
+          (ngModelChange)="status.set($event); filter()"
         >
           <option value="">All statuses</option>
           @for (state of states(); track $index) {
@@ -188,13 +188,13 @@
     <vet-pager
       [page]="page()"
       [count]="
-        resultCount() - page() * size > size
+        indexed() ? resultCount() : resultCount() - page() * size > size
           ? size
           : resultCount() - page() * size
       "
-      [more]="(page() + 1) * size < resultCount()"
+      [more]="indexed() ? !!store()?.more : (page() + 1) * size < resultCount()"
       [busy]="busy()"
-      (go)="page.set($event)"
+      (go)="indexed() ? load(null, $event) : page.set($event)"
     />
     @switch (kind()) {
       @case ("slots") {
@@ -451,7 +451,7 @@
                         <button
                           class="button small"
                           (click)="
-                            status.set(''); query.set(''); branch.set('')
+                            status.set(''); query.set(''); branch.set(''); filter()
                           "
                         >
                           Clear filters

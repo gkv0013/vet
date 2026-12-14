@@ -68,6 +68,7 @@ const visitCreated = new Set([
   "share",
 ]);
 type Entry = {
+  sourceName?: string;
   visitId?: string | null;
   id: string;
   kind: string;
@@ -106,6 +107,8 @@ type Posting = {
   amount: string;
 };
 type Store = {
+  states?: string[];
+  branches?: {id:string; name:string; currency:string}[];
   forms: Record<string, Form>;
   rows: Entry[];
   masters: { kind: string; name: string; id: string; amount: number | null }[];
@@ -299,9 +302,9 @@ export class WorkComponent {
       name: this.tenant.name,
       currency: this.tenant.currency,
     },
-    ...this.all()
+    ...(this.store()?.branches ?? this.all()
       .filter((x) => x.kind === "branch")
-      .map((x) => ({ id: x.id, name: x.label, currency: x.currency })),
+      .map((x) => ({ id: x.id, name: x.label, currency: x.currency }))),
   ]);
   readonly links = computed(() => {
     const tabs = new Set(
@@ -311,7 +314,9 @@ export class WorkComponent {
       (k) => this.store()?.forms[k] && !tabs.has("op_" + k),
     );
   });
-  readonly all = computed(() => this.store()?.rows ?? []);
+  readonly references = signal<Store | null>(null);
+  readonly indexed = computed(() => !!this.store()?.states);
+  readonly all = computed(() => this.references()?.rows ?? this.store()?.rows ?? []);
   readonly entries = computed(() => new Map(this.all().map((r) => [r.id, r])));
   readonly names = computed(
     () =>
@@ -319,7 +324,8 @@ export class WorkComponent {
         [
           ...this.all().map((r) => ({ id: r.id, name: r.label })),
           ...this.sites(),
-          ...(this.store()?.masters ?? []),
+          ...this.all().filter(r=>r.ref && r.sourceName).map(r=>({id:r.ref,name:r.sourceName!})),
+          ...(this.references()?.masters ?? this.store()?.masters ?? []),
           ...this.ws.team(),
         ].map((x) => [x.id, x.name]),
       ),
@@ -408,14 +414,14 @@ export class WorkComponent {
     };
   }
   readonly rows = computed(() =>
-    this.all().filter(
+    (this.store()?.rows ?? []).filter(
       (x) => x.kind === this.kind() && this.atSite(x) && this.inVisit(x),
     ),
   );
-  readonly states = computed(() => [
+  readonly states = computed(() => this.store()?.states ?? [
     ...new Set(this.rows().map((r) => r.state)),
   ]);
-  readonly list = computed(() =>
+  readonly list = computed(() => this.indexed() ? this.rows() :
     this.rows()
       .filter(
         (x) =>
@@ -476,6 +482,7 @@ export class WorkComponent {
     }
   });
   visible<T>(rows: T[]) {
+    if (this.indexed()) return rows;
     return rows.slice(this.page() * this.size, (this.page() + 1) * this.size);
   }
   readonly openings = computed(() =>
@@ -549,9 +556,39 @@ export class WorkComponent {
   draft: Record<string, string> = {};
   lines: Line[] = [];
   private request = 0;
+  private filterTimer?: ReturnType<typeof setTimeout>;
+  filter() {
+    clearTimeout(this.filterTimer);
+    if (!this.indexed()) { this.page.set(0); return; }
+    this.controller?.abort();
+    ++this.request;
+    this.busy.set(true);
+    this.filterTimer = setTimeout(() => void this.load(), 240);
+  }
+  private indexPage(page: number, signal: AbortSignal) {
+    const params = new URLSearchParams({index:"true",section:this.kind(),page:String(page),q:this.query().trim(),status:this.status()});
+    if(this.branch()) params.set("site", this.branch());
+    return this.api.get<Store>("/work?"+params,signal);
+  }
+  private async loadOptions() {
+    if (!this.indexed() || this.references() || !this.hasLists()) return true;
+    if (this.busy() || !this.controller) return false;
+    const req=this.controller;
+    this.busy.set(true);
+    try {
+      const refs = await this.workspace(req.signal);
+      if(req.signal.aborted) return false;
+      this.references.set(refs);
+      return true;
+    } catch(e) {
+      if(!req.signal.aborted) this.error.set(message(e));
+      return false;
+    } finally { if(!req.signal.aborted) this.busy.set(false); }
+  }
   private controller?: AbortController;
   constructor() {
     inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.filterTimer);
       this.lotRequest?.abort();
       this.request++;
       this.controller?.abort();
@@ -593,20 +630,23 @@ export class WorkComponent {
     }
     return first;
   }
-  async load(recordId: string | null = null) {
+  async load(recordId: string | null = null, index = 0) {
+    clearTimeout(this.filterTimer);
+    this.references.set(null);
     this.controller?.abort();
     const controller = (this.controller = new AbortController());
-    this.page.set(0);
     const id = ++this.request;
     this.busy.set(true);
     this.error.set("");
     try {
       const visitId = this.route.snapshot.queryParamMap.get("visit");
       const [store, visit] = await Promise.all([
-        this.workspace(controller.signal),
+        !recordId && !visitId && !["report","balance","slots","journal"].includes(this.kind())
+          ? this.indexPage(index, controller.signal) : this.workspace(controller.signal),
         visitId ? this.loadVisit(visitId) : Promise.resolve(null),
       ]);
       if (id === this.request) {
+        this.page.set(index);
         this.visit.set(visit);
         this.store.set(store);
         if (recordId) {
@@ -785,7 +825,7 @@ export class WorkComponent {
     if (type === "branch") return this.sites();
     if (type.startsWith("#"))
       return (
-        this.store()?.masters.filter((m) => m.kind === type.slice(1)) ?? []
+        (this.references() ?? this.store())?.masters.filter((m) => m.kind === type.slice(1)) ?? []
       );
     if (type.startsWith("@")) {
       const [kinds, states] = type.slice(1).split(":");
@@ -893,7 +933,8 @@ export class WorkComponent {
   addLine() {
     this.lines.push({ tariff: "", qty: 1 });
   }
-  open() {
+  async open() {
+    if (!(await this.loadOptions())) return;
     this.fieldError.set(null);
     this.editorError.set("");
     this.draft = {};
@@ -926,6 +967,7 @@ export class WorkComponent {
     this.checked = false;
     if (this.saving()) return;
     this.editing.set(false);
+    this.references.set(null);
     this.selected.set(null);
     this.historyList.reset("");
     this.action.set(null);

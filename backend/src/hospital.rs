@@ -25,6 +25,17 @@ pub async fn access(
 ) -> ApiResult<Json<Value>> {
     a.require(&["admin", "vet", "nurse", "reception"])?;
     let event = match body["action"].as_str() {
+        Some("family" | "revokeFamily") => {
+            uuid_field(&body, "branch")?;
+            if body["action"] == "family" {
+                fields(&body, &["action", "branch", "consent"])?;
+                str_field(&body, "consent", true, 180)?;
+                "owner.household_issued"
+            } else {
+                fields(&body, &["action", "branch"])?;
+                "owner.household_revoked"
+            }
+        }
         Some("issue") => {
             if body.get("visitId").is_some() {
                 fields(&body, &["action", "visitId", "version"])?;
@@ -70,14 +81,20 @@ pub async fn access(
         return Ok(Json(response));
     }
     let token = auth::random_token();
-    let mut response: Value = sqlx::query_scalar("SELECT manage_booking($1,$2,$3,$4,$5)")
-        .bind(tenant)
-        .bind(a.user.id)
-        .bind(pet)
-        .bind(&body)
-        .bind(auth::hash(&token))
-        .fetch_one(&mut *tx)
-        .await?;
+    let mut response: Value = sqlx::query_scalar(
+        if matches!(body["action"].as_str(), Some("family" | "revokeFamily")) {
+            "SELECT household_access($1,$2,$3,$4,$5)"
+        } else {
+            "SELECT manage_booking($1,$2,$3,$4,$5)"
+        },
+    )
+    .bind(tenant)
+    .bind(a.user.id)
+    .bind(pet)
+    .bind(&body)
+    .bind(auth::hash(&token))
+    .fetch_one(&mut *tx)
+    .await?;
     db::record_change(
         &mut tx,
         &a,
@@ -90,7 +107,7 @@ pub async fn access(
     db::command_finish(&mut tx, tenant, key, &response).await?;
     tx.commit().await?;
     // A replay can confirm issuance but cannot recover the bearer code.
-    if body["action"] == "issue" {
+    if body["action"] == "issue" || body["action"] == "family" {
         response["code"] = json!(format!("{tenant}.{token}"));
     }
     Ok(Json(response))

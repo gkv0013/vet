@@ -54,7 +54,19 @@ pub async fn list(
         q.section.as_str(),
         "accounts" | "ledger" | "payables" | "bank" | "unmatched" | "bankHistory"
     );
-    if !accounting {
+    let services = matches!(
+        q.section.as_str(),
+        "visits"
+            | "contacts"
+            | "rounds"
+            | "team"
+            | "timebook"
+            | "materials"
+            | "stockLog"
+            | "remittance"
+            | "settlements"
+    );
+    if !accounting && !services {
         domain::one_of(
             &q.section,
             &[
@@ -90,7 +102,9 @@ pub async fn list(
             "Choose a range of up to 366 days.",
         ));
     }
-    let mut rows: Vec<Value> = sqlx::query_scalar(if accounting {
+    let mut rows: Vec<Value> = sqlx::query_scalar(if services {
+        "SELECT * FROM service_rows($1,$2,$3,$4,$5,$6,$7,$8,$9)"
+    } else if accounting {
         "SELECT * FROM accounting_rows($1,$2,$3,$4,$5,$6,$7,$8,$9)"
     } else {
         "SELECT * FROM desk_rows($1,$2,$3,$4,$5,$6,$7,$8,$9)"
@@ -234,6 +248,33 @@ fn validate(body: &Value) -> ApiResult<&'static str> {
     ) {
         return validate_accounting(body, op);
     }
+    if matches!(
+        op,
+        "clockIn"
+            | "clockOut"
+            | "leave"
+            | "approveLeave"
+            | "declineLeave"
+            | "grossPay"
+            | "credential"
+            | "carePlan"
+            | "completePlan"
+            | "contact"
+            | "fluid"
+            | "temperature"
+            | "holdLot"
+            | "releaseLot"
+            | "supplierBill"
+            | "adjudicate"
+    ) {
+        uuid_field(body, "id")?;
+        ver(body)?;
+        str_field(body, "note", true, 600)?;
+        if body.get("day").is_some() {
+            date(&str_field(body, "day", true, 10)?)?;
+        }
+        return Ok("service");
+    }
     let mut allowed = vec!["action", "branch"];
     if !matches!(op, "profile" | "close") {
         uuid_field(body, "id")?;
@@ -311,6 +352,7 @@ pub async fn save(
         body["priority"] = json!("Routine");
     }
     let sql = match service {
+        "service" => "SELECT service_save($1,$2,$3,$4)",
         "accounting" if matches!(body["action"].as_str(), Some("offset" | "undoOffset")) => {
             "SELECT accounting_offset($1,$2,$3,$4)"
         }

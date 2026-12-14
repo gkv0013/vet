@@ -284,12 +284,7 @@ pub async fn login(State(state): State<AppState>, Json(input): Json<Value>) -> A
     let (nonce,step):(Option<Uuid>,Option<i64>)=sqlx::query_as("SELECT mfa_nonce,mfa_step FROM app_users WHERE id=$1 AND tenant_id=$2 AND password_hash=$3 AND active AND oidc_subject IS NULL FOR UPDATE")
     .bind(user_id).bind(tenant_id).bind(verified_hash).fetch_optional(&mut *tx).await?.ok_or_else(ApiError::unauthenticated)?;
     if let Some(n) = nonce {
-        let current = crate::access::verify_factor(user_id, n, &otp, step)?;
-        sqlx::query("UPDATE app_users SET mfa_step=$2 WHERE id=$1")
-            .bind(user_id)
-            .bind(current)
-            .execute(&mut *tx)
-            .await?;
+        crate::access::consume_factor(&mut tx, user_id, n, &otp, step).await?;
     }
     sqlx::query("DELETE FROM login_attempts WHERE key_hash=$1")
         .bind(&key)
