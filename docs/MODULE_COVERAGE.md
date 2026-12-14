@@ -4,6 +4,10 @@
 
 This catalog contains **60 modules, 607 tailored fields and 12 functional groups**, mapped to every **F01–F50** workflow in the Global Veterinary App Blueprint. It is a coverage and implementation contract, not a statement that all listed workflows are clinically validated or production complete.
 
+## Current operational scope
+
+The [delivery guide](DELIVERY_STATUS.md) describes migrations 0021 through 0024 and the limits of the branch, owner, pharmacy, laboratory, staff, finance and video workflows. Use the catalog below for register coverage. A register entry alone cannot trigger operational actions.
+
 ## Operations desk
 
 Migration 0018 adds a separate permission-aware [operations desk](OPERATIONS_DESK.md) at `/desk`. It uses existing invoices, tariffs, commissions, lots and signed clinical workflows. It supports split receipts, costing, trial balance, cash counts, country review evidence, staff provisioning and isolated test exchanges. The 60 documentation registers retain their original meaning. A stored evidence reference or successful offline exchange does not demonstrate provider acceptance.

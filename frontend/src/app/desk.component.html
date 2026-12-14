@@ -40,6 +40,27 @@
   </nav>
   @let area = section();
   @let data = page();
+  @if (data && (area === "accounts" || area === "ledger")) {
+    <details>
+      <summary>{{ t("Export in another currency", "التصدير بعملة أخرى") }}</summary>
+      <div class="buttons">
+        <label>{{ t("Reporting currency", "عملة التقرير") }}
+          <select [(ngModel)]="targetCurrency" (ngModelChange)="rate = ''" name="targetCurrency">
+            <option value="">{{ data.currency }}</option>
+            @for (c of currencies; track c) {
+              @if (c !== data.currency) { <option [value]="c">{{ c }}</option> }
+            }
+          </select>
+        </label>
+        @if (targetCurrency) {
+          <label>1 {{ data.currency }} = {{ targetCurrency }}
+            <input inputmode="decimal" maxlength="17" [(ngModel)]="rate" name="rate" />
+          </label>
+        }
+      </div>
+      <p>{{ t("For comparison only. The CSV includes your rate and rounds each converted figure separately. Ledger balances stay unchanged.", "للمقارنة فقط. يتم تقريب كل قيمة بشكل منفصل دون تغيير الأرصدة.") }}</p>
+    </details>
+  }
   <div class="toolbar">
     <h2>{{ tabName() }}</h2>
     <div class="buttons">
@@ -56,7 +77,7 @@
           {{
             exporting()
               ? t("Exporting…", "تصدير…")
-              : t("Export CSV", "تصدير CSV")
+              : t("Export CSV", "تصدير CSV") + (targetCurrency ? " · " + targetCurrency : "")
           }}
         </button>
         @if (admin && area === "ledger") {
@@ -300,7 +321,7 @@
       <p class="hint">
         {{
           t(
-            "Evaluation only. Use fictional data. Test payments never post receipts. Messages use an approved test number. For labs and claims, exchange FHIR R4 files in the log.",
+            "Evaluation only. Use fictional data. Test payments never post receipts. Email and SMS use fixed test data. WhatsApp requires an approved test number. For labs and claims, exchange FHIR R4 files in the log.",
             "للتجربة ببيانات وهمية فقط. لا تسجل المدفوعات التجريبية إيصالات. تستخدم الرسائل رقم اختبار. تبادل ملفات المختبر والمطالبات من السجل."
           )
         }}
@@ -673,16 +694,16 @@
             <p>
               {{
                 t(
-                  "Choose a CSV or paste up to 200 lines. Use a unique reference without commas and a minus sign for withdrawals. Only import fictional data.",
+                  "Choose CSV, booked camt.053.001.08 XML, or paste up to 200 lines. XML references include the last four account characters. Use a unique reference without commas and a minus sign for withdrawals. Only import fictional data.",
                   "اختر ملفاً أو الصق حتى ٢٠٠ سطر. استخدم مرجعاً فريداً بدون فواصل ورقماً سالباً للسحب. بيانات تجريبية فقط."
                 )
               }}
             </p>
             <label
-              >{{ t("CSV file", "ملف CSV")
+              >{{ t("CSV or XML file", "ملف CSV أو XML")
               }}<input
                 type="file"
-                accept=".csv,text/csv"
+                accept=".csv,.xml,text/csv,application/xml,text/xml"
                 (change)="readStatement($event)"
             /></label>
             <label
@@ -1038,6 +1059,11 @@
             </p>
           }
           @case ("import") {
+            <label>{{ selected.kind === "diagnostic" ? "FHIR JSON or test HL7 v2.5.1 ORU file" : "FHIR JSON file" }}
+              <input type="file" #reportFile [accept]="selected.kind === 'diagnostic' ? '.json,.hl7' : '.json'"
+                (change)="loadReport(reportFile)" />
+            </label>
+            <p>{{ t("Review the source, patient and request before importing. Compare results with the original file.", "تحقق من المريض والطلب وقارن النتائج بالملف الأصلي قبل الاستيراد.") }}</p>
             <label
               >{{
                 selected.kind === "claim" ? "ClaimResponse" : "DiagnosticReport"

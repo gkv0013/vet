@@ -1,6 +1,6 @@
 # Branch accounting and reconciliation
 
-Use fictional data. Rebuild with Start-Veterinary.cmd to apply migrations 0019 and 0020. Sign in as an administrator or billing user. Open Finance & reports, or choose the same page in Operations desk. On phones use Desk section. Ctrl+K can find Bank reconciliation and General ledger. Branch-restricted billing users stay in the scoped desk.
+Use fictional data. Rebuild with Start-Veterinary.cmd to apply migrations through 0024. Sign in as an administrator or billing user. Open Finance & reports, or choose the same page in Operations desk. On phones use Desk section. Ctrl+K can find Bank reconciliation and General ledger. Branch-restricted billing users stay in the scoped desk.
 
 ## Review the books
 
@@ -25,6 +25,12 @@ date,reference,amount
 2026-01-30,TEST-INTEREST-001,20.00
 2026-01-30,TEST-FEE-002,-2.50
 ```
+
+### Statement files and reporting currencies
+
+The import dialog also accepts test camt.053.001.08 XML up to 64 KB. Each statement needs an IBAN or other account ID. Each booked entry needs a booking date, bank reference, positive amount in the branch currency and a debit or credit direction. The preview prefixes each reference with the final four account characters. Compare against the original, particularly if two accounts have the same suffix. Imports share the branch bank account and closing process. A mixed or pending batch must be reviewed separately.
+
+In Financial statements or General ledger, expand **Export in another currency**, choose INR, AED, SAR or GBP, and enter target units per one branch currency unit. The CSV retains original figures, currency and manual rate. Converted figures round half away from zero to two decimals per field. They can differ from conversion of the grand total. Use this as a comparison report only.
 
 These are internal evaluation books. The implementation does not initiate transfers, connect a bank feed, consolidate multiple currencies, certify financial statements or perform statutory filings. Multi-account bank feeds, accounts payable invoice matching beyond received goods, payroll disbursement and ERP synchronization remain external to the evaluation.
 

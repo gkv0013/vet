@@ -8,7 +8,7 @@ Migration 0018 adds the following endpoints. Use the existing version 2 envelope
 | --- | --- |
 | GET /api/auth/methods | Returns the SSO enabled flag. |
 | POST /api/auth/activate | One-time staff invitation `code` and new `password` of 12–128 characters. Then sign in normally. |
-| POST /api/auth/factor | With CSRF, `begin` requires the current password. Confirm the returned key within ten minutes using `action=confirm` and a six-digit string `otp`. Other sessions are revoked on confirmation. |
+| POST /api/auth/factor | With CSRF, `begin` requires the current password. Confirm the returned key within ten minutes using `action=confirm` and a six-digit string `otp`. Confirm returns eight single-use recoveryCodes once. A 32-character recovery code may replace otp on login. Starting replacement of an active factor also requires otp or a different unused recovery code. Other sessions are revoked on confirmation. |
 | GET /api/access | Admin only. Request page, size and q for a staff page with versions and active session counts. |
 | POST /api/access | Admin uses `action=invite` with name, email, role and optional branch ID or OIDC subject. Other actions use id and version. Invitation codes are returned once and excluded from replay. |
 | GET /api/desk | Requires section. Optional branch, from, through, q, page and size. Size defaults to 25, maximum 100. Dates use the branch time zone and include both endpoints. Default 30 days, maximum 366. Returns items, more, page, size, revision, branch context, optional profile and summary. |
@@ -17,9 +17,17 @@ Migration 0018 adds the following endpoints. Use the existing version 2 envelope
 
 Internal endpoints are blocked by the web proxy. API services expose `/api/internal/metrics` to the private monitoring network. The sandbox worker and identity service each use independent bearer secrets for `/api/internal/exchange` and `/api/auth/federated`. Never publish the API port directly.
 
+## Branch and patient extensions
+
+* `GET /api/work?index=true&section=invoice&page=0` requests 50 rows with `more`, `states`, `revision` and selected labels. Optional `q`, `site` (branch UUID) and `status` apply on the server. Index mode excludes stock, slot and journal projections. Omit these filters for the 200-row reference pages.
+* `GET /api/desk` also accepts `visits`, `contacts`, `rounds`, `team`, `timebook`, `materials`, `stockLog`, `remittance`, `settlements`, `products` and `pairs`. The [workflow guide](DELIVERY_STATUS.md) lists the corresponding commands and role limits. Use the current item ID and version, a note and the action-specific fields. Financial posting commands still require branch currency.
+* `POST /api/animals/{id}/booking-access` accepts `family` with `branch` and `consent` or `revokeFamily` with `branch`. Return the household code once. A new grant replaces the old one for that owner and branch. `POST /api/owner-summary` with `code` returns household pets, upcoming times and recent owner balances or a published individual summary, according to the grant.
+* `POST /api/rooms` requires an authenticated assigned veterinarian and CSRF. `create` takes the video entry ID and SDP, returns a room ID and a five-minute code. `poll` and `close` take the room ID. `POST /api/owner-call` accepts `offer` with the code or `answer` with code and SDP. A reply consumes the code. Signalling is ephemeral and does not provide idempotent command replay. Use a new invitation after a failed handshake. Exclude codes and SDP from logging.
+* The private exchange worker can take `email` and `sms` jobs in addition to `whatsapp` and `payment`. Validation does not mark a clinic message delivered. The browser converts supported HL7 test files to the existing FHIR import contract.
+
 ## Hospital workflows
 
-Rebuild the API, worker and web client together through migration 0018. Use the version 2 envelope described below. Authenticated writes require the session CSRF token and a fresh UUID Idempotency-Key for each new command. Retry the same command with the original key.
+Rebuild the API, worker and web client together through migration 0024. Use the version 2 envelope described below. Authenticated writes require the session CSRF token and a fresh UUID Idempotency-Key for each new command. Retry the same command with the original key.
 
 | Endpoint | Request and response |
 | --- | --- |

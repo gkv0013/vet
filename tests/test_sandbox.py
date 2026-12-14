@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 from bridge.claims import identity, https
-from bridge.sandbox import API, CHECKOUT, checkout, process, whatsapp
+from bridge.sandbox import API, CHECKOUT, checkout, process, whatsapp, email_check, sms_check
 from scripts.archive import verify, digest
 
 ENV = dict(TEST_TENANT="demo", VET_BRIDGE_KEY="fixture", STRIPE_TEST_KEY="sk_test_fixture",
@@ -57,6 +57,33 @@ class SandboxTests(unittest.TestCase):
         self.assertEqual(result["action"], "accepted")
         with self.assertRaises(ValueError):
             whatsapp(JOB, dict(ENV, META_TEST_APPROVED="no"), self.fail)
+
+    def test_isolated_email_and_sms(self):
+        sid = "AC" + "a" * 32
+        job = dict(JOB, body="private", recipient="owner@private.example")
+        config = dict(ENV, SMS_TEST_ENABLED="yes", TWILIO_TEST_SID=sid, TWILIO_TEST_TOKEN="test",
+                      EMAIL_TEST_ENABLED="yes", SENDGRID_TEST_KEY="SG.example")
+        def provider(url, token, body, **options):
+            self.assertNotIn("private", str(body))
+            if options.get("validation"):
+                self.assertEqual(url, "https://api.sendgrid.com/v3/mail/send")
+                self.assertIs(body["mail_settings"]["sandbox_mode"]["enable"], True)
+                self.assertEqual(body["personalizations"][0]["to"][0]["email"], "owner@example.invalid")
+                return {"status":200}
+            self.assertEqual(options["basic_user"], sid)
+            self.assertEqual(body["From"], "+15005550006")
+            self.assertEqual(body["To"], "+12025550101")
+            return {"account_sid":sid, "sid":"SM"+"2"*32}
+        for adapter in [email_check, sms_check]:
+            self.assertEqual(adapter(job, config, provider)["action"], "accepted")
+            with self.assertRaises(ValueError):
+                adapter(dict(job,testOnly=False), config, provider)
+            with self.assertRaises(ValueError):
+                adapter(job, dict(config, SMS_TEST_ENABLED="",EMAIL_TEST_ENABLED=""), provider)
+        with self.assertRaises(ValueError):
+            email_check(job, config, lambda *args, **kw: {"status":202})
+        with self.assertRaises(ValueError):
+            sms_check(job, config, lambda *args, **kw: {"account_sid":"unrelated","sid":"SM"+"2"*32})
 
     def test_timeout_does_not_resend(self):
         events = []

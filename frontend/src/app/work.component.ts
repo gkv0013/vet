@@ -1,4 +1,6 @@
-import { sealDraft, readDraft, relatedNotes } from "./visit-drafts";
+import { ImagePreviewComponent } from "./image-preview.component";
+import { lotSymbol } from "./local-media";
+import { sealDraft, readDraft, relatedNotes, reviewPassages } from "./visit-drafts";
 import { ApiError, ApiIssuesDirective } from "./api-contract";
 import { PagedList, PagerComponent, completePages } from "./paging";
 import { Component, computed, inject, signal, DestroyRef } from "@angular/core";
@@ -207,12 +209,17 @@ const related: Record<string, string[]> = {
     RouterLink,
     LookupComponent,
     ModalComponent,
+    ImagePreviewComponent,
     IconComponent,
   ],
   templateUrl: "./work.component.html",
   styleUrl: "./work.component.css",
 })
 export class WorkComponent {
+  readonly barcode = computed(() => {
+    const row = this.selected();
+    return row?.kind === "lot" ? lotSymbol(row.label) : null;
+  });
   readonly api = inject(ApiService);
   readonly ws = inject(Practice);
   private route = inject(ActivatedRoute);
@@ -560,6 +567,29 @@ export class WorkComponent {
   readonly draftReview = signal<Awaited<ReturnType<typeof readDraft>> | null>(null);
   readonly matchesInNotes = relatedNotes;
   noteSearch = "";
+  private extractAbort?: AbortController;
+  readonly extracting = signal(false);
+  readonly extracts = signal<{source:string, hits:Awaited<ReturnType<typeof reviewPassages>>} | null>(null);
+  async extractNotes() {
+    this.extractAbort?.abort();
+    const controller = this.extractAbort = new AbortController();
+    const source = this.draftText();
+    this.extracting.set(true);
+    this.draftStatus.set("");
+    this.extracts.set(null);
+    const timer = setTimeout(()=>controller.abort(),20000);
+    try {
+      const hits = await reviewPassages(source, controller.signal);
+      if (controller === this.extractAbort && source === this.draftText())
+        this.extracts.set({source,hits});
+    } catch {
+      if (controller === this.extractAbort)
+        this.draftStatus.set("Local review unavailable or input too long. Use passage search on this device.");
+    } finally {
+      clearTimeout(timer);
+      if (controller === this.extractAbort) this.extracting.set(false);
+    }
+  }
   draftText() {
     return this.noteFields.map(([key]) => this.draft[key] || "").join("\n");
   }
@@ -643,6 +673,7 @@ export class WorkComponent {
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(this.filterTimer);
       this.lotRequest?.abort();
+      this.extractAbort?.abort();
       this.request++;
       this.controller?.abort();
     });
@@ -1022,6 +1053,10 @@ export class WorkComponent {
     this.editing.set(false);
     this.draftReview.set(null);
     this.noteSearch="";
+    this.extractAbort?.abort();
+    this.extractAbort = undefined;
+    this.extracts.set(null);
+    this.extracting.set(false);
     this.draftStatus.set("");
     this.references.set(null);
     this.selected.set(null);

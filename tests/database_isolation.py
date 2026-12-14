@@ -61,9 +61,9 @@ class DatabaseIsolationTests(unittest.TestCase):
     def test_02_all_clinical_tables_force_rls(self):
         value, _ = sql("""SELECT count(*) FROM pg_class WHERE relname IN
           ('owners','animals','admissions','care_tasks','lab_results','handovers',
-           'module_records','master_entries','audit_events','command_receipts','outbox','bank_matches')
+           'module_records','master_entries','audit_events','command_receipts','outbox','bank_matches','branch_actions','household_grants','room_invites')
           AND relrowsecurity AND relforcerowsecurity""")
-        self.assertEqual(value, '12')
+        self.assertEqual(value, '15')
 
     def test_03_no_tenant_context_returns_no_clinical_records(self):
         value, _ = sql('SELECT (SELECT count(*) FROM owners),(SELECT count(*) FROM admissions),(SELECT count(*) FROM audit_events)')

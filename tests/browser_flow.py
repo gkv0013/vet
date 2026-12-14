@@ -610,7 +610,18 @@ class BrowserJourneys(unittest.TestCase):
         picker.select_option('bank')
         command(desk,'Import statement')
         day = desk.locator('input[name=through]').input_value()
-        dialog.locator('[name=statement]').fill(f'date,reference,amount\n{day},{self.prefix}-statement,-7.15')
+        xml = f"""<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08">
+          <BkToCstmrStmt><Stmt><Acct><Id><Othr><Id>TEST1234</Id></Othr></Id></Acct>
+          <Ntry><Amt Ccy="INR">7.15</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts>
+          <BookgDt><Dt>{day}</Dt></BookgDt><AcctSvcrRef>{self.prefix}-statement</AcctSvcrRef>
+          </Ntry></Stmt></BkToCstmrStmt></Document>"""
+        def upload(content):
+            dialog.locator('input[type=file]').set_input_files(dict(name='sample.xml',mimeType='application/xml',buffer=content.encode()))
+        upload(xml.replace('INR','AED'))
+        expect(dialog).to_contain_text("Choose a camt.")
+        expect(dialog.locator('[name=statement]')).to_have_value("")
+        upload(xml)
+        expect(dialog.locator('[name=statement]')).to_have_value(f'{day},AC-1234/{self.prefix}-statement,-7.15')
         save('Import statement')
         row = desk.locator('article').filter(has_text=self.prefix+'-statement')
         command(row,'Match postings')
@@ -628,6 +639,14 @@ class BrowserJourneys(unittest.TestCase):
         with p.expect_download() as exported:
             command(desk,'Export CSV')
         self.assertIn('Bank fees',exported.value.path().read_text(encoding='utf-8-sig'))
+        desk.locator('details summary').filter(has_text='Export in another currency').click()
+        desk.locator('[name=targetCurrency]').select_option('GBP')
+        desk.locator('[name=rate]').fill('0.01')
+        with p.expect_download() as report:
+            command(desk,'Export CSV · GBP')
+        data = report.value.path().read_text(encoding='utf-8-sig')
+        self.assertIn('report_currency,manual_rate',data)
+        self.assertIn('"GBP",0.01',data)
         self.assert_clean()
 
     def test_20_video_room_with_synthetic_media(self):

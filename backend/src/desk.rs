@@ -425,7 +425,7 @@ pub async fn broker(
             fields(&body, &["tenant", "action", "kind"])?;
             domain::one_of(
                 &str_field(&body, "kind", true, 16)?,
-                &["payment", "whatsapp"],
+                &["payment", "whatsapp", "email", "sms"],
                 "kind",
             )?;
         }

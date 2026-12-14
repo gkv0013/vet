@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { ledgerCsv, signedTotal, statementLines } from "./accounting";
+import { converted, ledgerCsv, signedTotal, statementLines } from "./accounting";
 describe("Accounting interchange", () => {
+  it("exports reporting values with exact rates and symmetric rounding", () => {
+    expect(converted("7.15","0.01")).toBe("0.07");
+    expect(converted("-1.005","1")).toBe("-1.01");
+    expect(converted("4503599627370496.25","100")).toBe("450359962737049625.00");
+    for (const rate of ["0","-1","1e2","0.000000009"]) expect(()=> converted("10",rate)).toThrow();
+    const csv = ledgerCsv([{amount:"123.40",debit:"Bank"}], "INR", "clinic",{currency:"GBP",rate:"0.02"});
+    expect(csv).toContain("123.40");
+    expect(csv).toContain('"GBP",0.02,,,,2.47');
+  });
   it("totals signed amounts without floating point rounding", () => {
     expect(signedTotal(["999999999999.019", "-0.009", "0.99"])).toBe(
       "1000000000000.000",

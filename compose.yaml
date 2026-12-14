@@ -157,6 +157,11 @@ services:
       META_TEST_PHONE_ID: ${META_TEST_PHONE_ID:-}
       META_TEST_TOKEN: ${META_TEST_TOKEN:-}
       META_TEST_TO: ${META_TEST_TO:-}
+      SMS_TEST_ENABLED: ${SMS_TEST_ENABLED:-}
+      TWILIO_TEST_SID: ${TWILIO_TEST_SID:-}
+      TWILIO_TEST_TOKEN: ${TWILIO_TEST_TOKEN:-}
+      EMAIL_TEST_ENABLED: ${EMAIL_TEST_ENABLED:-}
+      SENDGRID_TEST_KEY: ${SENDGRID_TEST_KEY:-}
     read_only: true
     cap_drop: ["ALL"]
     security_opt: ["no-new-privileges:true"]

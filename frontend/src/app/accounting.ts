@@ -65,7 +65,23 @@ export function statementLines(input: string) {
   });
 }
 
-export function ledgerCsv(rows: object[], currency: string, branch: string) {
+export const reportCurrencies = ["INR","AED","SAR","GBP"];
+export type Conversion = { currency: string; rate: string };
+
+export function converted(amount: string, rate: string) {
+  if (!/^\d{1,8}(\.\d{1,8})?$/.test(rate) || !/[1-9]/.test(rate))
+    throw Error("Use a positive exchange rate with up to eight decimal places.");
+  if (!/^-?\d+(\.\d+)?$/.test(amount)) throw Error("Expected a decimal amount.");
+  const digits = (n: string) => (n.split(".")[1] || "").length;
+  const divisor = 10n ** BigInt(digits(amount) + digits(rate));
+  const raw = BigInt(amount.replace(/[-.]/g, "")) * BigInt(rate.replace(".", "")) * 100n;
+  const rounded = (raw + divisor / 2n) / divisor;
+  return (amount.startsWith("-") && rounded ? "-" : "") + rounded / 100n + "." + String(rounded % 100n).padStart(2,"0");
+}
+
+export function ledgerCsv(rows: object[], currency: string, branch: string, fx?: Conversion) {
+  if (fx && (!reportCurrencies.includes(fx.currency) || fx.currency === currency))
+    throw Error("Select a different reporting currency.");
   const fields = [
     "id",
     "at",
@@ -89,7 +105,7 @@ export function ledgerCsv(rows: object[], currency: string, branch: string) {
     return '"' + prefix + text.replace(/"/g, '""') + '"';
   };
   return [
-    ["branch", "currency", ...fields].join(","),
+    ["branch", "currency", ...fields, ...(fx ? ["report_currency", "manual_rate", "report_opening", "report_debit", "report_credit", "report_amount"] : [])].join(","),
     ...rows.map((row) => {
       const data = row as Record<string, unknown>;
       return [
@@ -101,6 +117,11 @@ export function ledgerCsv(rows: object[], currency: string, branch: string) {
             ["opening", "debit", "credit", "amount"].includes(key),
           ),
         ),
+        ...(fx ? [encode(fx.currency), encode(fx.rate,true),
+          ...["opening","debit","credit","amount"].map(key => {
+            const n = String(data[key] ?? "");
+            return /^-?\d+(\.\d+)?$/.test(n) ? converted(n, fx.rate) : "";
+          })] : []),
       ].join(",");
     }),
   ].join("\r\n");

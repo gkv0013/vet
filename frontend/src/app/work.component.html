@@ -546,6 +546,16 @@
                 <p>{{ hit.sentence }}</p>
               } @empty { <p>No matching passages</p> }
             }
+            <p>Optional on-device AI uses an already available browser model to select English passages. Review the full draft for omissions. No suggested text is saved.</p>
+            <button type="button" class="button" [disabled]="extracting() || !draftText().trim() || draftText().length > 6000"
+              (click)="extractNotes()">{{ extracting() ? "Selecting passages…" : "Suggest passages for review" }}</button>
+            @if (extracts(); as picks) {
+              @if (picks.source === draftText()) {
+                @for (quote of picks.hits; track quote.number) {
+                  <p>Source {{ quote.number }} · {{ quote.text }}</p>
+                }
+              }
+            }
             <label>Draft passphrase · at least 12 characters
               <input type="password" #passphrase maxlength="128" autocomplete="new-password" />
             </label>
@@ -804,6 +814,19 @@
             {{ r.ends ? " – " + stamp(r.ends) : "" }}</small
           >
         </div>
+        @if (r.kind === "imaging") {
+          @for (key of [r.id]; track key) { <vet-image-preview /> }
+        }
+        @if (barcode(); as code) {
+          <figure class="lot-label" dir="ltr">
+            <svg [attr.viewBox]="'0 0 ' + code.width + ' 42'" role="img" aria-label="Code 39 batch barcode">
+              @for (bar of code.bars; track bar.x) {
+                <rect [attr.x]="bar.x" y="1" [attr.width]="bar.width" height="40" fill="black"/>
+              }
+            </svg>
+            <figcaption>{{ r.label }} · {{ r.detail["through"] }} · {{ r.state }}</figcaption>
+          </figure>
+        }
         @if (r.kind === "invoice") {
           <div class="scroll">
             <table>

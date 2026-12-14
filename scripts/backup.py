@@ -11,7 +11,7 @@ directory = root / 'backups'
 directory.mkdir(mode=0o700, exist_ok=True)
 destination = directory / ('veterinary_' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '.dump')
 command = ['docker', 'compose', 'exec', '-T', 'database', 'sh', '-c',
-           'exec pg_dump --format=custom --username="$POSTGRES_USER" "$POSTGRES_DB"']
+           'exec pg_dump --exclude-table-data=public.room_invites --format=custom --username="$POSTGRES_USER" "$POSTGRES_DB"']
 try:
     with destination.open('xb') as output:
         destination.chmod(0o600)

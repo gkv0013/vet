@@ -1,7 +1,10 @@
+import { reportFromLab } from "./lab-file";
+import { readStatementXml } from "./statement-xml";
 import { Component, DestroyRef, inject, signal, computed } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
+  reportCurrencies,
   financeViews,
   ledgerCsv,
   signedTotal,
@@ -354,6 +357,31 @@ export class DeskComponent {
       n.startsWith("-") ? n.slice(1) : "-" + n,
     ]);
   }
+  readonly currencies = reportCurrencies;
+  targetCurrency = "";
+  rate = "";
+  async loadReport(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    if (!file) return;
+    const request = ++this.fileRequest;
+    input.value = "";
+    this.issue.set("");
+    this.form.resource = "";
+    try {
+      if (file.size > 60000) throw Error("Choose a file up to 60 KB.");
+      const data = await file.text();
+      if (request !== this.fileRequest || this.action() !== "import") return;
+      const doc = data.startsWith("MSH|") && this.selected.kind === "diagnostic"
+        ? reportFromLab(data) : JSON.parse(data);
+      const json = JSON.stringify(doc,null,2);
+      if (json.length > 60000 || !doc || typeof doc !== "object")
+        throw Error("Choose a review document under 60,000 characters.");
+      this.form.resource = json;
+    } catch {
+      if (request === this.fileRequest)
+        this.issue.set(this.t("Check the FHIR JSON or test-mode HL7 v2.5.1 ORU file. Only final results are accepted.", "تحقق من ملف البيانات والنتائج النهائية."));
+    }
+  }
   async readStatement(event: Event) {
     const input = event.target as HTMLInputElement;
     const request = ++this.fileRequest;
@@ -365,14 +393,15 @@ export class DeskComponent {
       if (file.size > 64000)
         throw new Error(
           this.t(
-            "Choose a CSV under 64 KB.",
+            "Choose a CSV or XML file under 64 KB.",
             "اختر ملفاً أصغر من 64 كيلوبايت.",
           ),
         );
       const data = await file.text();
       if (request !== this.fileRequest) return;
-      statementLines(data);
-      this.statement.set(data);
+      const csv = data.trimStart().startsWith("<") ? readStatementXml(data, this.page()?.currency ?? "") : data;
+      statementLines(csv);
+      this.statement.set(csv);
     } catch (e) {
       this.issue.set(message(e));
     }
@@ -387,6 +416,7 @@ export class DeskComponent {
     )
       return;
     const section = this.section();
+    const fx = this.targetCurrency ? {currency: this.targetCurrency, rate: this.rate.trim()} : undefined;
     const query = new URLSearchParams({
       branch: this.branch,
       section,
@@ -425,11 +455,11 @@ export class DeskComponent {
       }
       const link = document.createElement("a");
       link.href = URL.createObjectURL(
-        new Blob(["\uFEFF", ledgerCsv(rows, current.currency!, this.branch)], {
+        new Blob(["\uFEFF", ledgerCsv(rows, current.currency!, this.branch, fx)], {
           type: "text/csv;charset=utf-8",
         }),
       );
-      link.download = section + "-" + current.through + ".csv";
+      link.download = section + "-" + current.through + (fx ? "-" + fx.currency : "") + ".csv";
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 5000);
     } catch (e) {
@@ -535,6 +565,7 @@ export class DeskComponent {
     void this.load();
   }
   async load(index = 0) {
+    this.targetCurrency = this.rate = "";
     this.request?.abort();
     const req = (this.request = new AbortController());
     this.loading.set(true);

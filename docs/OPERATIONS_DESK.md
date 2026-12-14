@@ -11,11 +11,15 @@ This evaluation uses fictional records. Default Compose starts no provider worke
 
 ## Staff and security
 
-Administrators use **Staff access** to create non-admin identities, end other users' sessions, disable accounts or reissue unused invitations. Share the one-time code privately within 24 hours. Use **Activate staff invitation** on the sign-in page. Keep assigned roles and emails unique to each person. For branch restriction choose billing or inventory and the relevant branch. A scoped account can use its permitted desk sections and self-service security only. Other roles remain clinic-wide.
+Administrators use **Staff access** to create non-admin identities, end other users' sessions, disable accounts or reissue unused invitations. Share the one-time code privately within 24 hours. Use **Activate staff invitation** on the sign-in page. Keep assigned roles and emails unique to each person. For branch restriction choose a non-admin role and the relevant branch. A scoped account can use its permitted desk sections and self-service security only. Unrestricted accounts retain their normal clinic permissions.
 
-Use **My security** with a compatible authenticator supporting SHA256, six digits and a 30-second step. Enter the setup key manually, confirm within ten minutes and use a fresh code on the next login. Enrolment revokes other sessions. Do not enable this on the only administrator without a recovery plan. Lost-device recovery and independently verified professional credentials require site procedures.
+Use **My security** with a compatible authenticator supporting SHA256, six digits and a 30-second step. Enter the setup key manually, confirm within ten minutes and use a fresh code on the next login. Enrolment revokes other sessions. Do not enable this on the only administrator without a recovery plan. Save the eight recovery codes privately when displayed. After losing a device, use one unused code with the account password to sign in and another to start authenticator replacement. Existing codes are replaced when the new authenticator is confirmed. If no factor remains, use the site’s verified account recovery procedure.
 
 The optional `identity` profile serves one configured issuer and clinic per deployment. Configure HTTPS, COOKIE_SECURE=true, PUBLIC_ORIGIN, OIDC_ISSUER, OIDC_TENANT, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OIDC_STATE_KEY and VET_SSO_KEY. Use distinct random keys of at least 32 bytes. Register the exact public callback path `/connect/callback`. Run `docker compose --profile identity up --build -d`. Provision an OIDC subject and matching email under **Staff access**. The broker expects a signed ID token with verified email and MFA evidence in amr. Sign-in rejects unmapped identities and keeps provider tokens out of application URLs. Verify discovery, claims, revocation and failure handling with the chosen identity provider before rollout.
+
+## Additional desk sections
+
+See [the workflow guide](DELIVERY_STATUS.md) for clinical, stock, payroll, finance and owner access examples and release limits.
 
 ## Finance and inventory
 
@@ -55,6 +59,8 @@ For a reviewed invoice, **UBL review XML** generates a generic unsigned UBL 2.1 
 
 Enable the optional `sandbox` profile only in a dedicated test deployment. Use TEST_TENANT and VET_BRIDGE_KEY and then configure at least one test provider. Run `docker compose --profile sandbox up --build -d` after configuration. Disable with `docker compose --profile sandbox stop sandbox`. Use private environment configuration and never commit actual credentials.
 
+* Email tests require EMAIL_TEST_ENABLED=yes and SENDGRID_TEST_KEY. The [SendGrid sandbox](https://www.twilio.com/docs/sendgrid/for-developers/sending-email/sandbox-mode) validates a fixed email with fictional .invalid addresses. Only HTTP 200 counts as sandbox validation.
+* SMS tests require SMS_TEST_ENABLED=yes, TWILIO_TEST_SID and TWILIO_TEST_TOKEN from [Twilio test credentials](https://www.twilio.com/docs/messaging/tutorials/automate-testing). Never use live credentials. The adapter uses a test sender and a fixed fictional destination. Both channels use constant content, ignore owner contacts and keep the source message queued. Never treat a successful validation as delivery.
 * Stripe requires STRIPE_TEST_KEY beginning with sk_test_ and a fixed HTTPS TEST_RETURN_URL. The adapter posts only an opaque job reference, amount, currency and generic label. It polls the same test session, checks the amount, currency, reference and test flag, and never posts a receipt.
 * WhatsApp requires a Meta test phone ID in META_TEST_PHONE_ID, its test token in META_TEST_TOKEN, a supported version in META_VERSION and one approved test recipient in META_TEST_TO using digits only. Set META_TEST_APPROVED=yes only after confirming permission to send the hello_world template. No source message text, clinical data or patient number is sent. Provider acceptance leaves the clinic message undelivered.
 

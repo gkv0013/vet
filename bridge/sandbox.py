@@ -1,4 +1,5 @@
 """Optional test adapter. No clinic, patient, phone or card details from source records."""
+import base64
 import json
 import os
 import re
@@ -16,15 +17,20 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def send(url, token, payload=None, form=False, key=None):
+def send(url, token, payload=None, form=False, key=None, basic_user=None, validation=False):
     data = None
     headers = {"Authorization": "Bearer " + token, "Accept": "application/json"}
+    if basic_user:
+        auth = base64.b64encode(f"{basic_user}:{token}".encode()).decode()
+        headers["Authorization"] = "Basic " + auth
     if key:
         headers["Idempotency-Key"] = key
     if payload is not None:
         headers["Content-Type"] = "application/x-www-form-urlencoded" if form else "application/json"
         data = (urlencode(payload) if form else json.dumps(payload)).encode()
     with build_opener(ProxyHandler({}), NoRedirect()).open(Request(url, data, headers), timeout=10) as res:
+        if validation:
+            return {"status": res.status}
         return json.loads(res.read(512000))
 
 
@@ -78,6 +84,36 @@ def whatsapp(job, env, request=send):
     return {"action": "accepted", "reference": ref}
 
 
+def email_check(job, env, request=send):
+    key = env["SENDGRID_TEST_KEY"]
+    if env.get("EMAIL_TEST_ENABLED") != "yes" or not key.startswith("SG.") or job["testOnly"] is not True:
+        raise ValueError("Require test email configuration")
+    result = request("https://api.sendgrid.com/v3/mail/send", key, {
+        "mail_settings": {"sandbox_mode": {"enable": True}},
+        "personalizations": [{"to": [{"email": "owner@example.invalid"}]}],
+        "from": {"email": "clinic@example.invalid"},
+        "subject": "Fictional test",
+        "content": [{"type": "text/plain", "value": "Test message only"}],
+    }, validation=True)
+    if result["status"] != 200:
+        raise ValueError("Email not validated in sandbox")
+    return {"action": "accepted", "reference": "sandbox." + job["id"]}
+
+
+def sms_check(job, env, request=send):
+    sid, token = env["TWILIO_TEST_SID"], env["TWILIO_TEST_TOKEN"]
+    if (env.get("SMS_TEST_ENABLED") != "yes" or job["testOnly"] is not True
+            or not re.fullmatch(r"AC[0-9A-Fa-f]{32}", sid) or not token):
+        raise ValueError("Require test SMS configuration")
+    # Test-only sender and fictional destination. No source data or configurable recipients.
+    result = request(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json", token,
+                     {"From": "+15005550006", "To": "+12025550101", "Body": "Test message only"},
+                     form=True, basic_user=sid)
+    if result["account_sid"] != sid or not re.fullmatch(r"SM[0-9A-Fa-f]{32}", result["sid"]) or result.get("error_code"):
+        raise ValueError("SMS test response mismatch")
+    return {"action": "accepted", "reference": result["sid"]}
+
+
 def process(kind, env, request=send):
     def exchange(**body):
         return request(API, env["VET_BRIDGE_KEY"], dict(body, tenant=env["TEST_TENANT"]))
@@ -85,7 +121,7 @@ def process(kind, env, request=send):
     if not job.get("lease"):
         return
     try:
-        result = {"payment": checkout, "whatsapp": whatsapp}[kind](job, env, request)
+        result = {"payment": checkout, "whatsapp": whatsapp, "email": email_check, "sms": sms_check}[kind](job, env, request)
     except HTTPError as e:
         result = {"action": "failed" if e.code in (400, 401, 403, 404, 422) else "uncertain"}
     except (LookupError, ValueError, TypeError, OSError):
@@ -100,6 +136,10 @@ if __name__ == "__main__":
         enabled.append("payment")
     if config.get("META_TEST_APPROVED") == "yes" and config.get("META_TEST_TOKEN"):
         enabled.append("whatsapp")
+    if config.get("SMS_TEST_ENABLED") == "yes" and config.get("TWILIO_TEST_SID") and config.get("TWILIO_TEST_TOKEN"):
+        enabled.append("sms")
+    if config.get("EMAIL_TEST_ENABLED") == "yes" and config.get("SENDGRID_TEST_KEY"):
+        enabled.append("email")
     if not enabled or len(config.get("VET_BRIDGE_KEY", "")) < 32 or not config.get("TEST_TENANT"):
         raise SystemExit("Sandbox inactive. Check bridge configuration.")
     while True:

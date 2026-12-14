@@ -82,6 +82,24 @@ BEGIN
  ASSERT v->>'kind'='whatsapp' AND NOT v?'patient' AND NOT v?'body';
  PERFORM desk_broker(t,v||'{"action":"accepted","reference":"wamid.example"}');
  ASSERT EXISTS(SELECT FROM clinic_entries WHERE id=x AND state='queued');
+ FOREACH q IN ARRAY ARRAY['SMS','Email'] LOOP
+   x:=pg_temp.add_item('message',jsonb_build_object('branch',t,'patient',pet,'start',now()+interval '1 hour','method',q,
+      'authority','Demo only','name','Test channel','body','Confidential'));
+   ASSERT EXISTS (SELECT FROM desk_rows(t,t,a,'sources',d-2,d+2,'test channel',0,10) rec WHERE rec->>'id'=x::text);
+   PERFORM desk_exchange(t,t,a,jsonb_build_object('action','queue','id',x,'version',1));
+   ASSERT desk_broker(t,jsonb_build_object('action','take','kind',lower(q)))='{}'::jsonb;
+   UPDATE exchange_jobs SET available_at=now() WHERE source_id=x;
+   v:=desk_broker(t,jsonb_build_object('action','take','kind',lower(q)));
+   ASSERT v->>'kind'=lower(q) AND NOT v?'patient' AND NOT v?'body';
+   BEGIN
+     PERFORM desk_broker(t,v||'{"action":"accepted","reference":"invalid"}');
+     RAISE EXCEPTION 'Unexpected acknowledgement accepted';
+   EXCEPTION WHEN SQLSTATE 'P4000' THEN NULL; END;
+   PERFORM desk_broker(t,v||jsonb_build_object('action','accepted','reference',CASE WHEN q='SMS'
+      THEN 'SM'||repeat('1',32) ELSE 'sandbox.'||(v->>'id') END));
+   ASSERT EXISTS(SELECT FROM exchange_jobs WHERE source_id=x AND state='completed' AND result->>'status'='sandbox_validated');
+   ASSERT EXISTS(SELECT FROM clinic_entries WHERE id=x AND state='queued');
+ END LOOP;
  x:=pg_temp.add_item('branch','{"name":"Dubai test","country":"AE","currency":"AED","language":"Bilingual"}');
  FOR e IN SELECT * FROM clinic_entries WHERE kind='branch' AND currency IN ('GBP','AED','SAR') LOOP
     q:=CASE e.currency WHEN 'SAR' THEN '300000000000003' WHEN 'AED' THEN '100000000000003' ELSE 'GB123456789' END;

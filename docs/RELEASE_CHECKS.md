@@ -4,7 +4,7 @@
 
 The verification workflow runs the locked Rust build, formatting, Clippy, Rust tests, Angular tests and production build. It creates an isolated Docker stack and exercises its HTTP API, both supported API response formats, tenant boundaries, roles and Chromium journeys. The Compose API runner on GitHub also runs a mandatory restricted-role check through the database container, without exposing PostgreSQL on the host.
 
-The SQL suite applies all migrations in a disposable transaction, exercises signed revisions and traverses 505 active and 505 discharged stays with outstanding work. Additional checks cover connected visits, role-filtered workspaces and posting rules. The recovery drill creates a separate temporary database, restores a fresh archive, compares counts for clinical versions, owners, registers, audit history and policies, then restarts the API and worker. The runner removes only its randomly named test database. Tests use fictional data.
+The SQL suite applies all migrations in a disposable transaction, exercises signed revisions and traverses 505 active and 505 discharged stays with outstanding work. Additional checks cover connected visits, role-filtered workspaces and posting rules. The recovery drill creates a separate temporary database, restores a fresh archive, compares counts for clinical versions, owners, registers, audit history, branch actions, household grants and policies, checks that video handshakes were excluded, then restarts the API and worker. The runner removes only its randomly named test database. Tests use fictional data.
 
 ## Operating limits and alerts
 
@@ -24,7 +24,11 @@ For recovery, verify the checksum before restoring. Prepare an empty isolated Po
 
 Run `python -m unittest discover -s tests -p test_sandbox.py` without credentials. The disposable workflow also checks the optional images, Prometheus rules, isolated encrypted archive restore and the branch desk in Chromium. The synthetic database cases include four registration profiles, ledger balance, a reviewed UBL export, duplicate and stale exchanges, the unsigned diagnostic review and claim submission.
 
-The 15-second desk sample reads six projections at up to 40 requests per second. It captures p95, p99, database deadlock delta, process memory and a query plan. Repeat with `python scripts/run_api_tests.py --desk-load-seconds 1800` on the default disposable local demo only. This command writes test fixtures. Compare several runs at representative data volumes. A short run cannot establish capacity or the absence of memory leaks.
+The 60-second push workflow desk sample reads six projections at up to 40 requests per second. It captures p95, p99, database deadlock delta, process memory and a query plan. For a longer test, select Run workflow with the soak option or repeat with `python scripts/run_api_tests.py --desk-load-seconds 1800` on the default disposable local demo only. This command writes test fixtures. Compare several runs at representative data volumes. A short run cannot establish capacity or the absence of memory leaks.
+
+## Alert and archive checks
+
+With the backup and monitoring profiles active, run `python scripts/operations_watch.py --once`. Verify RESTIC_REPOSITORY and RESTIC_PASSWORD_FILE point to the intended test repository and protected key. Configure VET_ALERT_WEBHOOK only for an approved HTTPS receiver. The watcher reports alert names and transitions. Keep the webhook out of logs. Run without --once under a supervisor for polling. Verify failure and resolution delivery in staging. Test a remote restore independently.
 
 ## Before clinical deployment
 

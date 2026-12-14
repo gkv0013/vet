@@ -32,7 +32,7 @@ DO $$ BEGIN
  ASSERT (SELECT count(*) FROM pg_class WHERE relnamespace='public'::regnamespace AND relrowsecurity
  AND relforcerowsecurity AND relname IN ('owners','animals','admissions','care_tasks','lab_results',
  'handovers','module_records','audit_events','command_receipts','outbox','master_entries','clinic_entries',
- 'clinic_journal','clinic_history','clinical_revisions','ward_observations','booking_access','desk_records','exchange_jobs'))=19;
+ 'clinic_journal','clinic_history','clinical_revisions','ward_observations','booking_access','desk_records','exchange_jobs','bank_matches','branch_actions','household_grants','room_invites'))=23;
  ASSERT NOT EXISTS (SELECT FROM owners);
  PERFORM set_config('app.tenant_id','{tenant}',true);
  ASSERT (SELECT array_agg(id) FROM owners WHERE id IN ('{ours}','{theirs}'))=ARRAY['{ours}'::uuid];
@@ -89,7 +89,7 @@ def encrypted_drill():
         key.chmod(0o600)
         env = dict(os.environ, RESTIC_REPOSITORY=str(work / "repository"), RESTIC_PASSWORD_FILE=str(key))
         archive = work / "sample.dump"
-        archive.write_bytes(database('pg_dump -Fc --no-password -U "$POSTGRES_USER" "$POSTGRES_DB"'))
+        archive.write_bytes(database('pg_dump --exclude-table-data=public.room_invites -Fc --no-password -U "$POSTGRES_USER" "$POSTGRES_DB"'))
         archive.with_suffix(".dump.sha256").write_text(hashlib.sha256(archive.read_bytes()).hexdigest())
         subprocess.run(["restic", "init"], check=True, env=env)
         subprocess.run([sys.executable, str(ROOT / "scripts/archive.py"), str(archive)], check=True, env=env)
@@ -111,10 +111,11 @@ export BACKUP_DIR="$d" PGUSER="$POSTGRES_USER" PGDATABASE="$POSTGRES_DB"
 sh -s -- --once
 pg_restore -U "$POSTGRES_USER" -1 -e -d "$1" "$d"/*.dump''', destination,
                  data=(ROOT / "infra/backup.sh").read_bytes())
-        check = b"SELECT (SELECT count(*) FROM audit_events),(SELECT count(*) FROM ward_observations),(SELECT count(*) FROM desk_records),(SELECT count(*) FROM clinic_journal),(SELECT count(*) FROM bank_matches),(SELECT count(*) FROM exchange_jobs),(SELECT count(*) FROM clinical_revisions),(SELECT count(*) FROM owners),(SELECT count(*) FROM module_records),(SELECT count(*) FROM pg_policies WHERE schemaname='public');"
+        check = b"SELECT (SELECT count(*) FROM audit_events),(SELECT count(*) FROM ward_observations),(SELECT count(*) FROM desk_records),(SELECT count(*) FROM clinic_journal),(SELECT count(*) FROM bank_matches),(SELECT count(*) FROM branch_actions),(SELECT count(*) FROM household_grants),(SELECT count(*) FROM exchange_jobs),(SELECT count(*) FROM clinical_revisions),(SELECT count(*) FROM owners),(SELECT count(*) FROM module_records),(SELECT count(*) FROM pg_policies WHERE schemaname='public');"
         counts = 'psql -X -At -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" "${1:-$POSTGRES_DB}"'
         original = database(counts, data=check)
         assert original and original == database(counts, destination, data=check), "Restore mismatch"
+        assert database(counts, destination, data=b"SELECT count(*) FROM room_invites;").strip() == b"0", "Restored expired video signalling data"
         print(f"Fresh database restore verified in {time.monotonic()-start:.2f}s", flush=True)
         compose("restart", "worker", "api")
         wait_ready("worker and API restart")
