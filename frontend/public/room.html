@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Video visit · Veterinary Workspace</title>
+<style>
+*{box-sizing:border-box}body{font:1rem/1.5 system-ui;margin:0;color:#14383b;background:#eff6f6}main{width:min(960px,94%);margin:3vh auto}
+section{padding:clamp(1rem,3vw,2rem);background:white;border:1px solid #ccdddd;border-radius:1.25rem}header{color:#167065;font-weight:700}
+h1{letter-spacing:-.035em;line-height:1.1;margin:1rem 0;font-size:clamp(1.75rem,5vw,2.6rem)}
+.frame{position:relative;background:#14383b;border-radius:1rem;margin:1.25rem 0;overflow:hidden}
+video{display:block;width:100%;height:min(52vh,480px);object-fit:contain}
+#self{position:absolute;inset:auto .7rem .7rem auto;width:26%;height:auto;max-height:36%;border-radius:.7rem;background:#235257}
+input{font:inherit;display:block;padding:.75rem;border:1px solid #809da0;border-radius:.6rem;width:100%;margin:.5rem 0}
+button{border:0;border-radius:.6rem;font:inherit;font-weight:600;cursor:pointer;background:#116c62;color:white;padding:.8rem 1.2rem;margin:.6rem .35rem 0 0}
+button:disabled{opacity:.55}#end{background:#a22d38}#status{font-weight:600}a{color:#116c62}
+:focus-visible{outline:3px solid #c87319;outline-offset:3px}
+</style></head>
+<body><main><section>
+<header>Veterinary Workspace</header>
+<h1>Video consultation</h1>
+<p>For testing on a trusted network. Verify the other participant privately first. Starting shares your camera, microphone and network address with the other participant. No recording is provided.</p>
+<label id="ticket">Private invitation code<input id="code" maxlength="101" autocomplete="off" spellcheck="false"></label>
+<button type="button" id="start">Join video visit</button>
+<p id="status" role="status">Camera and microphone are off.</p>
+<div class="frame" hidden id="screen"><video id="remote" autoplay playsinline aria-label="Participant"></video>
+<video id="self" autoplay playsinline muted aria-label="My video"></video></div>
+<div hidden id="controls"><button id="mic" type="button">Mute</button><button id="camera" type="button">Stop camera</button><button id="end" type="button">Leave visit</button></div>
+<p><a href="/">Return to workspace</a></p>
+</section></main><script src="/room.js"></script></body></html>

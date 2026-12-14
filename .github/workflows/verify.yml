@@ -2,6 +2,12 @@ name: Verify veterinary workspace
 on:
   push:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      soak:
+        description: Run a 30 minute desk workload against disposable data
+        type: boolean
+        default: false
 
 jobs:
   rust:
@@ -44,13 +50,16 @@ jobs:
       - name: Check adapter contracts and profiles
         run: |
           python -m unittest discover -s tests -p test_sandbox.py
+          python -m unittest discover -s tests -p test_watch.py
           docker compose --profile '*' config --quiet
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends restic
       - name: Build and start isolated stack
         run: docker compose up --build -d
       - name: Exercise real API
-        run: python scripts/run_api_tests.py --wait 180 --desk-load-seconds 15
+        env:
+          DURATION: ${{ inputs.soak && '1800' || '60' }}
+        run: python scripts/run_api_tests.py --wait 180 --desk-load-seconds "$DURATION"
       - name: Verify optional containers without provider connections
         run: |
           docker compose --profile identity --profile sandbox build identity sandbox

@@ -41,7 +41,8 @@ class BrowserJourneys(unittest.TestCase):
         if not PASSWORD:
             raise RuntimeError('Supply DEMO_PASSWORD privately before browser testing.')
         cls.playwright = sync_playwright().start()
-        options = {'headless': True}
+        options = {'headless': True, 'args': ['--use-fake-device-for-media-stream',
+            '--use-fake-ui-for-media-stream']}
         if browser_path():
             options['executable_path'] = browser_path()
         cls.browser = cls.playwright.chromium.launch(**options)
@@ -627,6 +628,55 @@ class BrowserJourneys(unittest.TestCase):
         with p.expect_download() as exported:
             command(desk,'Export CSV')
         self.assertIn('Bank fees',exported.value.path().read_text(encoding='utf-8-sig'))
+        self.assert_clean()
+
+    def test_20_video_room_with_synthetic_media(self):
+        self.login()
+        self.page.set_viewport_size(dict(width=390,height=844))
+        session=self.api("GET","/auth/me")
+        pet=self.fixture()["animalId"]
+        start=(datetime.now(ZoneInfo("UTC"))+timedelta(days=85)).replace(second=0,microsecond=0)
+        video=self.api("POST","/work/video",{"fields":dict(
+            patient=pet,branch=session["tenant"]["id"],provider=session["user"]["id"],
+            name="Fictional call",start=start.isoformat(),end=(start+timedelta(minutes=15)).isoformat())})
+        p=self.page
+        p.goto(BASE+"/room.html#"+video["id"])
+        p.locator("#start").click()
+        expect(p.locator("#code")).to_be_visible(timeout=20000)
+        code=p.locator("#code").input_value()
+        self.assertEqual(len(code),101)
+        guest=self.browser.new_context(viewport=dict(width=320,height=640))
+        try:
+            owner=guest.new_page()
+            owner.goto(BASE+"/room.html")
+            owner.locator("#code").fill(code)
+            owner.locator("#start").click()
+            for page in [p,owner]:
+                expect(page.locator("#status")).to_have_text("Connected",timeout=35000)
+                self.assertTrue(page.locator("#remote").evaluate("v=>v.srcObject.getVideoTracks().length===1"))
+                page.locator("#mic").click()
+                expect(page.locator("#mic")).to_have_text("Unmute")
+            replay=owner.request.post(BASE+"/api/owner-call",data={"action":"offer","code":code})
+            self.assertEqual(replay.status,404)
+            p.locator("#end").click()
+            self.assertTrue(p.locator("#self").evaluate("v=>!v.srcObject"))
+        finally:
+            guest.close()
+        self.assert_clean()
+
+    def test_21_attendance(self):
+        self.login()
+        p=self.page
+        p.goto(BASE+"/desk?view=team")
+        desk=p.locator("vet-desk")
+        for label in ["Clock in","Clock out"]:
+            desk.get_by_role("button",name=label,exact=True).click()
+            dialog=p.get_by_role("dialog")
+            dialog.locator("[name=note]").fill(self.prefix+" shift")
+            dialog.locator("[type=submit]").click()
+            expect(dialog).not_to_be_visible()
+            expect(desk.locator(".list")).to_contain_text(self.prefix+" shift")
+            p.goto(BASE+"/desk?view=team")
         self.assert_clean()
 
     def test_19_screen_matrix(self):

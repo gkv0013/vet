@@ -3,17 +3,17 @@
     routerLink="/today"
     [class.active]="nav.selected().page?.id === 'schedule'"
     (click)="follow()"
-    ><v-icon name="today" />Today</a
+    ><v-icon name="today" />{{ nav.label("Today") }}</a
   >
   <a routerLink="/modules" [class.active]="nav.directory()" (click)="follow()"
-    ><v-icon name="grid" />All modules</a
+    ><v-icon name="grid" />{{ nav.label("All modules") }}</a
   >
   <div class="module-filter">
     <v-icon name="search" />
     <input
       #moduleFilter
       type="search"
-      placeholder="Find a page"
+      [placeholder]="nav.rtl() ? 'البحث عن صفحة' : 'Find a page'"
       aria-label="Filter navigation"
       autocomplete="off"
       [value]="query()"
@@ -62,7 +62,7 @@
       }
     } @else {
       @for (group of groups(); track group.title) {
-        <div class="nav-label">{{ group.title }}</div>
+        <div class="nav-label">{{ nav.label(group.title) }}</div>
         @for (area of group.areas; track area.id) {
           @let opened = expanded() === area.id;
           @let selected = nav.selected().area?.id === area.id;

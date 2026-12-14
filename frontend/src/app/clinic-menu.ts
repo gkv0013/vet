@@ -1,3 +1,5 @@
+import { arabicTitle } from "./navigation-ar";
+import { PreferencesService } from "./preferences.service";
 import { financeViews } from "./accounting";
 import { workGroups, workAccess, workActions } from "./work-menu";
 import { masterGroups, masterLists } from "./master-catalog";
@@ -610,9 +612,22 @@ export class ClinicNavigation {
     ),
     { initialValue: this.router.parseUrl(this.router.url) },
   );
-  readonly modules = computed(() =>
-    createMenu(this.ws.catalog(), this.ws.role() ?? "reception"),
-  );
+  readonly rtl = inject(PreferencesService).rtl;
+  label(text: string) { return this.rtl() ? arabicTitle(text) : text; }
+  readonly modules = computed(() => {
+    const modules = createMenu(this.ws.catalog(), this.ws.role() ?? "reception");
+    if (!this.rtl()) return modules;
+    return modules.map(area => ({
+      ...area, title: arabicTitle(area.title),
+      sections: area.sections.map(section=>({
+        ...section, title: arabicTitle(section.title),
+        pages: section.pages.map(page=>({
+          ...page, title: arabicTitle(page.title),
+          keywords: [page.keywords,arabicTitle(area.title),arabicTitle(section.title),arabicTitle(page.title)].join(" "),
+        })),
+      })),
+    }));
+  });
   hub(area: ClinicModule): Destination {
     return area.id === "masters"
       ? { path: "/masters", params: {} }

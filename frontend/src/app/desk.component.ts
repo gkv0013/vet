@@ -139,6 +139,8 @@ const sections: Label[] = [
   ["rounds", "Specialty & ICU rounds", "الجولات التخصصية والعناية"],
   ["team", "Attendance & credentials", "الحضور والتراخيص"],
   ["timebook", "Leave & payroll review", "الإجازات والرواتب"],
+  ["products","Product directory","دليل المنتجات"],
+  ["pairs","Prescription rules","قواعد الوصفات"],
   ["materials", "Batch checks", "فحص الدفعات"],
   ["stockLog", "Cold chain log", "سجل سلسلة التبريد"],
   ["remittance", "Invoices & claims review", "مراجعة الفواتير والمطالبات"],
@@ -146,6 +148,8 @@ const sections: Label[] = [
   ["security", "My security", "أمان حسابي"],
 ];
 const commands: Record<string, [string, string]> = {
+  excludePair:["Block product pair","حظر زوج منتجات"],
+  retirePair:["Retire rule","إيقاف القاعدة"],
   contact: ["Log contact", "تسجيل اتصال"],
   carePlan: ["Schedule review", "جدولة المراجعة"],
   completePlan: ["Complete review", "إتمام المراجعة"],
@@ -213,7 +217,7 @@ export class DeskComponent {
   readonly user = this.session.user;
   readonly role = this.user.role;
   readonly admin = this.role === "admin";
-  readonly lang = signal(inject(PreferencesService).rtl());
+  readonly lang = inject(PreferencesService).rtl;
   readonly tabs = sections.filter(([id]) => {
     switch (id) {
       case "visits":
@@ -227,6 +231,9 @@ export class DeskComponent {
         return true;
       case "access":
         return this.admin;
+      case "products":
+      case "pairs":
+        return this.admin || ["vet","nurse","inventory"].includes(this.role);
       case "materials":
       case "stockLog":
       case "stock":
@@ -548,9 +555,9 @@ export class DeskComponent {
       if (id !== "access") {
         p.set("section", id);
         p.set("branch", this.branch);
-        if (this.from && id !== "unmatched" && id !== "payables")
+        if (this.from && !["unmatched","payables","materials","team"].includes(id))
           p.set("from", this.from);
-        if (this.through && id !== "payables") p.set("through", this.through);
+        if (this.through && !["payables","materials","team"].includes(id)) p.set("through", this.through);
       }
       const page = await this.api.get<Page>(
         (id === "access" ? "/access?" : "/desk?") + p,
@@ -578,8 +585,8 @@ export class DeskComponent {
     contact: ["Confirmed by phone","Callback needed","No answer","Declined"],
     fluid: ["Intake mL","Output mL"],
   };
-  readonly feeds = ["rounds","contacts","timebook","stockLog","settlements"];
-  readonly tools = ["visits","team","materials","remittance",...this.feeds];
+  readonly feeds = ["pairs","rounds","contacts","timebook","stockLog","settlements"];
+  readonly tools = ["products","visits","team","materials","remittance",...this.feeds];
   factLine(row: Entry) {
     const f = row.facts;
     return f ? [f["category"], f["value"], f["reference"], row.due, f["seconds"] != null ? f["seconds"]+" s" : "", row.kind==="grossPay" ? f["amount"]+" / h" : ""].filter(Boolean).join(" · ") : "";
@@ -589,6 +596,10 @@ export class DeskComponent {
   }
   actions(row: Entry): string[] {
     switch (this.section()) {
+      case "products":
+        return this.role==="vet" ? ["excludePair"] : [];
+      case "pairs":
+        return this.role==="vet" && row.state==="Active" ? ["retirePair"] : [];
       case "visits":
         if (this.admin || ["cancelled","no_show"].includes(row.state || "")) return [];
         return this.role==="vet" ? ["carePlan","fluid","contact"] : this.role==="nurse" ? ["fluid","contact"] : ["contact"];

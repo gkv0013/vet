@@ -12,6 +12,7 @@ mod metrics;
 mod operations;
 mod page;
 mod practice;
+mod rooms;
 pub mod seed;
 
 use argon2::{password_hash::SaltString, Argon2, PasswordHasher};

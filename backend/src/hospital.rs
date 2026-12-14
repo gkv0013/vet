@@ -302,6 +302,8 @@ pub async fn supply(
        FROM clinic_entries rx JOIN clinic_stock b ON b.tenant_id=rx.tenant_id AND b.branch=rx.branch
        JOIN clinic_entries l ON l.tenant_id=b.tenant_id AND l.id=b.lot
        WHERE rx.tenant_id=$1 AND rx.id=$2 AND b.available>0 AND l.state='available'
+       AND (SELECT action FROM branch_actions x WHERE x.tenant_id=b.tenant_id AND x.branch=b.branch AND x.subject=l.id
+             AND x.action IN ('holdLot','releaseLot') ORDER BY x.created DESC,x.id LIMIT 1) IS DISTINCT FROM 'holdLot'
        AND l.detail->>'product'=rx.detail->>'product' AND (l.detail->>'through')::date>=(now() AT TIME ZONE $3)::date
        ORDER BY (l.detail->>'through')::date,l.id LIMIT $4 OFFSET $5")
        .bind(a.tenant.id).bind(id).bind(&a.tenant.time_zone).bind(p.limit+1).bind(p.offset).fetch_all(&mut *tx).await?;

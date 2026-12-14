@@ -29,6 +29,8 @@ pub fn router(state: AppState) -> Router {
             "/api/animals/{id}/booking-access",
             post(crate::hospital::access),
         )
+        .route("/api/rooms", post(crate::rooms::host))
+        .route("/api/owner-call", post(crate::rooms::guest))
         .route("/api/owner-booking", post(crate::hospital::booking))
         .route(
             "/api/admissions/{id}/observations",

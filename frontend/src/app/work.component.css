@@ -344,3 +344,9 @@ summary {
     margin: 2px 0;
   }
 }
+
+.local-tools {padding: 14px; margin-block: 12px; border: 1px solid #c1d9d6; border-radius: 12px; background: #f3faf8; overflow-wrap: anywhere}
+.local-tools summary {cursor:pointer; font-weight:600; color:#15564e}
+.local-tools label {display:grid; gap:.4rem; margin-block:12px}
+.local-tools .form-actions {position:static; display:flex; flex-wrap:wrap; gap:8px}
+.local-tools input[hidden] {display:none}

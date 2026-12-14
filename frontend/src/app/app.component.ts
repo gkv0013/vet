@@ -226,6 +226,7 @@ import { PreferencesService } from "./preferences.service";
               >
                 Manage an appointment
               </button>
+              <a class="button block" href="/room.html" target="_blank" rel="noopener noreferrer">Join a video visit</a>
               <button
                 class="button block"
                 type="button"
@@ -298,7 +299,7 @@ import { PreferencesService } from "./preferences.service";
           </div>
           <v-clinic-sidebar (closed)="closeNav()" />
           <a class="button" routerLink="/desk" (click)="closeNav()"
-            >Operations desk</a
+            >{{ rtl() ? "مكتب العمليات" : "Operations desk" }}</a
           >
           <div class="sidebar-bottom" role="status">
             <span class="tiny-dot" [class.offline]="!store.live()"></span
@@ -330,7 +331,7 @@ import { PreferencesService } from "./preferences.service";
               aria-label="Find a pet, owner or page"
               (click)="finder.set(true)"
             >
-              <v-icon name="search" /><span>Find a pet, owner or page</span
+              <v-icon name="search" /><span>{{ rtl() ? "ابحث عن حيوان أو مالك أو صفحة" : "Find a pet, owner or page" }}</span
               ><kbd>Ctrl K</kbd>
             </button>
             @if (ws.canRegister()) {
@@ -339,7 +340,7 @@ import { PreferencesService } from "./preferences.service";
                 (click)="register.set(true)"
                 aria-label="Register patient"
               >
-                <v-icon name="plus" /><span>Register patient</span>
+                <v-icon name="plus" /><span>{{ rtl() ? "تسجيل مريض" : "Register patient" }}</span>
               </button>
             }
             @if (ws.selected(); as p) {
@@ -378,7 +379,7 @@ import { PreferencesService } from "./preferences.service";
                 [disabled]="signingOut()"
               >
                 <v-icon name="exit" /><span>{{
-                  signingOut() ? "Signing out…" : "Sign out"
+                  signingOut() ? "Signing out…" : rtl() ? "تسجيل الخروج" : "Sign out"
                 }}</span>
               </button>
             </div>

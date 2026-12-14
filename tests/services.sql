@@ -43,6 +43,24 @@ BEGIN
   RAISE EXCEPTION 'Held stock issued';
  EXCEPTION WHEN SQLSTATE 'P4009' THEN ASSERT SQLERRM='This batch is on hold.'; END;
  PERFORM service_save(t,t,a,args||'{"action":"releaseLot"}');
+ INSERT INTO master_entries(tenant_id,kind,code,name) VALUES(t,'products','SAMPLE2','Fictional other item');
+ SELECT item INTO STRICT x FROM formulary_rows(t,t,v,'products',d,d,'test item',0,1) item;
+ args:=jsonb_build_object('action','excludePair','id',x->>'id','version',x->'version','reference','SAMPLE2','note','Fictional review');
+ BEGIN PERFORM formulary_save(t,t,a,args);RAISE EXCEPTION 'Admin as vet';EXCEPTION WHEN SQLSTATE 'P4003' THEN NULL;END;
+ res:=(formulary_save(t,t,v,args)->>'id')::uuid;
+ ASSERT (SELECT count(*)=1 FROM formulary_rows(t,t,v,'pairs',d,d,'',0,10));
+ BEGIN PERFORM formulary_save(t,t,v,args);RAISE EXCEPTION 'Duplicated rule'; EXCEPTION WHEN SQLSTATE 'P4009' THEN NULL;END;
+ INSERT INTO clinic_entries(tenant_id,kind,branch,label,state,actor,currency,patient,detail)
+ SELECT t,'prescription',t,'Fictional test','authorised',v,'INR',patient,jsonb_build_object('product',x->>'id')
+ FROM clinic_entries WHERE tenant_id=t AND kind='prescription' LIMIT 1;
+ INSERT INTO clinic_entries(tenant_id,kind,branch,label,state,actor,currency,patient,detail)
+ SELECT t,'prescription',t,'Test draft','draft',v,'INR',patient,jsonb_build_object('product',(SELECT id FROM master_entries WHERE tenant_id=t AND code='SAMPLE2'))
+ FROM clinic_entries WHERE tenant_id=t AND kind='prescription' LIMIT 1;
+ BEGIN
+  UPDATE clinic_entries SET state='authorised' WHERE tenant_id=t AND label='Test draft';
+  RAISE EXCEPTION 'Pair accepted';
+ EXCEPTION WHEN SQLSTATE 'P4009' THEN ASSERT SQLERRM LIKE 'A clinic product rule%'; END;
+ PERFORM formulary_save(t,t,v,jsonb_build_object('action','retirePair','id',res,'version',1,'note','Test end'));
  PERFORM set_config('app.tenant_id','22222222-2222-4222-8222-222222222222',true);
  ASSERT NOT EXISTS(SELECT FROM branch_actions);
  RAISE NOTICE 'Verified branch desk isolation, attendance, leave, supplier matching and batch holds.';

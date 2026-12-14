@@ -19,7 +19,7 @@
               "src/styles.css",
               "src/workspace.css"
             ],
-            "assets": [],
+            "assets": [{"glob":"**/*","input":"public","output":"/"}],
             "allowedCommonJsDependencies": [
               "jsbi"
             ]

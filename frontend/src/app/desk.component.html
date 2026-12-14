@@ -111,7 +111,7 @@
             </select></label
           >
         }
-        @if (!["stock","payables","team","materials"].includes(area)) {
+        @if (!["stock","payables","team","materials","products","pairs"].includes(area)) {
           @if (area !== "unmatched") {
             <label
               >{{ t("From", "من")
@@ -305,6 +305,9 @@
           )
         }}
       </p>
+    }
+    @if (area==="products" || area==="pairs") {
+      <p class="hint">{{t("Veterinarians can block pairs of product codes for this branch. Only configured pairs are checked against open prescriptions. Always review the full history.","تُفحص أزواج المنتجات المحددة فقط مقابل الوصفات المفتوحة. راجع السجل الطبي بالكامل.")}}</p>
     }
     @if (area === "materials") {
       <p class="hint">{{ t("Search or scan a batch label, then apply filters. A hold blocks dispensing and stock issues until an administrator releases it.", "ابحث برقم الدفعة. الحجز يوقف الصرف حتى يرفعه المسؤول.") }}</p>
@@ -513,6 +516,11 @@
       >
         <strong>{{ selected.label || selected.name }}</strong>
         @if (tools.includes(area)) {
+          @if (act === "excludePair") {
+            <label>{{ t("Second product code", "رمز المنتج الثاني") }}
+              <input required maxlength="32" name="reference" [(ngModel)]="form.reference"/>
+            </label>
+          }
           @if (choices[act]) {
             <label>{{ t("Category", "الفئة") }}
               <select required name="category" [(ngModel)]="form.category">

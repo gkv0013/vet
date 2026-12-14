@@ -524,7 +524,7 @@
               type="button"
               class="link-button"
               [disabled]="busy() || saving()"
-              (click)="load()"
+              (click)="refreshOptions()"
             >
               <v-icon name="refresh" />
               {{ busy() ? "Updating…" : "Refresh choices" }}
@@ -533,6 +533,38 @@
         </div>
         @if (error()) {
           <div class="notice danger" role="alert">{{ error() }}</div>
+        }
+        @if (visit() && kind() === "encounter") {
+          <details class="local-tools">
+            <summary>Offline draft and note search</summary>
+            <p>Only the four consultation note fields are exported. Reopen this same visit and account to restore. No automatic upload or merge.</p>
+            <label>Find passages in this draft
+              <input type="search" maxlength="120" name="noteSearch" [(ngModel)]="noteSearch" />
+            </label>
+            @if (noteSearch.trim()) {
+              @for (hit of matchesInNotes(draftText(),noteSearch); track hit.i) {
+                <p>{{ hit.sentence }}</p>
+              } @empty { <p>No matching passages</p> }
+            }
+            <label>Draft passphrase · at least 12 characters
+              <input type="password" #passphrase maxlength="128" autocomplete="new-password" />
+            </label>
+            <div class="form-actions">
+              <button class="button" type="button" [disabled]="fileBusy()" (click)="draftFile(passphrase)">Export encrypted draft</button>
+              <button class="button" type="button" [disabled]="fileBusy()" (click)="upload.click()">Inspect draft file</button>
+            </div>
+            <input type="file" hidden #upload aria-label="Draft file" accept=".vetdraft" (change)="upload.files?.length && draftFile(passphrase,upload.files![0]); upload.value=''" />
+            @if (draftStatus()) {<p role="status">{{draftStatus()}}</p>}
+            @if (draftReview(); as review) {
+              <strong>File created {{ stamp(review.created) }}</strong>
+              @for (field of noteFields; track field[0]) {
+                <p><b>{{ field[1] }}</b> {{review.notes[field[0]]}}</p>
+              }
+              @if (draftText().trim()) {<p>Existing notes are protected. Clear them manually to apply this draft.</p>}
+              <button type="button" class="button" [disabled]="!!draftText().trim()" (click)="acceptDraft()">Use in blank note</button>
+              <button type="button" class="button" (click)="draftReview.set(null)">Discard preview</button>
+            }
+          </details>
         }
         <div class="fields">
           @if (findingLots()) {
@@ -806,6 +838,9 @@
             <dd>{{ pair.value }}</dd>
           }
         </dl>
+        @if (r.kind === "video" && role === "vet" && r.provider === api.session()?.user?.id && ["planned","active"].includes(r.state)) {
+          <a class="button primary" [href]="'/room.html#' + r.id" target="_blank" rel="noopener noreferrer">Open consultation room</a>
+        }
         @if (r.detail["link"]) {
           <a [href]="r.detail['link']" target="_blank" rel="noopener noreferrer"
             >Open external record</a

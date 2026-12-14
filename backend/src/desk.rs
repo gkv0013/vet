@@ -66,7 +66,8 @@ pub async fn list(
             | "remittance"
             | "settlements"
     );
-    if !accounting && !services {
+    let formulary = matches!(q.section.as_str(), "products" | "pairs");
+    if !accounting && !services && !formulary {
         domain::one_of(
             &q.section,
             &[
@@ -102,7 +103,9 @@ pub async fn list(
             "Choose a range of up to 366 days.",
         ));
     }
-    let mut rows: Vec<Value> = sqlx::query_scalar(if services {
+    let mut rows: Vec<Value> = sqlx::query_scalar(if formulary {
+        "SELECT * FROM formulary_rows($1,$2,$3,$4,$5,$6,$7,$8,$9)"
+    } else if services {
         "SELECT * FROM service_rows($1,$2,$3,$4,$5,$6,$7,$8,$9)"
     } else if accounting {
         "SELECT * FROM accounting_rows($1,$2,$3,$4,$5,$6,$7,$8,$9)"
@@ -233,6 +236,18 @@ fn validate_accounting(body: &Value, action: &str) -> ApiResult<&'static str> {
 
 fn validate(body: &Value) -> ApiResult<&'static str> {
     let op = body["action"].as_str().unwrap_or("");
+    if matches!(op, "excludePair" | "retirePair") {
+        let mut allowed = vec!["branch", "action", "id", "version", "note"];
+        if op == "excludePair" {
+            allowed.push("reference");
+            str_field(body, "reference", true, 32)?;
+        }
+        fields(body, &allowed)?;
+        uuid_field(body, "id")?;
+        ver(body)?;
+        str_field(body, "note", true, 600)?;
+        return Ok("formulary");
+    }
     if matches!(
         op,
         "adjust"
@@ -352,6 +367,7 @@ pub async fn save(
         body["priority"] = json!("Routine");
     }
     let sql = match service {
+        "formulary" => "SELECT formulary_save($1,$2,$3,$4)",
         "service" => "SELECT service_save($1,$2,$3,$4)",
         "accounting" if matches!(body["action"].as_str(), Some("offset" | "undoOffset")) => {
             "SELECT accounting_offset($1,$2,$3,$4)"

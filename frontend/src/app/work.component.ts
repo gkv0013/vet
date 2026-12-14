@@ -1,3 +1,4 @@
+import { sealDraft, readDraft, relatedNotes } from "./visit-drafts";
 import { ApiError, ApiIssuesDirective } from "./api-contract";
 import { PagedList, PagerComponent, completePages } from "./paging";
 import { Component, computed, inject, signal, DestroyRef } from "@angular/core";
@@ -554,6 +555,53 @@ export class WorkComponent {
     return Array.from(groups.values());
   });
   draft: Record<string, string> = {};
+  readonly fileBusy = signal(false);
+  readonly draftStatus = signal("");
+  readonly draftReview = signal<Awaited<ReturnType<typeof readDraft>> | null>(null);
+  readonly matchesInNotes = relatedNotes;
+  noteSearch = "";
+  draftText() {
+    return this.noteFields.map(([key]) => this.draft[key] || "").join("\n");
+  }
+  private draftContext() {
+    const visit = this.visit();
+    if(!visit || this.kind()!=="encounter" || this.draft["patient"]!==visit.patient.id)
+      throw Error("Open the consultation for this visit.");
+    return [this.tenant.id,this.api.session()!.user.id,visit.patient.id,visit.id].join("/");
+  }
+  async draftFile(password:HTMLInputElement,file?:File) {
+    if(this.fileBusy()) return;
+    this.fileBusy.set(true);
+    this.draftStatus.set("");
+    this.draftReview.set(null);
+    const editor = this.draft;
+    try {
+      const context=this.draftContext();
+      if(file) {
+        const review=await readDraft(context,file,password.value);
+        if(this.editing() && this.draft===editor && this.draftContext()===context)
+          this.draftReview.set(review);
+      } else {
+        const blob=await sealDraft(context,this.draft,password.value);
+        if(!this.editing() || this.draft!==editor) return;
+        const a=document.createElement("a");
+        a.href=URL.createObjectURL(blob);
+        a.download="consultation.vetdraft";
+        a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+        this.draftStatus.set("Encrypted draft exported. This does not save the consultation.");
+      }
+    } catch(e) {
+      if(this.draft===editor) this.draftStatus.set(message(e));
+    } finally { this.fileBusy.set(false); password.value=""; }
+  }
+  acceptDraft() {
+    const review=this.draftReview();
+    if(!review || this.draftText().trim()) return;
+    this.draft={...this.draft,...review.notes};
+    this.draftReview.set(null);
+    this.draftStatus.set("Review each field before saving. The server checks for an existing consultation.");
+  }
   lines: Line[] = [];
   private request = 0;
   private filterTimer?: ReturnType<typeof setTimeout>;
@@ -569,6 +617,11 @@ export class WorkComponent {
     const params = new URLSearchParams({index:"true",section:this.kind(),page:String(page),q:this.query().trim(),status:this.status()});
     if(this.branch()) params.set("site", this.branch());
     return this.api.get<Store>("/work?"+params,signal);
+  }
+  async refreshOptions() {
+    this.references.set(null);
+    if (this.indexed()) await this.loadOptions();
+    else await this.load();
   }
   private async loadOptions() {
     if (!this.indexed() || this.references() || !this.hasLists()) return true;
@@ -967,6 +1020,9 @@ export class WorkComponent {
     this.checked = false;
     if (this.saving()) return;
     this.editing.set(false);
+    this.draftReview.set(null);
+    this.noteSearch="";
+    this.draftStatus.set("");
     this.references.set(null);
     this.selected.set(null);
     this.historyList.reset("");
