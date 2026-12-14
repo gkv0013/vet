@@ -630,11 +630,21 @@ class BrowserJourneys(unittest.TestCase):
         self.assert_clean()
 
     def test_19_screen_matrix(self):
-        from responsive import check_widths
+        from responsive import check_widths as inspect_layout
+        failures = []
+        def check_widths(page, name):
+            inspect_layout(page, name, failures)
         p = self.page
         p.goto(BASE+'/today')
         expect(p.locator('input[type=password]').first).to_be_visible()
         check_widths(p, 'login')
+        for button, heading in [('Manage an appointment','Manage an appointment'),
+                                ('Activate staff invitation','Activate staff access'),
+                                ('Owner access · View a shared summary','Shared visit summary')]:
+            p.get_by_role('button',name=button,exact=True).click()
+            expect(p.get_by_role('heading',name=heading,exact=True)).to_be_visible()
+            check_widths(p,heading)
+            p.reload(wait_until='domcontentloaded')
         self.login(email='admin@demo.vet')
         p.locator('.skip-content').focus()
         p.keyboard.press('Enter')
@@ -647,12 +657,21 @@ class BrowserJourneys(unittest.TestCase):
         expect(p.locator('.sidebar > a[href="/desk"]')).to_be_focused()
         p.keyboard.press('Escape')
         expect(opener).to_be_focused()
+        p.get_by_role('button',name='Register patient',exact=True).first.click()
+        expect(p.get_by_role('dialog')).to_be_visible()
+        check_widths(p,'patient registration')
+        p.keyboard.press('Escape')
+        expect(p.get_by_role('dialog')).not_to_be_visible()
+        p.keyboard.press('Control+k')
+        expect(p.get_by_role('dialog')).to_be_visible()
+        check_widths(p,'patient finder')
+        p.keyboard.press('Escape')
         p.set_viewport_size({'width':1440,'height':960})
         p.goto(BASE+'/modules')
         expect(p.locator('.directory-heading').first).to_be_visible()
         check_widths(p,'directory')
         areas=set(p.locator('a.directory-heading').evaluate_all('links=>links.map(a=>a.getAttribute("href"))'))
-        self.assertGreaterEqual(len(areas), 20)
+        self.assertEqual(len(areas), 27)
         targets=set()
         for href in sorted(areas):
             p.goto(BASE+href,wait_until='domcontentloaded')
@@ -666,6 +685,9 @@ class BrowserJourneys(unittest.TestCase):
         views=p.locator('.section-picker option').evaluate_all('options=>options.map(o=>o.value)')
         self.assertIn('bank',views)
         targets.update('/desk?view='+v for v in views)
+        patients = self.api('POST','/directory/search',{'q':'Rocky'})['items']
+        self.assertTrue(patients)
+        targets.add('/patient/'+patients[0]['id'])
         for href in sorted(targets):
             p.goto(BASE+href,wait_until='domcontentloaded')
             if href.startswith('/desk'):
@@ -682,6 +704,7 @@ class BrowserJourneys(unittest.TestCase):
             else:
                 expect(p.locator('.page-content h1,.page-content h2').first).to_be_visible()
             check_widths(p,href)
+        self.assertFalse(failures, str(failures[:25]))
         print('Responsive audit covered',len(areas),'module groups and',len(targets),'destinations plus all register forms',flush=True)
         self.assert_clean()
 

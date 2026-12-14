@@ -1,13 +1,13 @@
 # Branch accounting and reconciliation
 
-Use fictional data. Rebuild with Start-Veterinary.cmd to apply migration 0019. Sign in as an administrator or billing user. Open Finance & reports, or choose the same page in Operations desk. On phones use Desk section. Ctrl+K can find Bank reconciliation and General ledger. Branch-restricted billing users stay in the scoped desk.
+Use fictional data. Rebuild with Start-Veterinary.cmd to apply migrations 0019 and 0020. Sign in as an administrator or billing user. Open Finance & reports, or choose the same page in Operations desk. On phones use Desk section. Ctrl+K can find Bank reconciliation and General ledger. Branch-restricted billing users stay in the scoped desk.
 
 ## Review the books
 
 1. Select the branch and date range. Financial statements shows income, expenses, net income, debit and credit totals. Account rows show opening balance, period activity and closing balance. A negative signed balance represents a credit. Figures come from recorded journal entries. Verify opening balances before interpreting results.
 2. Search General ledger by account, source reference or source ID. For the financial statements and ledger, Export CSV retrieves the applied filter across pages, up to 10,000 rows. The export aborts if the data revision changes. Times in the export are ISO instants. Use the branch time zone to reconcile by local date.
 3. Supplier balances uses goods received against purchase orders and subtracts returns at the originating branch. It includes all dates. Select Record payment to document a completed bank payment against the remaining balance. Use the same unique bank reference on retry. This records an internal entry only. A credit from a later return remains visible for review. Verify separately any supplier returns originating at a different branch.
-4. An administrator can post an adjustment between two allowed accounts, for example Bank fees and Bank. Opening equity supports a documented opening balance. Keep control accounts in their source workflows. To correct a manual adjustment or supplier payment, choose Reverse posting, supply a new reference and record a reason. The original entry remains and an opposite journal entry is posted today. Bank matching is a separate review.
+4. An administrator can post an adjustment between two allowed accounts, for example Bank fees and Bank. Opening equity supports a documented opening balance. Keep control accounts in their source workflows. To correct a manual adjustment or supplier payment, choose Reverse posting, supply a new reference and record a reason. The original entry remains and an opposite journal entry is posted today. Bank matching is a separate review. If neither movement appeared at the bank, an administrator can select Clear reversal pair on the reversal in General ledger. Reopen pair restores both entries to the unmatched list before sign-off. Both actions require a reason.
 
 ## Reconcile the branch bank account
 

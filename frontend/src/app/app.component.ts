@@ -264,7 +264,7 @@ import { PreferencesService } from "./preferences.service";
           [class.expanded]="mobileMenu()"
           id="workspace-navigation"
           aria-label="Clinic navigation"
-          (keydown.tab)="cycleMenu($event)"
+          (keydown)="cycleMenu($event)"
         >
           <button
             class="mobile-sidebar-close"
@@ -454,8 +454,8 @@ export class AppComponent {
     event.preventDefault();
     document.getElementById("clinic-content")?.focus();
   }
-  cycleMenu(event: Event) {
-    if (!this.mobileMenu() || !(event instanceof KeyboardEvent)) return;
+  cycleMenu(event: KeyboardEvent) {
+    if (!this.mobileMenu() || event.key !== "Tab") return;
     const links = Array.from(
       (event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>(
         "a[href], button:enabled, input:enabled",

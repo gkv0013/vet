@@ -19,6 +19,15 @@ BEGIN
  PERFORM accounting_save(t,t,a,body);
  ASSERT (SELECT due=100 FROM order_balances WHERE id=p.id);
  BEGIN PERFORM accounting_save(t,t,a,body||'{"version":2,"reference":"RV2"}');RAISE EXCEPTION 'Double reversal'; EXCEPTION WHEN SQLSTATE 'P4009' THEN NULL; END;
+ body:=base||jsonb_build_object('action','offset','id',(SELECT id FROM clinic_entries WHERE kind='reversal' AND ref=payment),'version',1);
+ BEGIN PERFORM accounting_offset(t,t,vet,body); RAISE EXCEPTION 'Unauthorized correction'; EXCEPTION WHEN SQLSTATE 'P4003' THEN NULL; END;
+ PERFORM accounting_offset(t,t,a,body);
+ ASSERT (SELECT count(*)=2 FROM bank_matches WHERE line=(body->>'id')::uuid);
+ ASSERT NOT EXISTS(SELECT FROM accounting_rows(t,t,a,'unmatched',d,d,'sup1',0,10));
+ BEGIN PERFORM accounting_offset(t,t,a,body); RAISE EXCEPTION 'Duplicate correction'; EXCEPTION WHEN SQLSTATE 'P4009' THEN NULL; END;
+ PERFORM accounting_offset(t,t,a,body||'{"action":"undoOffset","version":2}');
+ ASSERT EXISTS(SELECT FROM accounting_rows(t,t,a,'unmatched',d,d,'sup1',0,10));
+ PERFORM accounting_offset(t,t,a,body||'{"version":3}');
  body:=base||'{"action":"adjust","debit":"Bank fees","credit":"Bank","amount":"2.50","reference":"FEE1"}';
  BEGIN PERFORM accounting_save(t,t,vet,body);RAISE EXCEPTION 'Unauthorized'; EXCEPTION WHEN SQLSTATE 'P4003' THEN NULL; END;
  BEGIN PERFORM accounting_save(t,t,a,body||'{"amount":"2.501"}');RAISE EXCEPTION 'Precision'; EXCEPTION WHEN SQLSTATE 'P4000' THEN NULL; END;

@@ -521,6 +521,22 @@
               }
             </div>
           }
+          @if (act === "offset" || act === "undoOffset") {
+            <strong>{{ selected.reference }}</strong>
+            <p>
+              {{
+                act === "offset"
+                  ? t(
+                      "Confirm that neither posting reached the bank. This clears the original and its exact reversal together without creating a statement line.",
+                      "أكد أن القيد وعكسه لم يصلا إلى البنك. تتم تسويتهما دون إنشاء سطر في الكشف."
+                    )
+                  : t(
+                      "Both postings will return to the unmatched list.",
+                      "ستعود الحركتان إلى القيود غير المطابقة."
+                    )
+              }}
+            </p>
+          }
           @if (act === "reverse") {
             <p>
               {{

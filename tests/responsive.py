@@ -2,7 +2,7 @@
 SIZES = [(320, 640), (390, 844), (740, 360), (768, 1024), (1080, 810), (1280, 800), (1440, 960)]
 
 
-def check_widths(page, name):
+def check_widths(page, name, failures=None):
     for width, height in SIZES:
         page.set_viewport_size(dict(width=width, height=height))
         problems = page.evaluate("""() => {
@@ -18,7 +18,7 @@ def check_widths(page, name):
             if (!r.width || !r.height || getComputedStyle(el).visibility==='hidden') continue;
             if(!el.getAttribute('aria-label') && !el.getAttribute('aria-labelledby') && !el.title &&
                !el.labels?.length && !el.textContent.trim() && !el.querySelector('[aria-label]'))
-              issues.push('missing label '+el.outerHTML.slice(0,92).split('value=')[0]);
+              issues.push('missing label '+el.tagName+'.'+el.className);
             if ((r.right < 0 || r.left > root.clientWidth) && !el.closest('table,nav,[role=tablist]')) {
               let parent = el.parentElement;
               while(parent && !['scroll','auto'].includes(getComputedStyle(parent).overflowX)) parent=parent.parentElement;
@@ -28,4 +28,8 @@ def check_widths(page, name):
           return [...new Set(issues)].slice(0,8);
         }""")
         if problems:
-            raise AssertionError(f'{name} at {width}x{height} {problems}')
+            issue = f'{name} at {width}x{height} {problems}'
+            if failures is None:
+                raise AssertionError(issue)
+            failures.append(issue)
+            print(issue, flush=True)

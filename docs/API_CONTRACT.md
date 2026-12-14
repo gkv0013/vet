@@ -206,6 +206,7 @@ All commands below use POST /api/desk with the session, CSRF header, UUID Idempo
 | adjust | reference, debit, credit, amount |
 | paySupplier | order id, version, reference, amount |
 | reverse | source id, version, reference |
+| offset / undoOffset | reversal source id, version. Administrator only. |
 | importBank | lines array of 1–200 objects containing day, reference, amount |
 | match | statement id, version, sources array of 1–50 bank source UUIDs |
 | unmatch / voidLine | statement id, version |

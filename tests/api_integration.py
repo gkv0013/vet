@@ -1183,8 +1183,14 @@ class ApiIntegrationTests(unittest.TestCase):
         self.assertEqual(len(page('bankHistory')['items']),2)
         self.call('admin','POST','/api/desk',dict(common,action='unmatch',id=row['id'],version=2))
         self.assertEqual(page('bank')['items'][0]['state'],'open')
-        self.call('admin','POST','/api/desk',dict(common,action='reverse',id=entry['id'],
+        correction = self.call('admin','POST','/api/desk',dict(common,action='reverse',id=entry['id'],
                   version=1,reference=ref+'-reversal'))
+        self.assertEqual(len(page('unmatched')['items']),2)
+        offset = dict(common,action='offset',version=1,id=correction['id'])
+        self.call('billing','POST','/api/desk',offset,expected=403)
+        self.call('admin','POST','/api/desk',offset)
+        self.assertEqual(page('unmatched')['items'],[])
+        self.call('admin','POST','/api/desk',dict(offset,action='undoOffset',version=2))
         self.assertEqual(len(page('unmatched')['items']),2)
 
     def test_089_operations_access_and_mfa(self):

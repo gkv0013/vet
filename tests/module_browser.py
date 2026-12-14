@@ -219,7 +219,9 @@ def run_module_checks(browser: Browser, base_url: str, password: str,
         expect(page.get_by_role("heading", name="All modules", exact=True)).to_be_visible(timeout=limit())
         groups = page.locator(".directory-group")
         expect(groups).to_have_count(27, timeout=limit())
-        expect(page.locator(".submodule-link")).to_have_count(54, timeout=limit())
+        expect(page.locator(".submodule-link")).to_have_count(55, timeout=limit())
+        from responsive import check_widths
+        layout_failures = []
         module_ids = groups.evaluate_all("groups => groups.map(group => group.dataset.module)")
         destinations = []
         for area in module_ids:
@@ -235,8 +237,10 @@ def run_module_checks(browser: Browser, base_url: str, password: str,
             """))
             page.locator('.clinic-path a[href="/modules"]').click(timeout=limit())
             expect(groups).to_have_count(27, timeout=limit())
-        _check(len(destinations) == len({p["href"] for p in destinations}) == 153,
+        _check(len(destinations) == len({p["href"] for p in destinations}) == 159,
                "Each clinic workflow, master list and register must have exactly one destination")
+        finance = {"/desk?view=" + view for view in ("accounts", "ledger", "payables", "bank", "unmatched", "bankHistory")}
+        _check(finance.issubset({p["href"] for p in destinations}), "Accounting destinations are missing")
         registers = [(p["id"], p["name"], p["href"]) for p in destinations if p["register"]]
         expected = [(m["id"], m["name"], "/modules?module=" + quote(m["id"])) for m in catalog]
         _check(sorted(registers) == sorted(expected), "Register links do not match the authenticated catalog")
@@ -302,8 +306,7 @@ def run_module_checks(browser: Browser, base_url: str, password: str,
             heading = {"consultations": "New consultation", "appointments": "Book appointment"}.get(module["id"], module["primaryAction"])
             dialog = page.get_by_role("dialog", name=heading, exact=True)
             expect(dialog).to_be_visible(timeout=limit())
-            from responsive import check_widths
-            check_widths(page, module["id"])
+            check_widths(page, module["id"], layout_failures)
             controls = _controls(dialog, module)
             title = f"UI {run_id} {module['id']}"
             dialog.get_by_label(re.compile(r"^Record title\b")).fill(title, timeout=limit())
@@ -419,6 +422,8 @@ def run_module_checks(browser: Browser, base_url: str, password: str,
                 "uiReadAfterUpdate": True, "allFieldsPreservedOnEdit": True,
                 "durationSeconds": round(time.monotonic() - module_started, 3),
             })
+            if index == len(catalog):
+                _check(not layout_failures, str(layout_failures[:25]))
             progress["completedModules"] = index
             progress["modulesPassed"] = index
             progress["currentPhase"] = "module_passed"

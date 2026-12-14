@@ -24,6 +24,7 @@ INSERT INTO tenants VALUES('22222222-2222-4222-8222-222222222222','two','Clinic 
 \ir ../backend/migrations/0017_hospital.sql
 \ir ../backend/migrations/0018_operations_control.sql
 \ir ../backend/migrations/0019_accounting.sql
+\ir ../backend/migrations/0020_bank_offsets.sql
 SET ROLE vet_work_test;
 SAVEPOINT clinical;
 \ir clinical_integrity.sql

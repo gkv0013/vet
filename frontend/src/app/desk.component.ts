@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, signal } from "@angular/core";
+import { Component, DestroyRef, inject, signal, computed } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
@@ -136,6 +136,8 @@ const sections: Label[] = [
 ];
 const commands: Record<string, [string, string]> = {
   adjust: ["Post adjustment", "تسجيل قيد"],
+  offset: ["Clear reversal pair", "تسوية القيد وعكسه"],
+  undoOffset: ["Reopen pair", "إعادة فتح التسوية"],
   reverse: ["Reverse posting", "عكس القيد"],
   paySupplier: ["Record payment", "تسجيل دفعة"],
   importBank: ["Import statement", "استيراد كشف"],
@@ -274,6 +276,7 @@ export class DeskComponent {
   async findCandidates(page = 0) {
     this.candidateRequest?.abort();
     const req = (this.candidateRequest = new AbortController());
+    this.candidates.set(null);
     this.finding.set(true);
     this.issue.set("");
     const query = new URLSearchParams({
@@ -309,6 +312,7 @@ export class DeskComponent {
   }
   async readStatement(event: Event) {
     const input = event.target as HTMLInputElement;
+    const request = ++this.fileRequest;
     const file = input.files?.[0];
     if (!file) return;
     this.issue.set("");
@@ -322,6 +326,7 @@ export class DeskComponent {
           ),
         );
       const data = await file.text();
+      if (request !== this.fileRequest) return;
       statementLines(data);
       this.statement.set(data);
     } catch (e) {
@@ -390,6 +395,7 @@ export class DeskComponent {
     }
   }
   private appliedSearch = "";
+  private fileRequest = 0;
 
   private request?: AbortController;
   private readonly life = new AbortController();
@@ -439,22 +445,26 @@ export class DeskComponent {
   branchName(id?: string) {
     return this.branches().find((b) => b.id === id)?.name || id;
   }
-  money(n?: string) {
-    if (n == null) return "—";
+  private readonly formatters = computed(() => {
     const currency = this.page()?.currency || this.session.tenant.currency;
     const fmt = new Intl.NumberFormat(this.lang() ? "ar" : "en", {
       style: "currency",
       currency,
       currencyDisplay: "code",
     });
-    const [whole, fraction = ""] = String(n).split(".");
-    const units = whole === "-0" ? -0 : BigInt(whole);
     const digits = fmt.resolvedOptions().maximumFractionDigits ?? 2;
-    const decimals = fraction.padEnd(digits, "0").slice(0, digits);
     const display = new Intl.NumberFormat(this.lang() ? "ar" : "en", {
       minimumIntegerDigits: Math.max(1, digits),
       useGrouping: false,
     });
+    return { fmt, digits, display };
+  });
+  money(n?: string) {
+    if (n == null) return "—";
+    const { fmt, digits, display } = this.formatters();
+    const [whole, fraction = ""] = String(n).split(".");
+    const units = whole === "-0" ? -0 : BigInt(whole);
+    const decimals = fraction.padEnd(digits, "0").slice(0, digits);
     return fmt
       .formatToParts(units)
       .map((part) =>
@@ -537,6 +547,12 @@ export class DeskComponent {
       case "payables":
         return row.state === "due" ? ["paySupplier"] : [];
       case "ledger":
+        if (
+          this.admin &&
+          row.kind === "reversal" &&
+          (row.debit === "Bank" || row.credit === "Bank")
+        )
+          return [row.state === "offset" ? "undoOffset" : "offset"];
         return this.admin &&
           row.state === "posted" &&
           ["adjustment", "supplier_payment"].includes(row.kind || "")
@@ -625,6 +641,7 @@ export class DeskComponent {
     if (this.saving()) return;
     this.form = {};
     this.candidateRequest?.abort();
+    ++this.fileRequest;
     this.selected = {};
     this.action.set("");
     this.secret.set("");
@@ -644,7 +661,9 @@ export class DeskComponent {
       factor = this.section() === "security";
     const body: Record<string, unknown> = { action, ...this.form };
     if (row.id) {
-      body["id"] = action === "reverse" ? row.source : row.id;
+      body["id"] = ["reverse", "offset", "undoOffset"].includes(action)
+        ? row.source
+        : row.id;
       body["version"] = row.version;
     }
     if (!factor && !staff) body["branch"] = this.branch;
@@ -657,6 +676,7 @@ export class DeskComponent {
       if (!body["subject"]) delete body["subject"];
     }
     this.issue.set("");
+    ++this.fileRequest;
     this.saving.set(true);
     try {
       if (this.accounting()) body["currency"] = this.page()?.currency;
@@ -698,7 +718,7 @@ export class DeskComponent {
       );
       if (action === "queue") this.navigate("jobs");
       else if (action === "importBank") {
-        const dates = statementLines(this.statement())
+        const dates = (body["lines"] as ReturnType<typeof statementLines>)
           .map((line) => line.day)
           .sort();
         this.through = dates[dates.length - 1];

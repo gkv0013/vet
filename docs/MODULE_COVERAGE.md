@@ -18,7 +18,7 @@ Migration 0012 links a checked-in appointment to its queue token and a role-filt
 
 ## Clinic navigation
 
-The sidebar groups pages by the work a team performs. Each module has a landing page, each submodule opens its first page and tabs link to the remaining pages. The administrator directory contains 27 modules, 54 submodules and 153 pages including 57 operational pages. See the [operations guide](OPERATIONS.md) for workflow actions and limitations.
+The sidebar groups pages by the work a team performs. Each module has a landing page, each submodule opens its first page and tabs link to the remaining pages. The administrator directory contains 27 modules, 55 submodules and 159 pages including 63 operational pages. See the [operations guide](OPERATIONS.md) for workflow actions and limitations.
 
 | Module | Submodules |
 | --- | --- |
@@ -41,7 +41,7 @@ The sidebar groups pages by the work a team performs. Each module has a landing 
 | Cashier | Collections |
 | Insurance & plans | Coverage |
 | Commissions | Provider earnings |
-| Finance & reports | Accounts |
+| Finance & reports | Accounts, Reconciliation |
 | Staff & payroll | Staff & payroll |
 | Purchasing | Procurement |
 | Pharmacy fulfilment | Stock ledger |

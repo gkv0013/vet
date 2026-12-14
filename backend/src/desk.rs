@@ -151,7 +151,7 @@ fn validate_accounting(body: &Value, action: &str) -> ApiResult<&'static str> {
     let mut allowed = vec!["action", "branch", "currency", "note"];
     if matches!(
         action,
-        "match" | "unmatch" | "voidLine" | "paySupplier" | "reverse"
+        "match" | "unmatch" | "voidLine" | "paySupplier" | "reverse" | "offset" | "undoOffset"
     ) {
         uuid_field(body, "id")?;
         ver(body)?;
@@ -229,6 +229,8 @@ fn validate(body: &Value) -> ApiResult<&'static str> {
             | "match"
             | "unmatch"
             | "voidLine"
+            | "offset"
+            | "undoOffset"
     ) {
         return validate_accounting(body, op);
     }
@@ -309,6 +311,9 @@ pub async fn save(
         body["priority"] = json!("Routine");
     }
     let sql = match service {
+        "accounting" if matches!(body["action"].as_str(), Some("offset" | "undoOffset")) => {
+            "SELECT accounting_offset($1,$2,$3,$4)"
+        }
         "accounting" => "SELECT accounting_save($1,$2,$3,$4)",
         "finance" => "SELECT desk_finance($1,$2,$3,$4)",
         "exchange" => "SELECT desk_exchange($1,$2,$3,$4)",

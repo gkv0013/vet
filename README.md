@@ -1,16 +1,16 @@
 # Veterinary Workspace
 
-Veterinary Workspace uses Angular, Rust/Axum, Tokio, SQLx and PostgreSQL. **27 modules and 54 submodules** contain 60 registers, 10 original workflow pages, 26 master lists and 57 new operational pages. This evaluation build uses fictional records.
+Veterinary Workspace uses Angular, Rust/Axum, Tokio, SQLx and PostgreSQL. **27 modules and 55 submodules** contain 60 registers, 10 original workflow pages, 26 master lists and 63 operational pages. This evaluation build uses fictional records.
 
 ## Finance and mobile access
 
-Open [Finance & reports](http://localhost:8080/modules?area=finance) for financial statements, ledger export, supplier payments and bank reconciliation. On a phone, open Operations desk and choose a page from Desk section. See the [accounting walkthrough](docs/ACCOUNTING.md). Run Start-Veterinary.cmd to upgrade the UI, API and database together through migration 0019.
+Open [Finance & reports](http://localhost:8080/modules?area=finance) for financial statements, ledger export, supplier payments and bank reconciliation. On a phone, open Operations desk and choose a page from Desk section. See the [accounting walkthrough](docs/ACCOUNTING.md) and [mobile audit](docs/UI_AUDIT.md). Run Start-Veterinary.cmd to upgrade the UI, API and database together through migration 0020.
 
 ## Operations, access and international evaluation
 
 Open **Operations desk** from the sidebar, or go to [the local desk](http://localhost:8080/desk). The desk includes staff access, MFA, receivables, tariffs, commissions, stock valuation, cash close, trial balances, country reviews and exchange jobs. Each role sees its permitted sections. The Arabic toggle applies to the desk. Existing clinic workflows are still available under their original modules.
 
-Rebuild the stack together for migration 0019. Read the [setup and acceptance guide](docs/OPERATIONS_DESK.md) before enabling optional services. The default installation never submits data to providers or authorities. Continue to use fictional records.
+Rebuild the stack together for migration 0020. Read the [setup and acceptance guide](docs/OPERATIONS_DESK.md) before enabling optional services. The default installation never submits data to providers or authorities. Continue to use fictional records.
 
 ## Phase 2 hospital workflows
 
