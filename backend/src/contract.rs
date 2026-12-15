@@ -107,9 +107,8 @@ fn success<T: serde::Serialize>(method: &Method, path: &str, data: T, id: &str) 
             ("APPT_CREATED", "Appointment booked successfully.")
         }
         ("POST", "/api/auth/login") => ("SIGNED_IN", "Signed in."),
-        ("POST", "/api/directory/search" | "/api/owner-summary") | ("GET", _) => {
-            ("OK", "Request completed.")
-        }
+        ("POST", "/api/directory/search" | "/api/owner-summary" | "/api/clinic/query")
+        | ("GET", _) => ("OK", "Request completed."),
         ("POST", p) if p.ends_with("/transactions") => {
             ("REGISTER_ACTION", "Register action recorded.")
         }

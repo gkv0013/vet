@@ -1,0 +1,149 @@
+<section class="clinic" [attr.dir]="rtl()?'rtl':'ltr'">
+ <header class="bar"><h1>{{t("Clinic operations|عمليات العيادة")}}</h1>
+  <select aria-label="Branch" [(ngModel)]="branch" (ngModelChange)="open(area())" [disabled]="busy()">
+   @for(b of branches();track b['id']){<option [value]="b['id']">{{b['name']}} · {{b['currency']}} · {{b['zone']}}</option>}
+  </select>
+ </header>
+ <nav class="bar" aria-label="Clinic operations">
+  @for(a of sections;track a.id){<button class="button" [class.primary]="a.id===area().id" [disabled]="busy()" (click)="open(a)">{{t(a.title)}}</button>}
+ </nav>
+ <h2>{{t(area().title)}}</h2>
+ @if(error()){<p class="notice danger" role="alert">{{error()}}</p>}
+ @if(notice()){<p class="notice" role="status">{{notice()}}</p>}
+ @if(url()){<label>{{t(mode==="consentLink"?"Private link for the verified owner only. Expires after one decision or 24 hours.|رابط خاص للمالك فقط. ينتهي بعد قرار واحد أو ٢٤ ساعة.":"Copy this public request link now. Publishing again disables it.|انسخ الرابط الآن. إعادة النشر تلغي الرابط السابق.")}}<input readonly [value]="url()" (focus)="$any($event.target).select()"></label>}
+ @if(area().id==="decisions"){<p>{{t("Review each response in the consent register before clinical use.|راجع القرار في سجل الموافقات قبل الاستخدام السريري.")}}</p>}
+ @if(area().patient){
+  <button class="button" (click)="lookup('current')" [disabled]="busy()">{{t("Patient|المريض")}} · {{label(patient)}}</button>
+ }
+ @if(area().report){
+  <div class="bar">
+   <label>{{t("From|من")}}<input type="date" [(ngModel)]="from"></label><label>{{t("Through|حتى")}}<input type="date" [(ngModel)]="to"></label>
+   @if(area().id==="report"){
+    <label>{{t("Group by|تجميع حسب")}}<select [(ngModel)]="group">@for(g of ['kind','state','day','provider'];track g){<option [value]="g">{{title(g)}}</option>}</select></label>
+    <label>{{t("Workflow|سير العمل")}}<select [(ngModel)]="kind"><option value="">{{t("All|الكل")}}</option>
+     @for(k of ['invoice','payment','refund','claim','encounter','lab','result','imaging','treatment','surgery','purchase','lot','movement','dispense','queue','message'];track k){<option [value]="k">{{title(k)}}</option>}
+    </select></label>
+   }
+   <button class="button primary" [disabled]="busy()" (click)="refresh()">{{t("Run report|تشغيل التقرير")}}</button>
+  </div>
+  @if(area().id==="consolidate"){<p>{{t("Uses closing rates from the home clinic. Missing currencies leave totals blank.|تستخدم أسعار الإقفال في العيادة الرئيسية. تبقى الإجماليات فارغة عند غياب الأسعار.")}}</p>}
+ }
+ @if(!area().patient||patient){
+  <div class="panel">
+   <div class="bar"><input type="search" [placeholder]="t('Find in this list|البحث في القائمة')" [(ngModel)]="query" (keydown.enter)="refresh()">
+    <button class="button" [disabled]="busy()" (click)="refresh()">{{t("Refresh|تحديث")}}</button>
+    <button class="button" (click)="exportPage()" [disabled]="!rows().items.length">{{t("Export page|تصدير الصفحة")}}</button>
+    @if(area().report){<button class="button" (click)="print()">{{t("Print|طباعة")}}</button>}
+   </div>
+   <div class="scroll" [class.printable]="area().report">
+    <table>
+     <thead><tr>
+      @if(['charges','receipt','payHistory','chart'].includes(area().id)){<th>{{t("Select|اختر")}}</th>}
+      @for(key of columns();track key){<th>{{title(key)}}</th>}
+     </tr></thead>
+     <tbody>
+      @for(row of rows().items;track $index){
+       <tr>
+        @if(area().id==='charges'){
+         <td><input type="checkbox" [attr.aria-label]="row['description']" [checked]="selected.has(display(row['source']))" [disabled]="!row['service']||busy()" (change)="toggle(row)"></td>
+        }@else if(['receipt','payHistory','chart'].includes(area().id)){
+         <td><button class="button" (click)="selection.set(row)">{{t("Open|فتح")}}</button></td>
+        }
+        @for(key of columns();track key){<td><bdi>{{display(row[key])}}</bdi></td>}
+       </tr>
+      }@empty{<tr><td [attr.colspan]="columns().length+1">{{busy()?t("Loading…|جار التحميل…"):t("No records found.|لا توجد سجلات.")}}</td></tr>}
+     </tbody>
+    </table>
+   </div>
+   <div class="bar">
+    <button class="button" [disabled]="busy()||!offset" (click)="refresh(offset-50)">{{t("Previous|السابق")}}</button>
+    <span>{{rows().items.length?offset+1:0}} – {{offset+rows().items.length}}</span>
+    <button class="button" [disabled]="busy()||!rows().more" (click)="refresh(offset+50)">{{t("Next|التالي")}}</button>
+   </div>
+  </div>
+  @if(selection();as row){
+   <article class="panel printable">
+    <h2>{{session.tenant.name}} · {{t(area().title)}}</h2>
+    @for(key of columns();track key){@if(row[key]!=null){<p><strong>{{title(key)}}</strong> <bdi>{{display(row[key])}}</bdi></p>}}
+    @for(line of list(row["lines"]);track $index){<p>{{line["name"]}} × {{line["qty"]}} · {{line["price"]}} · {{t("Tax|ضريبة")}} {{line["tax"]}} · {{t("Discount|خصم")}} {{line["discount"]}} · {{line["total"]}}</p>}
+    <button class="button" (click)="print()">{{t("Print|طباعة")}}</button>
+    <button class="button" (click)="selection.set(null)">{{t("Close|إغلاق")}}</button>
+   </article>
+  }
+  @if(mode){
+   <div class="panel">
+    <div class="bar">
+     @for(k of tabs();track k){<button class="button" [disabled]="busy()" [class.primary]="k===mode" (click)="reset(k)">{{t(actions[k][0])}}</button>}
+    </div>
+    @if(mode==='preview'){
+     <p>{{t("Select chargeable items above. Set missing tariffs under Charge rules. Check for existing manual invoices before billing.|اختر البنود أعلاه. حدد التعرفات الناقصة وتحقق من الفواتير اليدوية السابقة.")}}</p>
+     @if(admin){
+      <button class="button" [disabled]="busy()" (click)="lookup('sale')">{{t("Add retail batch by code|إضافة دفعة بيع بالرمز")}}</button>
+      @for(item of cart;track item.lot){
+       <div class="bar"><bdi>{{item.name}}</bdi><input aria-label="Quantity" type="number" min="1" max="9999" [(ngModel)]="item.qty" (ngModelChange)="preview.set(null)">
+        <button class="button" (click)="cart.splice($index,1);preview.set(null)">{{t("Remove|حذف")}}</button>
+       </div>
+      }
+     }
+    }
+    <form (ngSubmit)="submit()" ngNativeValidate>
+     <fieldset [disabled]="busy()">
+      @for(field of inputs();track mode+field.key){
+       <label>{{field.title}}{{field.required?' *':''}}
+        @if(field.type.startsWith('@')){
+         <button type="button" class="button" (click)="lookup(field.key)">{{label(chosen[field.key])}}</button>
+        }@else if(field.type.includes('/')){
+         <select [(ngModel)]="values[field.key]" [name]="field.key" [required]="field.required" (ngModelChange)="preview.set(null)">
+          <option value="">—</option>@for(item of field.type.split('/');track item){<option [value]="item">{{title(item)}}</option>}
+         </select>
+        }@else if(field.type==="memo"){
+         <textarea [name]="field.key" [(ngModel)]="values[field.key]" rows="4" required></textarea>
+        }@else if(field.type==="check"){
+         <input type="checkbox" [name]="field.key" required [(ngModel)]="values[field.key]">
+        }@else if(field.type==="file"){
+         <code>{{mode==="feed"?"day,reference,amount":"key,owner,phone,animal,species"}}</code>
+         <input type="file" accept=".csv" (change)="upload($event)" required>{{csv.length}} {{t("rows|صفوف")}}
+        }@else{
+         <input [type]="field.type" [name]="field.key" [(ngModel)]="values[field.key]" [required]="field.required" step="any" maxlength="180">
+        }
+       </label>
+      }
+      @for(prompt of prompts;track $index){<label>{{prompt}}<textarea required [name]="'answer'+$index" rows="3" maxlength="1000" [(ngModel)]="answers[$index]"></textarea></label>}
+     </fieldset>
+     <button class="button primary" [disabled]="busy()">{{t(actions[mode][0])}}</button>
+     <button type="button" class="button" (click)="reset(mode)">{{t("Reset|مسح")}}</button>
+    </form>
+   </div>
+  }
+  @if(preview();as bill){
+   <article class="panel" [class.printable]="!!bill.id">
+    <h2>{{session.tenant.name}} · {{bill.label||t("Invoice review|مراجعة الفاتورة")}}</h2>
+    <p>{{label(patient)}}</p>
+    @for(line of bill.lines;track $index){<p>{{line["name"]}} × {{line["qty"]}} · {{line["price"]}} · {{t("Tax|ضريبة")}} {{line["tax"]}} · {{t("Discount|خصم")}} {{line["discount"]}} · <strong>{{line["total"]}}</strong></p>}
+    <h3>{{bill.currency}} {{bill.total}}</h3>
+    @if(!bill.id){
+     <div class="bar"><label>{{t("Settlement|التسوية")}}<select [(ngModel)]="tender">@for(m of ['Invoice','Cash','Card','Transfer','UPI'];track m){<option [value]="m">{{m}}</option>}</select></label>
+      @if(tender!=="Invoice"){<label>{{t("Confirmed payment reference|مرجع الدفع المؤكد")}}<input [(ngModel)]="reference"></label>}
+      <button class="button primary" [disabled]="busy()||(tender!=='Invoice'&&!reference.trim())" (click)="submit(true)">{{t(tender==="Invoice"?"Issue unpaid invoice|إصدار فاتورة غير مدفوعة":"Issue and record confirmed payment|إصدار وتسجيل الدفع المؤكد")}}</button>
+     </div>
+    }@else{<p>{{bill.method}} {{bill.reference}}</p><button class="button" (click)="print()">{{t("Print|طباعة")}}</button>}
+   </article>
+  }
+ }
+ @if(searchField();as key){
+  <div class="veil" (keydown.escape)="closeLookup()">
+   <section class="picker" role="dialog" aria-modal="true" [attr.aria-label]="t('Choose|اختر')">
+    <div class="bar"><input autofocus type="search" [(ngModel)]="term" [placeholder]="t('Name or code|الاسم أو الرمز')" (keydown.enter)="lookup(key)">
+     <button class="button primary" (click)="lookup(key)">{{t("Search|بحث")}}</button>
+     <button class="button" (click)="closeLookup()">{{t("Close|إغلاق")}}</button>
+    </div>
+    @for(row of choices().items;track row["id"]||row["source"]){<button class="choice" [disabled]="!validChoice(row)" (click)="choose(row)">{{label(row)}}</button>}
+    @empty{<p>{{error()||t("No matching options.|لا توجد خيارات.")}}</p>}
+    <div class="bar">
+     <button class="button" [disabled]="!choiceOffset" (click)="lookup(key,choiceOffset-50)">{{t("Previous|السابق")}}</button>
+     <button class="button" [disabled]="!choices().more" (click)="lookup(key,choiceOffset+50)">{{t("Next|التالي")}}</button>
+    </div>
+   </section>
+  </div>
+ }
+</section>

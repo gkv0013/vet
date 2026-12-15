@@ -8,6 +8,11 @@ import { AppComponent } from "./app/app.component";
 import { TodayComponent } from "./app/today.component";
 const routes: Routes = [
   {
+    path: "clinic",
+    loadComponent: () =>
+      import("./app/clinic.component").then((m) => m.ClinicComponent),
+  },
+  {
     path: "masters",
     loadComponent: () =>
       import("./app/masters.component").then((m) => m.MastersComponent),

@@ -1,0 +1,25 @@
+:host{display:block;min-width:0}
+.clinic{max-width:90rem;margin:auto;padding:clamp(.75rem,2vw,1.75rem);color:inherit}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;margin-block:.8rem}
+header{justify-content:space-between}
+h1,h2,h3{letter-spacing:-.02em;margin-block:1rem}
+.panel,.picker{padding:1rem;border:1px solid #bcd4ce;border-radius:1rem;margin-block:1rem;background:var(--surface,#fff);min-width:0}
+fieldset{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:1rem;border:0;padding:0;margin:1rem 0}
+label{display:grid;gap:.4rem;font-weight:600;min-width:0}
+input:not([type=checkbox]),select,textarea,.choice{border:1px solid #a9c8bf;border-radius:.6rem;padding:.6rem;min-height:2.7rem;font:inherit;background:inherit;color:inherit;min-width:0;max-width:100%}
+input[type=checkbox]{width:1.3rem;height:1.3rem;accent-color:#12634e}
+textarea{resize:vertical}
+.button,.choice{white-space:normal;overflow-wrap:anywhere;height:auto;min-height:2.6rem}
+.choice{cursor:pointer;display:block;width:100%;text-align:start;margin-block:.4rem}
+.choice:hover:not(:disabled){background:#e9f7f1;color:#124f42}
+button:disabled{opacity:.55;cursor:default}
+.scroll{overflow:auto;max-height:25rem}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{text-align:start;vertical-align:top;max-width:25rem;padding:.7rem;border-block-end:1px solid #d4e3df}
+th{position:sticky;top:0;background:#e9f4ef;color:#153c34;z-index:1}
+td{white-space:pre-wrap;min-width:7rem;overflow-wrap:anywhere}
+td bdi{display:block;max-height:8rem;overflow:auto}
+article p{white-space:pre-wrap;overflow-wrap:anywhere}
+.veil{position:fixed;inset:0;z-index:4000;background:#082e2980;display:grid;place-items:center;padding:1rem}
+.picker{width:min(100%,38rem);max-height:85dvh;overflow:auto;background:white;color:#163d37}
+@media print{.clinic>*:not(.printable){display:none}.clinic>.panel:has(.printable){display:block}.bar,button{display:none!important}.scroll{overflow:visible;max-height:none}td{min-width:0}td bdi{max-height:none;overflow:visible}}

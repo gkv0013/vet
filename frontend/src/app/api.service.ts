@@ -88,6 +88,8 @@ export class ApiService {
       method === "POST" &&
       path !== "/owner-summary" &&
       path !== "/owner-booking" &&
+      path !== "/clinic/query" &&
+      path !== "/clinic/public" &&
       path !== "/directory/search" &&
       !path.startsWith("/auth/")
         ? `${this.session()?.user.id}:${path}:${JSON.stringify(body)}`

@@ -32,7 +32,8 @@ DO $$ BEGIN
  ASSERT (SELECT count(*) FROM pg_class WHERE relnamespace='public'::regnamespace AND relrowsecurity
  AND relforcerowsecurity AND relname IN ('owners','animals','admissions','care_tasks','lab_results',
  'handovers','module_records','audit_events','command_receipts','outbox','master_entries','clinic_entries',
- 'clinic_journal','clinic_history','clinical_revisions','ward_observations','booking_access','desk_records','exchange_jobs','bank_matches','branch_actions','household_grants','room_invites'))=23;
+ 'clinic_journal','clinic_history','clinical_revisions','ward_observations','booking_access','desk_records','exchange_jobs','bank_matches','branch_actions','household_grants','room_invites','register_events','operation_events'))=25;
+ ASSERT NOT EXISTS (SELECT FROM operation_events);
  ASSERT NOT EXISTS (SELECT FROM owners);
  PERFORM set_config('app.tenant_id','{tenant}',true);
  ASSERT (SELECT array_agg(id) FROM owners WHERE id IN ('{ours}','{theirs}'))=ARRAY['{ours}'::uuid];

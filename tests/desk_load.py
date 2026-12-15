@@ -23,7 +23,8 @@ def sample(duration):
         raise RuntimeError("Use only a disposable demo stack and a 5–7200 second duration.")
     client = ApiClient("http://127.0.0.1:8080")
     client.login("demo", "admin@demo.vet", os.environ["DEMO_PASSWORD"])
-    queries = ["balances", "trial", "rates", "stock", "documents", "jobs"]
+    queries = ["balances", "trial", "rates", "stock", "documents", "jobs",
+               "clinic:patient", "clinic:receipt", "clinic:procurement", "clinic:contacts"]
     before, initial = metrics()
 
     def worker(index):
@@ -33,10 +34,15 @@ def sample(duration):
         while time.monotonic() < stop:
             area = queries[(len(timings) + index) % len(queries)]
             start = time.monotonic()
-            response = local.request("GET", f"/api/desk?section={area}&size=10", timeout=5)
+            clinic = area.startswith("clinic:")
+            if clinic:
+                response = local.request("POST", "/api/clinic/query",
+                    {"action": area[7:], "branch": client.tenant["id"]}, timeout=5)
+            else:
+                response = local.request("GET", f"/api/desk?section={area}&size=10", timeout=5)
             elapsed = time.monotonic()-start
-            if (response.status != 200 or response.body["branch"] != client.tenant["id"]
-                    or len(response.body["items"]) > 10):
+            if (response.status != 200 or (not clinic and response.body["branch"] != client.tenant["id"])
+                    or len(response.body["items"]) > (50 if clinic else 10)):
                 raise RuntimeError(f"Unexpected bounded read for {area}, HTTP {response.status}")
             timings.append(elapsed * 1000)
             time.sleep(max(0, .2-elapsed))

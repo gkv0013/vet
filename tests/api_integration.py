@@ -908,6 +908,39 @@ class ApiIntegrationTests(unittest.TestCase):
         self.call("vet", "POST", url, {**start, "step": 1, "action": "resolveProblem"})
         self.assertEqual(self.call("vet", "GET", queue)["items"], [])
 
+    def test_053d_operations_access_replay_and_public_intake(self) -> None:
+        branch = self.clients["admin"].tenant["id"]
+        query, save, public = "/api/clinic/query", "/api/clinic/command", "/api/clinic/public"
+        self.call("vet", "POST", query, {"branch": branch, "action": "payHistory"}, expected=403)
+        self.call("admin", "POST", query, {"branch": branch, "action": "branches"}, csrf=False, expected=403)
+        self.call("other_admin", "POST", query, {"branch": branch, "action": "patient"}, expected=403)
+        name = self.new_name("visit")
+        body = {"action": "form", "branch": branch, "reference": name, "body": "History\nFindings"}
+        key = str(uuid.uuid4())
+        created = self.call("admin", "POST", save, body, key=key)
+        self.assertEqual(created, self.call("admin", "POST", save, body, key=key))
+        self.call("admin", "POST", save, {**body, "reference": "changed"}, key=key, expected=409)
+        page = self.call("vet", "POST", query, {"branch": branch, "action": "forms", "q": name})
+        self.assertEqual([entry["id"] for entry in page["items"]], [created["id"]])
+        publication = {**body, "action": "publish", "body": "Demo consultations"}
+        key = str(uuid.uuid4())
+        result = self.call("admin", "POST", save, publication, key=key)
+        self.assertNotIn("code", self.call("admin", "POST", save, publication, key=key))
+        anonymous = ApiClient(self.clients["admin"].base)
+        read = {"code": result["code"], "action": "page"}
+        site = anonymous.request("POST", public, read)
+        self.assertEqual(site.status, 200)
+        self.assertEqual(site.body["name"], name)
+        self.assertNotIn("items", site.body)
+        request = {**read, "action": "request", "name": name, "animal": "Demo", "day": site.body["day"],
+                   "contact": "000000", "reason": "Visit", "consent": True, "key": str(uuid.uuid4())}
+        for _ in range(2):
+            self.assertEqual(anonymous.request("POST", public, request).body, {"state": "requested"})
+        leads = self.call("admin", "POST", query, {"branch": branch, "action": "leads", "q": name})
+        self.assertEqual(len(leads["items"]), 1)
+        self.call("admin", "POST", save, {"branch": branch, "action": "unpublish"})
+        self.assertEqual(anonymous.request("POST", public, read).status, 404)
+
     def test_054_appointment_validation_and_clinic_boundaries(self) -> None:
         path = "/api/modules/appointments/records"
         module = next(m for m in self.catalog if m["id"] == "appointments")

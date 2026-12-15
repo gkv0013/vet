@@ -156,7 +156,12 @@ impl FromRequestParts<AppState> for Auth {
         if auth.user.desk_branch.is_some()
             && !matches!(
                 parts.uri.path(),
-                "/api/auth/me" | "/api/auth/logout" | "/api/auth/factor" | "/api/desk"
+                "/api/auth/me"
+                    | "/api/auth/logout"
+                    | "/api/auth/factor"
+                    | "/api/desk"
+                    | "/api/clinic/query"
+                    | "/api/clinic/command"
             )
         {
             return Err(ApiError::forbidden());

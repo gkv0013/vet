@@ -1,5 +1,7 @@
 import { TranslatePipe } from "./translate.pipe";
 import { DeskComponent } from "./desk.component";
+import { ClinicComponent } from "./clinic.component";
+import { ClinicPublicComponent } from "./clinic-public.component";
 import { OwnerBookingComponent } from "./booking.component";
 import { ClinicSidebarComponent } from "./clinic-sidebar.component";
 import { ModulePathComponent } from "./module-path.component";
@@ -34,6 +36,8 @@ import { PreferencesService } from "./preferences.service";
     RouterLink,
     ClinicSidebarComponent,
     DeskComponent,
+    ClinicComponent,
+    ClinicPublicComponent,
     ModulePathComponent,
     ReactiveFormsModule,
   ],
@@ -50,6 +54,8 @@ import { PreferencesService } from "./preferences.service";
         <h1>{{ 'Veterinary Workspace' | tr }}</h1>
         <p>{{ 'Opening your clinical workspace…' | tr }}</p>
       </div>
+    } @else if (publicCode) {
+      @defer (on immediate) { <vet-clinic-public [code]="publicCode" /> }
     } @else if (!api.session()) {
       <div class="login-screen">
         <section class="login-story">
@@ -260,8 +266,13 @@ import { PreferencesService } from "./preferences.service";
         </section>
       </div>
     } @else if (api.session()?.user?.deskBranch) {
-      @defer (on immediate) {
-        <vet-desk />
+      <button class="button" (click)="operations.set(!operations())">
+        {{ operations() ? (rtl() ? "مكتب العمليات" : "Operations desk") : (rtl() ? "عمليات العيادة" : "Clinic operations") }}
+      </button>
+      @if (operations()) {
+        @defer (on immediate) { <vet-clinic /> }
+      } @else {
+        @defer (on immediate) { <vet-desk /> }
       }
     } @else {
       <div
@@ -306,6 +317,8 @@ import { PreferencesService } from "./preferences.service";
             </div>
           </div>
           <v-clinic-sidebar (closed)="closeNav()" />
+          <a class="button" routerLink="/clinic" (click)="closeNav()"
+            >{{ rtl() ? "عمليات العيادة" : "Clinic operations" }}</a>
           <a class="button" routerLink="/desk" (click)="closeNav()"
             >{{ rtl() ? "مكتب العمليات" : "Operations desk" }}</a
           >
@@ -435,6 +448,8 @@ import { PreferencesService } from "./preferences.service";
   `,
 })
 export class AppComponent {
+  readonly publicCode = /^#clinic=([a-f0-9-]{36}\.[a-f0-9]{64})$/.exec(location.hash)?.[1];
+  readonly operations = signal(false);
   readonly api = inject(ApiService);
   readonly store = inject(ClinicalStore);
   private readonly fb = inject(FormBuilder);
@@ -563,6 +578,10 @@ export class AppComponent {
     }
   }
   constructor() {
+    if (this.publicCode) {
+      this.api.ready.set(true);
+      return;
+    }
     void this.api
       .get<{ sso: boolean }>("/auth/methods")
       .then((x) => this.sso.set(x.sso))

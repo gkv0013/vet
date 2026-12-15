@@ -1,16 +1,18 @@
 # Veterinary Workspace delivery guide
 
-**15 December 2026 · Evaluation build · Migrations through 0025**
+**15 December 2026 · Evaluation build · Migrations through 0029**
 
 Use fictional data. Run **Start-Veterinary.cmd** in the Veterinary project to build the three application services against the upgraded database. Check [readiness](http://localhost:8080/api/ready) and sign in at [the local app](http://localhost:8080). Preserve the deployment keys and database volume on upgrades. Follow the [release checks](RELEASE_CHECKS.md) before using any external service.
 
 ## Where to start
 
+Use [Clinic operations](CLINIC_OPERATIONS.md) for branch-scoped clinical work, charging, retail, inventory, payroll, statement feeds, public booking requests and owner decisions. The sections below describe the complementary desk workflows.
+
 Choose **Operations desk** and a branch. On phones use the section picker. Sign in with the appropriate role. For example, use a veterinarian to create a product rule and an administrator to review leave. A permission may grant a view without granting an action.
 
 | Section | Evaluation workflow | Boundary |
 | --- | --- | --- |
-| Staff access and My security | An admin can restrict any new non-admin invitation to a branch. Enrol an authenticator, store the eight single-use codes offline and test recovery on a separate account. | Restricted staff can use permitted desk sections and account security. Clinic-wide routes, including full prescribing and ward charts, are unavailable to them. Existing unscoped accounts remain clinic-wide. |
+| Staff access and My security | An admin can restrict any new non-admin invitation to a branch. Enrol an authenticator, store the eight single-use codes offline and test recovery on a separate account. | Restricted staff can use permitted desk and clinic operations sections and account security. Clinic-wide routes, including full prescribing and ward charts, are unavailable to them. Existing unscoped accounts remain clinic-wide. |
 | [Branch visits](http://localhost:8080/desk?view=visits) and Contact log | Reception, nurses and veterinarians can record outreach against a visit with `contact`. | Records outcomes entered by staff. No call is placed. |
 | Specialty & ICU rounds | A vet can schedule `carePlan` and record `completePlan`. Vets and nurses can log `fluid` intake or output in mL. Review under [Rounds](http://localhost:8080/desk?view=rounds). | A dated visit review and fluid observations. No device monitoring, alarms, automated orders or specialty-specific decision support. |
 | [Product directory](http://localhost:8080/desk?view=products) and Prescription rules | A vet chooses a product, enters a second product code and documents `excludePair`. Review open prescriptions during authorization and dispensing. Retire with a reason using `retirePair`. | Only configured pairs in that branch are checked. No licensed interaction database, inferred dosing or guarantee of clinical safety. |

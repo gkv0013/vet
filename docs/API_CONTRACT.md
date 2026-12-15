@@ -1,5 +1,19 @@
 # Veterinary Workspace API contract
 
+## Clinic operations
+
+Migrations 0026–0029 add three JSON endpoints. Use the [staff guide](CLINIC_OPERATIONS.md) for workflow prerequisites and CSV formats. Send X-API-Version 2 for the standard response envelope. Tenant and user come from the session. Branch restrictions apply to both authenticated endpoints.
+
+| Endpoint | Request and response |
+| --- | --- |
+| POST /api/clinic/query | Session and CSRF. Supply branch UUID, action, optional q and offset. Returns items and more with up to 50 rows. Patient-specific queries require patient. Reports require from and to as ISO dates. |
+| POST /api/clinic/command | Session, CSRF and UUID Idempotency-Key. Supply branch, action and the action-specific fields. New writes return an id. A replay returns the same receipt without bearer codes. |
+| POST /api/clinic/public | Origin checks and an opaque tenant-qualified code. A page request returns public information or a single decision prompt. A request carries a client-generated UUID key and contact permission. A decide request carries the typed signer, confirmation and decision. |
+
+Preview a checkout with action `preview`, patient, provider, sources from the charges query and an optional cart of lot and qty objects. The preview is rolled back. Issue using action `checkout` with the same selection, the returned signature, settlement method and reference. The server recomputes the quote, rejects changed inputs and issues, allocates and optionally records settlement in one transaction. A pricing signature is a change detector. The authenticated role and access checks authorize the operation.
+
+Public page and decision links use URL fragments. Store only the digest. Replacing a publication revokes the old link. A typed consent response must still be reviewed with the consent register command.
+
 ## Register commands
 
 Migration 0025 adds the following authenticated routes. See [the action map](REGISTER_TRANSACTIONS.md) for supported reference formats. Appointments continue through their existing routes.
@@ -49,7 +63,7 @@ Internal endpoints are blocked by the web proxy. API services expose `/api/inter
 
 ## Hospital workflows
 
-Rebuild the API, worker and web client together through migration 0025. Use the version 2 envelope described below. Authenticated writes require the session CSRF token and a fresh UUID Idempotency-Key for each new command. Retry the same command with the original key.
+Rebuild the API, worker and web client together through migration 0029. Use the version 2 envelope described below. Authenticated writes require the session CSRF token and a fresh UUID Idempotency-Key for each new command. Retry the same command with the original key.
 
 | Endpoint | Request and response |
 | --- | --- |
