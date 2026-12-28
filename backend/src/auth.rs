@@ -162,6 +162,14 @@ impl FromRequestParts<AppState> for Auth {
                     | "/api/desk"
                     | "/api/clinic/query"
                     | "/api/clinic/command"
+                    | "/api/expansion/clinical/query"
+                    | "/api/expansion/clinical/command"
+                    | "/api/expansion/checkout/query"
+                    | "/api/expansion/checkout/command"
+                    | "/api/expansion/finance/query"
+                    | "/api/expansion/finance/command"
+                    | "/api/expansion/office/query"
+                    | "/api/expansion/office/command"
             )
         {
             return Err(ApiError::forbidden());

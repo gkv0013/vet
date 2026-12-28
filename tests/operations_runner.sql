@@ -34,6 +34,11 @@ INSERT INTO tenants VALUES('22222222-2222-4222-8222-222222222222','two','Clinic 
 \ir ../backend/migrations/0027_procurement_accounts.sql
 \ir ../backend/migrations/0028_practice_relations.sql
 \ir ../backend/migrations/0029_operation_workspace.sql
+\ir ../backend/migrations/0030_checkout.sql
+\ir ../backend/migrations/0031_finance.sql
+\ir ../backend/migrations/0032_clinical.sql
+\ir ../backend/migrations/0033_office.sql
+\ir ../backend/migrations/0034_provider_adapters.sql
 SET ROLE vet_work_test;
 SAVEPOINT clinical;
 \ir clinical_integrity.sql
@@ -50,6 +55,26 @@ SAVEPOINT expanded;
 \ir workspace.sql
 \ir operation_volume.sql
 ROLLBACK TO expanded;
+SAVEPOINT separate_case;
+\ir clinical_v2.sql
+ROLLBACK TO separate_case;
+RELEASE SAVEPOINT separate_case;
+SAVEPOINT separate_case;
+\ir finance_v2.sql
+ROLLBACK TO separate_case;
+RELEASE SAVEPOINT separate_case;
+SAVEPOINT separate_case;
+\ir checkout_v2.sql
+ROLLBACK TO separate_case;
+RELEASE SAVEPOINT separate_case;
+SAVEPOINT separate_case;
+\ir office.sql
+ROLLBACK TO separate_case;
+RELEASE SAVEPOINT separate_case;
+SAVEPOINT provider_adapters;
+\ir providers.sql
+ROLLBACK TO provider_adapters;
+RELEASE SAVEPOINT provider_adapters;
 \ir services.sql
 
 ROLLBACK;

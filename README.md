@@ -4,11 +4,13 @@ Veterinary Workspace uses Angular, Rust/Axum, Tokio, SQLx and PostgreSQL. **27 m
 
 ## Clinic operations
 
+See the [branch workflow guide](docs/CLINIC_RELEASE.md) for cashier and returns, accounts and payroll, branch care, approvals, reporting, owner access and campaigns. Private provider adapters default to disabled.
+
 Choose **Clinic operations** or visit [the local workspace](http://localhost:8080/clinic). See the [staff workflow guide](docs/CLINIC_OPERATIONS.md) for checkout, stock, bank feeds, contracts, chart forms, owner decisions and appointment requests. Branch-assigned staff use the switch above Operations desk.
 
 ## Register transactions
 
-Open a saved record and select **Transactions** to review its operational form or confirm an internal decision. **All modules → Register tasks** lists cases waiting for review. Saving a document alone preserves the existing behavior. Today continues to handle appointments. See the [workflow map and limits](docs/REGISTER_TRANSACTIONS.md). Rebuild the local stack together through migration 0029.
+Open a saved record and select **Transactions** to review its operational form or confirm an internal decision. **All modules → Register tasks** lists cases waiting for review. Saving a document alone preserves the existing behavior. Today continues to handle appointments. See the [workflow map and limits](docs/REGISTER_TRANSACTIONS.md). Rebuild the local stack together through migration 0034.
 
 ## Branch and hospital workflows
 
@@ -16,7 +18,7 @@ Start with the [workflow guide and release limits](docs/DELIVERY_STATUS.md). Thi
 
 ## Finance and mobile access
 
-Open [Finance & reports](http://localhost:8080/modules?area=finance) for financial statements, ledger export, supplier payments and bank reconciliation. On a phone, open Operations desk and choose a page from Desk section. See the [accounting walkthrough](docs/ACCOUNTING.md) and [mobile audit](docs/UI_AUDIT.md). Run Start-Veterinary.cmd to upgrade the UI, API and database together through migration 0029.
+Open [Finance & reports](http://localhost:8080/modules?area=finance) for financial statements, ledger export, supplier payments and bank reconciliation. On a phone, open Operations desk and choose a page from Desk section. See the [accounting walkthrough](docs/ACCOUNTING.md) and [mobile audit](docs/UI_AUDIT.md). Run Start-Veterinary.cmd to upgrade the UI, API and database together through migration 0034.
 
 ## Operations, access and international evaluation
 
@@ -30,7 +32,7 @@ Arabic switches the document to right-to-left reading order. The interface trans
 
 اختر **العربية** من شاشة الدخول أو الشريط العلوي أو الإعدادات أو غرفة الفيديو. للعودة اختر **English**. تبقى الأسماء والملاحظات والبيانات المسجلة بلغتها الأصلية.
 
-Rebuild the stack together through migration 0029. Read the [setup and acceptance guide](docs/OPERATIONS_DESK.md) before enabling optional services. The default installation never submits data to providers or authorities. Continue to use fictional records.
+Rebuild the stack together through migration 0034. Read the [setup and acceptance guide](docs/OPERATIONS_DESK.md) before enabling optional services. The default installation never submits data to providers or authorities. Continue to use fictional records.
 
 ## Phase 2 hospital workflows
 
@@ -48,7 +50,7 @@ The Angular app uses [API version 2](docs/API_CONTRACT.md) and the [error code r
 
 ## Operations update
 
-Run **Start-Veterinary.cmd** to rebuild the web and API containers and apply migrations through 0029. Use **admin@demo.vet** in the **demo** clinic for all modules. Existing credentials and demo data are retained. The default doctor account has a more limited menu.
+Run **Start-Veterinary.cmd** to rebuild the web and API containers and apply migrations through 0034. Use **admin@demo.vet** in the **demo** clinic for all modules. Existing credentials and demo data are retained. The default doctor account has a more limited menu.
 
 - [Doctor shifts](http://localhost:8080/work/shift) → [Available slots](http://localhost:8080/work/slots) → [Token queue](http://localhost:8080/work/queue)
 - [Base tariffs](http://localhost:8080/masters/tariffs) → [Price rules](http://localhost:8080/work/rate) → [Estimates and invoices](http://localhost:8080/work/invoice)

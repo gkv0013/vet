@@ -1,5 +1,7 @@
 # Veterinary platform module coverage
 
+The [branch workflow guide](CLINIC_RELEASE.md) covers additions through migration 0034. All 59 supplementary registers have explicit actions or internal decisions. Appointments use the booking workflow. Saving a document alone does not post financial, clinical or stock transactions. See the [transaction map](REGISTER_TRANSACTIONS.md) for the action attached to each register.
+
 **Catalog baseline: 13 December 2026.**
 
 This catalog contains **60 modules, 607 tailored fields and 12 functional groups**, mapped to every **F01–F50** workflow in the Global Veterinary App Blueprint. It is a coverage and implementation contract, not a statement that all listed workflows are clinically validated or production complete.

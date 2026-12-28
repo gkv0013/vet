@@ -1,0 +1,196 @@
+<header class="bar">
+ <h1>{{t("Practice office","إدارة العيادة")}}</h1>
+ <label>{{t("Branch","الفرع")}}
+  <select [(ngModel)]="branch" (ngModelChange)="open(pane())" [disabled]="busy()">
+   @for(b of branches();track b['id']){<option [value]="b['id']">{{b['name']}} · {{b['currency']}} · {{b['zone']}}</option>}
+  </select>
+ </label>
+</header>
+<nav class="bar" [attr.aria-label]="t('Office','الإدارة')">
+ @for(tab of sections;track tab[0]){
+  <button class="button" [class.primary]="pane()===tab[0]" [disabled]="busy()" (click)="open(tab[0])">{{t(tab[1],tab[2])}}</button>
+ }
+</nav>
+@if(error()){<p role="alert">{{error()}}</p>}
+@if(feedback()){<p role="status">{{feedback()}}</p>}
+@if(busy()){<p role="status">{{t("Working…","جارٍ التنفيذ…")}}</p>}
+<section class="panel" [attr.aria-busy]="busy()">
+ @if(pane()==='run'){
+  <h2>{{t("Activity by creation date","النشاط حسب تاريخ الإنشاء")}}</h2>
+  <fieldset [disabled]="busy()">
+   <label>{{t("From","من")}}<input type="date" [(ngModel)]="report.from"></label>
+   <label>{{t("Through","حتى")}}<input type="date" [(ngModel)]="report.to"></label>
+   <label>{{t("Group by","تجميع حسب")}}
+    <select [(ngModel)]="report.dimension">
+     @for(key of ['day','week','month','provider','state','kind'];track key){<option [value]="key">{{label(key)}}</option>}
+    </select>
+   </label>
+   <label>{{t("Measure","المقياس")}}
+    <select [(ngModel)]="report.metric">
+     <option value="count">{{t("Record count","عدد السجلات")}}</option>
+     <option value="quantity">{{t("Quantity","الكمية")}}</option>
+     @if(role==='admin'||role==='billing'){<option value="amount">{{t("Amount","القيمة")}}</option>}
+    </select>
+   </label>
+   <label>{{t("Entry type (optional)","نوع السجل (اختياري)")}}<input [(ngModel)]="report.kind" placeholder="invoice"></label>
+   <label>{{t("Status (optional)","الحالة (اختياري)")}}<input [(ngModel)]="report.status" placeholder="posted"></label>
+  </fieldset>
+  <div class="bar">
+   <button class="button primary" [disabled]="busy()" (click)="load()">{{t("Run report","إعداد التقرير")}}</button>
+   <button class="button" [disabled]="busy()" (click)="exportAll()">{{t("Export all groups","تصدير كل المجموعات")}}</button>
+   <input maxlength="80" [placeholder]="t('Report name','اسم التقرير')" [attr.aria-label]="t('Report name','اسم التقرير')" [(ngModel)]="reportName">
+   <button class="button" [disabled]="busy()||!reportName.trim()" (click)="save('saveReport')">{{t("Save to dashboard","حفظ في لوحة المعلومات")}}</button>
+  </div>
+ }
+ @if(pane()==='reports'){
+  <h2>{{t("My saved reports","تقاريري المحفوظة")}}</h2>
+  <fieldset [disabled]="busy()">
+   @for(card of overview();track card.report['id']){
+    <button class="choice" (click)="showReport(card.report)">
+     <strong>{{card.report['name']}}</strong><br>
+     {{card.records}} {{t("records","سجلات")}} · {{card.groups}} {{t("groups","مجموعات")}}
+    </button>
+   }
+  </fieldset>
+ }
+ @if(pane()==='reviews'){
+  <label>{{t("Reason for the next decision","سبب القرار التالي")}}<input [(ngModel)]="voteReason" maxlength="400"></label>
+ }
+ @if(pane()==='rules'){
+  <h2>{{t("Approvals for new drafts","الموافقات للمسودات الجديدة")}}</h2>
+  <fieldset [disabled]="busy()">
+   <label>{{t("Workflow","الإجراء")}}
+    <select [(ngModel)]="workflow" (ngModelChange)="reviewers=[]">
+     @for(key of ['purchase','expense','payroll'];track key){<option [value]="key">{{label(key)}}</option>}
+    </select>
+   </label>
+   <label>{{t("Minimum amount","الحد الأدنى")}}<input type="number" min="0" [(ngModel)]="threshold"></label>
+   <label>{{t("Enabled","مفعّل")}}<input type="checkbox" [(ngModel)]="enabled"></label>
+  </fieldset>
+  @if(enabled){
+   <p>{{t("Select up to five reviewers in order. The draft creator is skipped.","اختر حتى خمسة مراجعين بالترتيب. لا يمكن لمنشئ المسودة مراجعتها.")}}</p>
+   <fieldset [disabled]="busy()">
+    @for(s of staff();track s['id']){
+     @if(eligible(s)){
+      @let order = reviewers.indexOf(cell(s,'id'));
+      <label>{{order>=0?order+1+' · ':''}}{{s['name']}} · {{s['role']}}
+       <input type="checkbox" [checked]="order>=0" [disabled]="order<0&&reviewers.length>=5" (change)="setReviewer(s)">
+      </label>
+     }
+    }
+   </fieldset>
+  }
+  <button class="button primary" [disabled]="busy()||(enabled&&!reviewers.length)" (click)="save('rule')">{{t("Save rule","حفظ القاعدة")}}</button>
+ }
+ @if(pane()==='leads'&&lead){
+  <fieldset [disabled]="busy()">
+   <label>{{t("Stage","المرحلة")}}
+    <select [(ngModel)]="stage">
+     @for(key of ['new','contacted','qualified','waiting'];track key){<option [value]="key">{{label(key)}}</option>}
+    </select>
+   </label>
+   <label>{{t("Assign to","المسؤول")}}
+    <select [(ngModel)]="assigned">
+     <option value="">{{t("Choose staff","اختر الموظف")}}</option>
+     @for(s of staff();track s['id']){<option [value]="s['id']">{{s['name']}}</option>}
+    </select>
+   </label>
+   <label>{{t("Follow up","المتابعة")}}<input type="date" [(ngModel)]="due"></label>
+   <label>{{t("Note","الملاحظة")}}<textarea [(ngModel)]="note" maxlength="500"></textarea></label>
+  </fieldset>
+  <button class="button primary" [disabled]="busy()||!assigned||!due||!note.trim()" (click)="save('advance')">{{t("Save follow-up","حفظ المتابعة")}}</button>
+ }
+ @if(pane()==='permission'||pane()==='audience'){
+  <label>{{t("Channel","القناة")}}
+   <select [(ngModel)]="channel" [disabled]="busy()" (ngModelChange)="recipientIds.clear();pane()==='audience'&&load()">
+    @for(key of ['Email','SMS','WhatsApp'];track key){<option [value]="key">{{key}}</option>}
+   </select>
+  </label>
+ }
+ @let picking = pane()==='permission'||pane()==='portal';
+ @if(picking){
+  <div class="bar">
+   <label>{{t("Patient or owner","المريض أو المالك")}}<input [(ngModel)]="search" maxlength="120" (keydown.enter)="!busy()&&load()"></label>
+   <button class="button" [disabled]="busy()" (click)="load()">{{t("Search","بحث")}}</button>
+  </div>
+  <fieldset [disabled]="busy()">
+   <label>{{t("Patient","المريض")}}
+    <select [(ngModel)]="patient" (ngModelChange)="choosePatient()">
+     <option value="">{{t("Choose patient","اختر المريض")}}</option>
+     @for(p of patients();track p['id']){<option [value]="p['id']">{{p['name']}}</option>}
+    </select>
+   </label>
+   @if(pane()==='portal'){
+    <label>{{t("Appointment","الموعد")}}
+     <select [(ngModel)]="visit">
+      <option value="">{{t("Allow new booking","السماح بحجز جديد")}}</option>
+      @for(v of visits();track v['id']){<option [value]="v['id']">{{v['name']}}</option>}
+     </select>
+    </label>
+   }@else{
+    <label>{{t("Allow campaign messages","السماح برسائل الحملات")}}<input type="checkbox" [(ngModel)]="enabled"></label>
+   }
+   <label>{{t("Authorization reference","مرجع الإذن")}}<input [(ngModel)]="evidence" maxlength="160"></label>
+  </fieldset>
+  @if(pane()==='portal'){
+   <p>{{t("Verify the owner before issuing a private link. It includes balances and published summaries.","تحقق من المالك قبل إصدار الرابط الخاص. يتضمن الأرصدة والملخصات المنشورة.")}}</p>
+   <div class="bar">
+    <button class="button primary" [disabled]="busy()||!patient||evidence.trim().length<2" (click)="save('portal')">{{t("Issue private link","إصدار رابط خاص")}}</button>
+    <button class="button" [disabled]="busy()||!patient" (click)="save('revokePortal')">{{t("Revoke access","إلغاء الوصول")}}</button>
+   </div>
+   @if(privateLink()){
+    <label>{{t("Copy now and share privately with the verified owner","انسخ الآن وشارك مع المالك فقط")}}
+     <input #link readonly dir="ltr" [value]="privateLink()" (focus)="link.select()">
+    </label>
+   }
+  }@else{
+   <button class="button primary" [disabled]="busy()||!patient||evidence.trim().length<2" (click)="save('permission')">{{t("Record decision","تسجيل القرار")}}</button>
+  }
+ }
+ @if(pane()==='audience'){
+  <fieldset [disabled]="busy()">
+   <label>{{t("Campaign name","اسم الحملة")}}<input [(ngModel)]="campaignName" maxlength="100"></label>
+   <label>{{t("Send from (device time)","بدء الإرسال بتوقيت الجهاز")}}<input type="datetime-local" [(ngModel)]="start"></label>
+   <label>{{t("Message","الرسالة")}}<textarea [(ngModel)]="message" maxlength="600"></textarea></label>
+  </fieldset>
+  <button class="button primary" [disabled]="busy()||!start||!message.trim()||!campaignName.trim()||!recipientIds.size||recipientIds.size>100" (click)="save('campaign')">
+   {{t("Queue campaign","جدولة الحملة")}} · {{recipientIds.size}} / 100
+  </button>
+ }
+ @if(!picking&&rows().length){
+  @let keys = columns(rows());
+  @let interactive = ['leads','reports','reviews','audience'].includes(pane());
+  <div class="scroll" tabindex="0">
+   <table>
+    <thead><tr>
+     @if(interactive){<th>{{t("Action","الإجراء")}}</th>}
+     @for(key of keys;track key){<th scope="col">{{label(key)}}</th>}
+    </tr></thead>
+    <tbody>
+     @for(row of rows();track $index){
+      <tr>
+       @if(interactive){
+        <td>
+         @if(pane()==='leads'&&row['open']){<button class="button" [disabled]="busy()" (click)="edit(row)">{{t("Follow up","متابعة")}}</button>}
+         @if(pane()==='reviews'&&row['mine']){
+          <button class="button primary" [disabled]="busy()||voteReason.trim().length<2" (click)="save('approve',row)">{{t("Approve","موافقة")}}</button>
+          <button class="button" [disabled]="busy()||voteReason.trim().length<2" (click)="save('reject',row)">{{t("Reject","رفض")}}</button>
+         }
+         @if(pane()==='reports'){<button class="button" [disabled]="busy()" (click)="showReport(row)">{{t("Run","عرض")}}</button>}
+         @if(pane()==='audience'){<input type="checkbox" [attr.aria-label]="row['patient']" [disabled]="busy()" [checked]="recipientIds.get(cell(row,'owner'))===row['id']" (change)="select(row)">}
+        </td>
+       }
+       @for(key of keys;track key){<td><bdi>{{cell(row,key)}}</bdi></td>}
+      </tr>
+     }
+    </tbody>
+   </table>
+  </div>
+ }@else if(!busy()&&!error()&&!patients().length){<p>{{t("No records found.","لا توجد سجلات.")}}</p>}
+ <div class="bar">
+  <button class="button" [disabled]="busy()||offset===0" (click)="load(offset-50)">{{t("Previous","السابق")}}</button>
+  {{offset/50+1}}
+  <button class="button" [disabled]="busy()||!more" (click)="load(offset+50)">{{t("Next","التالي")}}</button>
+  <button class="button" [disabled]="busy()" (click)="load(offset)">{{t("Refresh","تحديث")}}</button>
+ </div>
+</section>

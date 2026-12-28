@@ -1,0 +1,149 @@
+@if (allowed) {
+<section>
+  <h2>{{t("Account reconciliation & payroll|مطابقة الحسابات والرواتب")}}</h2>
+  <div class="line">
+    <label>{{t("Branch")}}
+      <select [(ngModel)]="branch" (ngModelChange)="changeBranch()" [disabled]="busy()">
+        @for (b of branches();track b["id"]) {
+          <option [value]="b['id']">{{b["name"]}} · {{b["currency"]}} · {{b["zone"]}}</option>
+        }
+      </select>
+    </label>
+    @if (account(); as a) { <strong>{{t("Account")}} · {{a["name"]}} ({{a["bankCurrency"]}})</strong> }
+    @if (posting(); as p) { <strong>{{t("Posting|قيد")}} · {{p["name"]}} · {{p["amount"]}} {{p["currency"]}}</strong> }
+  </div>
+  <nav>
+    @for (section of tabs; track section) {
+      <button class="button" [class.primary]="tab()===section" (click)="open(section)" [disabled]="busy()">{{t(section)}}</button>
+    }
+  </nav>
+  @if (tab()==='accounts') {
+    <p>{{t("Add accounts and import statements in Clinic operations → Bank feeds. Choose a completed day and refresh before closing. Amounts are in branch currency except Original.|أضف الحسابات واستورد الكشوف في عمليات العيادة. اختر يوما منتهيا وحدث قبل الإقفال. المبالغ بعملة الفرع باستثناء المبلغ الأصلي.")}}</p>
+  } @else if (tab()==='statements' || tab()==='postings') {
+    <p>{{t("Select the bank account first, then a posting and a statement line. Use Operations desk for grouped matching and corrections.|اختر الحساب ثم القيد ثم سطر الكشف. استخدم مكتب العمليات للمطابقات المجمعة والتصحيحات.")}}</p>
+  } @else if (tab()==='contributions') {
+    <p>{{t("Rules apply to all branch contracts. Each percentage applies to gross per period above the lower limit up to the upper limit. To stop a rule, enter a later revision with zero rates.|تطبق القواعد على عقود الفرع. النسبة للمبلغ بين الحدين من إجمالي الفترة. لإيقاف القاعدة أضف إصدارا لاحقا بنسب صفرية.")}}</p>
+  } @else if (tab()==='contracts') {
+    <p>{{t("Create the original contract and pay drafts in Clinic operations. Changes take effect on the selected date. Split payroll periods at each rate change.|أنشئ العقد ومسودات الراتب في عمليات العيادة. تسري التعديلات من التاريخ المحدد. قسم فترات الرواتب عند تغير السعر.")}}</p>
+  }
+  <div class="line">
+    @if (tab()==='accounts') {
+      <label>{{t("As of|حتى تاريخ")}}<input type="date" [(ngModel)]="day" [disabled]="busy()" (ngModelChange)="selection.set(null)"></label>
+    }
+    <label>{{t("Search")}}<input type="search" [(ngModel)]="q" (keydown.enter)="!busy() && load()" maxlength="120"></label>
+    <button class="button" (click)="load()" [disabled]="busy()">{{t("Refresh")}}</button>
+  </div>
+  @if (error()) { <p role="alert" class="notice danger">{{error()}}</p> }
+  @if (message()) { <p role="status" class="notice">{{message()}}</p> }
+  <div class="grid">
+    <table>
+      <thead>
+        <tr>
+          <th>{{t("Select")}}</th>
+          @for (key of columns(); track key) { <th>{{title(key)}}</th> }
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track $index) {
+          <tr [class.selected]="row===selection()">
+            <td>
+              @if (row["id"]) {
+                <button class="button" (click)="select(row)" [disabled]="busy()">{{t("Select")}}</button>
+              } @else { {{$index+1+offset}} }
+            </td>
+            @for (key of columns();track key) { <td><bdi>{{format(row[key])}}</bdi></td> }
+          </tr>
+        } @empty {
+          <tr><td [attr.colspan]="columns().length+1">{{busy()?t("Loading…"):t("No records found.")}}</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <div class="line">
+    <button class="button" [disabled]="busy() || offset===0" (click)="load(offset-50)">{{t("Previous")}}</button>
+    <button class="button" [disabled]="busy() || !more" (click)="load(offset+50)">{{t("Next")}}</button>
+  </div>
+  @if (tab()==='postings' && posting() && account()) {
+    <button class="button primary" [disabled]="busy()" (click)="open('statements')">{{t("Select matching statement|اختر سطر الكشف المطابق")}}</button>
+  }
+  @if (tab()==='payouts' && selection(); as slip) {
+    <p>{{t("Employee / employer amounts by rule|مبالغ الموظف وصاحب العمل حسب القاعدة")}} · {{format(slip["rules"])}}</p>
+  }
+  @if (action() && (account() || action()==='contribution' || action()==='amendContract' || action()==='correctPayment')) {
+    <form class="panel" (ngSubmit)="submit()" ngNativeValidate>
+      <h3>{{t(action()==="payout" ? payout : action())}}</h3>
+      @if (action()==='correctPayment') {
+        <label><input type="checkbox" required name="confirmed" [(ngModel)]="values['confirmed']">
+          {{t("I verified the bank never processed this transfer. Offset both branches for internal transfers.|تأكدت من عدم تنفيذ البنك لهذا التحويل. اعكس طرفي التحويل الداخلي.")}}
+        </label>
+      }
+      @if (action()==='accountClose') {
+        <p>{{t("Statement date|تاريخ الكشف")}} · {{values["day"]}}</p>
+        <label>{{t("Closing balance in account currency|الرصيد الختامي بعملة الحساب")}}
+          <input name="balance" type="text" inputmode="decimal" [(ngModel)]="values['balance']" required>
+        </label>
+      }
+      @if (action()==='realize') {
+        <div class="line">
+          <label>{{t("Signed original amount|المبلغ الأصلي مع الإشارة")}}<input required type="number" step="any" name="foreignAmount" [(ngModel)]="values['foreignAmount']"></label>
+          <label>{{t("Local statement minus posting|المبلغ المحلي للكشف ناقص القيد")}}<input required type="number" step="any" name="difference" [(ngModel)]="values['difference']"></label>
+        </div>
+      }
+      @if (action()==='amendContract' || action()==='contribution') {
+        <label>{{t("Effective date|تاريخ السريان")}}<input required type="date" name="day" [(ngModel)]="values['day']"></label>
+        @if (action()==='contribution') {
+          <label>{{t("Rule code|رمز القاعدة")}}<input required name="code" maxlength="24" pattern="[a-zA-Z0-9_\-]+" [(ngModel)]="values['code']"></label>
+        }
+        <div class="line">
+          @for (f of (action()==='contribution' ?
+            [['floor','Lower limit|الحد الأدنى'],['ceiling','Upper limit|الحد الأعلى'],['employee','Employee %|الموظف ٪'],['employer','Employer %|صاحب العمل ٪']] :
+            [['price','Hourly rate|سعر الساعة'],['hours','Regular hours|الساعات العادية'],['factor','Overtime multiplier|معامل العمل الإضافي'],['withhold','Withholding %|نسبة الاستقطاع']]); track f[0]) {
+            <label>{{t(f[1])}}<input required type="number" step="any" min="0" [name]="f[0]" [(ngModel)]="values[f[0]]"></label>
+          }
+        </div>
+      }
+      @if (action()==='interbranch') {
+        <div class="line">
+          <label>{{t("Receiving branch|الفرع المستلم")}}
+            <select required name="destination" [(ngModel)]="values['destination']" (ngModelChange)="destination($event)" [disabled]="busy()">
+              <option value="">—</option>
+              @for (b of branches();track b['id']) {
+                @if (b["id"]!==branch && b["currency"]===account()?.["bankCurrency"]) {
+                  <option [value]="b['id']">{{b["name"]}}</option>
+                }
+              }
+            </select>
+          </label>
+          <label>{{t("Receiving account|الحساب المستلم")}}
+            <select required name="destinationAccount" [(ngModel)]="values['destinationAccount']">
+              <option value="">—</option>
+              @for (a of recipients();track a["id"]) {
+                <option [value]="a['id']">{{a["name"]}} · {{a["currency"]}}</option>
+              }
+            </select>
+          </label>
+        </div>
+      }
+      @if (action()==='payout') {
+        <label>{{t("Settlement|تسوية")}}
+          <select name="payout" [(ngModel)]="payout">
+            @for (item of ["payNet","payDeductions","payEmployer"];track item) { <option [value]="item">{{t(item)}}</option> }
+          </select>
+        </label>
+      }
+      @if (action()==='payout' || action()==='interbranch') {
+        <label>{{t("Amount")}}<input required type="number" step="any" min="0" name="amount" [(ngModel)]="values['amount']"></label>
+        <p><label><input type="checkbox" required name="confirmed" [(ngModel)]="values['confirmed']">
+          {{t("I verified the external transfer. This action records it in the ledger only.|تحققت من التحويل الخارجي. يسجل هذا الإجراء التحويل في الدفتر فقط.")}}</label>
+        </p>
+      }
+      <div class="line">
+        <label>{{t("Reference")}}<input required minlength="2" maxlength="80" name="reference" [(ngModel)]="values['reference']"></label>
+        <button class="button primary" [disabled]="busy()">{{t(action()==="payout" ? payout : action())}}</button>
+      </div>
+    </form>
+  } @else if (!account() && ['payouts','transfers','statements','postings'].includes(tab())) {
+    <p>{{t("Select an account in Bank accounts.|اختر الحساب من قائمة الحسابات المصرفية.")}}</p>
+  }
+</section>
+}

@@ -52,6 +52,20 @@ function client() {
 }
 
 describe("Authenticated mutation boundaries", () => {
+  it("keeps branch queries CSRF-protected and reserves command keys for writes", async () => {
+    const { api, request, replies } = client();
+    for (const area of ["checkout", "finance", "clinical", "office"]) {
+      for (const method of ["query", "command"]) {
+        const result = api.post(`/expansion/${area}/${method}`, { branch: "test", action: "sample" });
+        const index = replies.length - 1;
+        const headers = request.mock.calls[index][2].headers;
+        expect(headers.get("X-CSRF-Token")).toBe(session.csrfToken);
+        expect(headers.has("Idempotency-Key")).toBe(method === "command");
+        replies[index].next({ id: "sample" });
+        await result;
+      }
+    }
+  });
   it("sends browser credentials, CSRF and a command identity without exposing the session cookie", async () => {
     const { api, request, replies } = client();
     const result = api.post("/owners", { name: "Demo Owner" });

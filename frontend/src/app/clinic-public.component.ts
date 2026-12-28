@@ -2,19 +2,34 @@ import { Component, inject, input, OnInit, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { PreferencesService } from "./preferences.service";
 import { ApiService } from "./api.service";
+import { OwnerBookingComponent } from "./booking.component";
 
-interface Site {name:string;body:string;day:string;type?:string;expires?:string}
+interface Site {
+ name:string;body:string;day:string;type?:string;expires?:string;currency?:string;
+ appointments?:{service:string;starts:string;status:string}[];
+ summaries?:{label:string;summary:string}[];
+ invoices?:{label:string;due:string}[];
+}
 
 @Component({
  selector:"vet-clinic-public",
- standalone:true,imports:[FormsModule],
+ standalone:true,imports:[FormsModule,OwnerBookingComponent],
  styles:[`main{max-width:37rem;padding:clamp(1rem,4vw,3rem);margin:5vh auto}p{white-space:pre-wrap;overflow-wrap:anywhere}form,label{display:grid;gap:.5rem}form{gap:1rem}input,textarea{padding:.8rem;border-radius:.6rem;border:1px solid #91b8ac;font:inherit;min-width:0}`],
  template:`
  <main class="panel" [attr.dir]="rtl()?'rtl':'ltr'">
   @if(site();as page){
    <h1>{{page.name}}</h1>
    <p>{{page.body}}</p>
-   @if(done()){
+   @if(page.type==='portal'){
+    <h2>{{rtl()?"المواعيد":"Upcoming appointments"}}</h2>
+    @for(a of page.appointments;track $index){<p>{{a.service}} · {{a.starts}} · {{a.status}}</p>}
+    @empty{<p>{{rtl()?"لا توجد مواعيد قادمة":"No upcoming appointments"}}</p>}
+    @if(page.summaries?.length){<h2>{{rtl()?"ملخصات الزيارات":"Shared visit summaries"}}</h2>
+     @for(s of page.summaries;track $index){<p><strong>{{s.label}}</strong></p><p>{{s.summary}}</p>}}
+    @if(page.invoices?.length){<h2>{{rtl()?"المبالغ المستحقة":"Invoice balances"}}</h2>
+     @for(i of page.invoices;track $index){<p>{{i.label}} · {{page.currency}} {{i.due}}</p>}}
+    <vet-owner-booking [invitation]="code()" (back)="exit()" />
+   }@else if(done()){
     @if(page.type==="decision"){
       <p role="status">{{rtl()?"تم تسجيل القرار للمراجعة.":"Your decision was recorded for review."}}</p>
     }@else{
@@ -60,9 +75,17 @@ export class ClinicPublicComponent implements OnInit{
  decision="";
  signer="";
  confirm=false;
+ exit(){location.replace("/");}
  data={name:"",contact:"",animal:"",day:"",reason:"",consent:false,key:crypto.randomUUID()};
  async ngOnInit(){
-  try{this.site.set(await this.api.post<Site>("/clinic/public",{action:"page",code:this.code()}));}
+  try{
+   const site=await this.api.post<Site>("/clinic/public",{action:"page",code:this.code()});
+   this.site.set(site);
+   if(site.type==="portal" && site.expires){
+    const lifetime=Math.min(300000,Date.parse(site.expires)-Date.now());
+    setTimeout(()=>{this.site.set(null);this.error.set(this.rtl()?"انتهت الجلسة":"Session ended. Reopen an active link to continue.");},Math.max(lifetime,0));
+   }
+  }
   catch{this.error.set(this.rtl()?"هذه الصفحة غير متاحة.":"This page is unavailable. Contact the clinic.");}
  }
  async send(){

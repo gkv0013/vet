@@ -1,0 +1,121 @@
+<section [attr.dir]="preferences.rtl() ? 'rtl' : 'ltr'">
+  <div class="bar">
+    <h2>{{ text("Branch clinical care|الرعاية السريرية بالفرع") }}</h2>
+    <label>{{ text("Branch|الفرع") }}
+      <select [(ngModel)]="branch" [disabled]="busy() || !!row" (ngModelChange)="open(tabs[0])">
+        @for (site of branches(); track site.id) { <option [value]="site.id">{{ site["name"] }}</option> }
+      </select>
+    </label>
+  </div>
+  <nav class="bar">
+    @for (tab of tabs; track tab) {
+      <button class="button" [class.primary]="view === tab" [disabled]="busy() || !!row"
+        (click)="open(tab)">{{ text(labels[tab]) }}</button>
+    }
+  </nav>
+  @if (stay) {
+    <h3>{{ stay["name"] }} · {{ text(labels[view]) }}</h3>
+    <button class="button" [disabled]="busy() || !!row" (click)="open('ward')">{{ text("Back to ward|العودة إلى القسم") }}</button>
+  }
+  @if (error()) { <p class="notice danger" role="alert">{{ error() }}</p> }
+  @if (message()) { <p class="notice" role="status">{{ message() }}</p> }
+  @if (!row) {
+    <div class="bar">
+      <input type="search" [(ngModel)]="filter" [disabled]="busy()" (keydown.enter)="refresh()"
+        [placeholder]="text('Search by name or detail|البحث بالاسم أو التفاصيل')" />
+      <button class="button" [disabled]="busy()" (click)="refresh()">{{ text("Search or refresh|بحث أو تحديث") }}</button>
+      <button class="button" [disabled]="busy() || !offset" (click)="refresh(offset - 50)">{{ text("Previous|السابق") }}</button>
+      <button class="button" [disabled]="busy() || !page().more" (click)="refresh(offset + 50)">{{ text("Next|التالي") }}</button>
+    </div>
+  }
+  <div class="cards" [class.single]="!!row">
+    @for (entry of row ? [row] : page().items; track entry.id) {
+      <article class="panel">
+        <h3>{{ entry["name"] || entry["date"] }}</h3>
+        <dl>
+          @for (item of details(entry); track item.key) {
+            <dt>{{ title(item.key) }}</dt><dd><bdi>{{ item.value }}</bdi></dd>
+          }
+        </dl>
+        @if (!row) {
+          <div class="bar">
+            @for (op of allowed(entry); track op) {
+              <button class="button" [disabled]="busy()" (click)="select(entry,op)">{{ text(labels[op]) }}</button>
+            }
+          </div>
+        }
+      </article>
+    } @empty {
+      <p>{{ busy() ? text("Loading…|جار التحميل…") : text("No records found.|لا توجد سجلات.") }}</p>
+    }
+  </div>
+  @if (row) {
+    <form class="panel" (ngSubmit)="save()" ngNativeValidate>
+      <h3>{{ text(labels[action]) }}</h3>
+      @if (action === "substitute") {
+        <p>{{ text("Enter a complete new prescription. Approval stops the remaining balance of the existing order. No dose conversion is calculated.|أدخل وصفة جديدة كاملة. الاعتماد يلغي الرصيد المتبقي من الوصفة السابقة. لا يتم تحويل الجرعة تلقائياً.") }}</p>
+      }
+      @if (action === "observe") {
+        <p>{{ text("Enter at least one measurement.|أدخل قياساً واحداً على الأقل.") }}</p>
+      }
+      @if (action === "setViewer") {
+        <p>{{ text("Use an approved HTTPS host and optional path without credentials or query parameters. Saving invalidates existing links.|استخدم رابط HTTPS معتمداً دون بيانات دخول أو معلمات. الحفظ يبطل الروابط السابقة.") }}</p>
+      }
+      @if (action === "linkStudy" || action === "viewStudy") {
+        <p>{{ text("Check the study UID and patient against the external archive. Opening the viewer shares this UID with the displayed host.|تحقق من معرف الدراسة والمريض في الأرشيف. فتح العارض يشارك المعرف مع الموقع المعروض.") }}</p>
+      }
+      <fieldset [disabled]="busy() || !!viewerUrl()">
+        @for (f of inputs; track f.key) {
+          @if (f.type === "lookup") {
+            <div class="bar">
+              <input type="search" name="search" [(ngModel)]="term" [placeholder]="text('Name or code|الاسم أو الرمز')"
+                (keydown.enter)="$event.preventDefault(); loadChoices()" />
+              <button type="button" class="button" (click)="loadChoices()">{{ text("Search|بحث") }}</button>
+              <button type="button" class="button" [disabled]="!choiceOffset" (click)="loadChoices(choiceOffset - 50)">{{ text("Previous|السابق") }}</button>
+              <button type="button" class="button" [disabled]="!choices().more" (click)="loadChoices(choiceOffset + 50)">{{ text("Next|التالي") }}</button>
+            </div>
+          }
+          <label>{{ text(f.label) }}{{ f.optional ? "" : " *" }}
+            @switch (f.type) {
+              @case ("lookup") {
+                <select [name]="f.key" [(ngModel)]="values[f.key]" required>
+                  <option value="">—</option>
+                  @for (option of choices().items; track option.id) {
+                    <option [value]="option.id">{{ option["name"] }}
+                      @if (option["expiry"]) { · {{ option["expiry"] }} · {{ option["units"] }} }
+                    </option>
+                  }
+                </select>
+              }
+              @case ("choice") {
+                <select [name]="f.key" [(ngModel)]="values[f.key]" required>
+                  <option value="">—</option>
+                  @for (choice of options[f.key]; track choice) { <option [value]="choice">{{ title(choice) }}</option> }
+                </select>
+              }
+              @case ("memo") {
+                <textarea [name]="f.key" [(ngModel)]="values[f.key]" rows="3" [required]="!f.optional" [maxlength]="f.key === 'note' ? 600 : 4000"></textarea>
+              }
+              @case ("check") {
+                <input type="checkbox" [name]="f.key" [(ngModel)]="values[f.key]" required />
+              }
+              @default {
+                <input [type]="f.type" [name]="f.key" [(ngModel)]="values[f.key]" [required]="!f.optional" step="any"
+                  [maxlength]="f.key === 'endpoint' ? 350 : f.key === 'uid' ? 64 : 160" />
+              }
+            }
+          </label>
+        }
+      </fieldset>
+      <div class="bar">
+        @if (viewerUrl()) {
+          <a [href]="viewerUrl()" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"
+            class="button primary">{{ text("Open approved viewer|فتح العارض المعتمد") }}</a>
+        } @else {
+          <button class="button primary" [disabled]="busy()">{{ text(labels[action]) }}</button>
+        }
+        <button class="button" type="button" (click)="close()" [disabled]="busy()">{{ text("Cancel|إلغاء") }}</button>
+      </div>
+    </form>
+  }
+</section>

@@ -1,6 +1,8 @@
 # Veterinary Workspace delivery guide
 
-**15 December 2026 · Evaluation build · Migrations through 0029**
+**28 December 2026 · Evaluation build · Migrations through 0034**
+
+See the [branch release guide](CLINIC_RELEASE.md) for checkout, account reconciliation, payroll, prescribing, ward care, approvals, owner access, CRM and private provider interfaces. Branch-scoped staff use the dedicated branch tabs for permitted clinical work. The older clinic-wide routes remain restricted.
 
 Use fictional data. Run **Start-Veterinary.cmd** in the Veterinary project to build the three application services against the upgraded database. Check [readiness](http://localhost:8080/api/ready) and sign in at [the local app](http://localhost:8080). Preserve the deployment keys and database volume on upgrades. Follow the [release checks](RELEASE_CHECKS.md) before using any external service.
 

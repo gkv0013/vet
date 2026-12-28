@@ -1,4 +1,21 @@
 <section class="clinic" [attr.dir]="rtl()?'rtl':'ltr'">
+ <nav class="bar" aria-label="Departments">
+  <button class="button" [class.primary]="page()==='core'" (click)="page.set('core')">{{t("Operations|العمليات")}}</button>
+  @if(admin||role==='billing'){
+   <button class="button" [class.primary]="page()==='pos'" (click)="page.set('pos')">{{t("Cashier & returns|الصندوق والمرتجعات")}}</button>
+   <button class="button" [class.primary]="page()==='finance'" (click)="page.set('finance')">{{t("Accounts & payroll|الحسابات والرواتب")}}</button>
+  }
+  @if(admin||role==='vet'||role==='nurse'||role==='inventory'){
+   <button class="button" [class.primary]="page()==='clinical'" (click)="page.set('clinical')">{{t("Branch care|رعاية الفرع")}}</button>
+  }
+  <button class="button" [class.primary]="page()==='office'" (click)="page.set('office')">{{t("Reports, approvals & CRM|التقارير والموافقات والعملاء")}}</button>
+ </nav>
+ @switch(page()){
+  @case("office"){@defer (on immediate){<vet-office />}}
+  @case("pos"){@defer (on immediate){<vet-checkout-v2 />}}
+  @case("finance"){@defer (on immediate){<vet-finance-v2 />}}
+  @case("clinical"){@defer (on immediate){<vet-clinical-v2 />}}
+  @default{
  <header class="bar"><h1>{{t("Clinic operations|عمليات العيادة")}}</h1>
   <select aria-label="Branch" [(ngModel)]="branch" (ngModelChange)="open(area())" [disabled]="busy()">
    @for(b of branches();track b['id']){<option [value]="b['id']">{{b['name']}} · {{b['currency']}} · {{b['zone']}}</option>}
@@ -76,7 +93,7 @@
      @for(k of tabs();track k){<button class="button" [disabled]="busy()" [class.primary]="k===mode" (click)="reset(k)">{{t(actions[k][0])}}</button>}
     </div>
     @if(mode==='preview'){
-     <p>{{t("Select chargeable items above. Set missing tariffs under Charge rules. Check for existing manual invoices before billing.|اختر البنود أعلاه. حدد التعرفات الناقصة وتحقق من الفواتير اليدوية السابقة.")}}</p>
+     <p>{{t("Select items above and check previous invoices. Use Charge rules for missing prices.|اختر البنود وتحقق من الفواتير السابقة وحدد الأسعار الناقصة في قواعد الفوترة.")}}</p>
      @if(admin){
       <button class="button" [disabled]="busy()" (click)="lookup('sale')">{{t("Add retail batch by code|إضافة دفعة بيع بالرمز")}}</button>
       @for(item of cart;track item.lot){
@@ -119,6 +136,9 @@
    <article class="panel" [class.printable]="!!bill.id">
     <h2>{{session.tenant.name}} · {{bill.label||t("Invoice review|مراجعة الفاتورة")}}</h2>
     <p>{{label(patient)}}</p>
+    @if(bill.existingInvoices?.length&&!bill.id){
+     <p class="notice warning">{{t("Check earlier invoices in Cashier before charging.|راجع الفواتير السابقة قبل التحصيل.")}} {{bill.existingInvoices?.join(", ")}}</p>
+    }
     @for(line of bill.lines;track $index){<p>{{line["name"]}} × {{line["qty"]}} · {{line["price"]}} · {{t("Tax|ضريبة")}} {{line["tax"]}} · {{t("Discount|خصم")}} {{line["discount"]}} · <strong>{{line["total"]}}</strong></p>}
     <h3>{{bill.currency}} {{bill.total}}</h3>
     @if(!bill.id){
@@ -145,5 +165,7 @@
     </div>
    </section>
   </div>
+ }
+  }
  }
 </section>

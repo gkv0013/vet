@@ -1,5 +1,11 @@
 # Veterinary Workspace API contract
 
+## Branch workflows through 0034
+
+Use `POST /api/expansion/{area}/query` for lists and `POST /api/expansion/{area}/command` for writes. Supported areas are [checkout](CHECKOUT_V2.md), [finance](FINANCE_V2.md), [clinical](CLINICAL_V2.md) and [office](CLINIC_RELEASE.md). Both endpoints require a session, CSRF header, branch UUID and action. Actor and tenant are session-derived. Queries accept optional `q` and an integer `offset` from 0 to 1,000,000. The result has up to 50 `items` and a `more` flag. Writes require a UUID `Idempotency-Key`. A changed payload or actor cannot reuse a key.
+
+Office queries include `run`, `reports`, `overview`, `rules`, `reviews`, `staff`, `leads`, `visits`, `audience` and `campaigns`. Commands include `saveReport`, `rule`, `vote`, `advance`, `portal`, `revokePortal`, `permission` and `campaign`. The portal code appears only in the first successful response. Reissue if lost. Use the existing public page and owner booking endpoints with that code. See [private adapters](CLINIC_RELEASE.md#private-service-adapters) for separate deployment credentials.
+
 ## Clinic operations
 
 Migrations 0026–0029 add three JSON endpoints. Use the [staff guide](CLINIC_OPERATIONS.md) for workflow prerequisites and CSV formats. Send X-API-Version 2 for the standard response envelope. Tenant and user come from the session. Branch restrictions apply to both authenticated endpoints.

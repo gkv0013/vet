@@ -178,6 +178,12 @@ export class OwnerBookingComponent {
   readonly done = signal("");
   readonly cancelling = signal(false);
   code = "";
+  @Input() set invitation(code: string) {
+    if (code && code !== this.code) {
+      this.code = code;
+      void this.find();
+    }
+  }
   choice: Slot | null = null;
   readonly fmt = dateText;
   async find(day?: string) {

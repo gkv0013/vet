@@ -941,6 +941,111 @@ class ApiIntegrationTests(unittest.TestCase):
         self.call("admin", "POST", save, {"branch": branch, "action": "unpublish"})
         self.assertEqual(anonymous.request("POST", public, read).status, 404)
 
+    def test_053e_expansion_queries_are_role_and_branch_scoped(self) -> None:
+        branch = self.clients["admin"].tenant["id"]
+        for area, action, allowed, denied in (
+            ("clinical", "patients", "vet", "billing"),
+            ("checkout", "retail", "billing", "vet"),
+            ("finance", "accounts", "billing", "nurse"),
+            ("office", "rules", "admin", "reception"),
+        ):
+            with self.subTest(area=area):
+                path = f"/api/expansion/{area}/query"
+                body = {"branch": branch, "action": action, "q": "", "offset": 0}
+                response = self.call(allowed, "POST", path, body, auto_key=False, api_version=2)
+                self.assertTrue(response["success"])
+                self.assertEqual(response["code"], "OK")
+                page = response["data"]
+                self.assertIsInstance(page["items"], list)
+                self.assertLessEqual(len(page["items"]), 50)
+                self.assertIsInstance(page["more"], bool)
+                self.call(denied, "POST", path, body, expected=403)
+                self.call("other_admin", "POST", path, body, expected=403)
+        query = "/api/expansion/clinical/query"
+        body = {"branch": branch, "action": "patients"}
+        self.assertEqual(ApiClient(self.base).request("POST", query, body).status, 401)
+        self.call("vet", "POST", query, body, csrf=False, expected=403)
+        self.call("vet", "POST", "/api/expansion/unknown/query", body, expected=404)
+        for invalid in ({"branch": "invalid"}, {"action": "patients "}, {"offset": -1}, {"offset": 1000001},
+                        {"offset": "1"}, {"offset": 1.5}, {"offset": None},
+                        {"actor": self.clients["admin"].user["id"]}, {"tenant": self.clients["other_vet"].tenant["id"]}):
+            self.call("vet", "POST", query, {**body, **invalid}, expected=400)
+
+    def test_053f_expansion_observation_and_command_replay(self) -> None:
+        branch = self.clients["admin"].tenant["id"]
+        path = "/api/expansion/clinical/command"
+        stay = self.encounter()
+        body = {"action": "observe", "branch": branch, "id": stay["id"], "version": stay["version"],
+                "pulse": 80, "note": self.new_name("observation")}
+        self.call("billing", "POST", path, body, expected=403)
+        self.call("other_vet", "POST", path, body, expected=403)
+        self.call("nurse", "POST", path, body, expected=403, csrf=False)
+        self.call("nurse", "POST", path, body, expected=400, auto_key=False)
+        self.call("nurse", "POST", path, {**body, "actor": self.clients["vet"].user["id"]}, expected=400)
+        self.call("nurse", "POST", path, {**body, "tenant": self.clients["other_vet"].tenant["id"]}, expected=400)
+        key = str(uuid.uuid4())
+        result = self.call("nurse", "POST", path, body, key=key)
+        self.assertEqual(self.call("nurse", "POST", path, body, key=key), result)
+        self.call("nurse", "POST", path, {**body, "pulse": 82}, key=key, expected=409)
+        self.call("vet", "POST", path, body, key=key, expected=409)
+        self.call("nurse", "POST", path, body, expected=409)  # Stale admission version
+        page = self.call("vet", "POST", "/api/expansion/clinical/query", {
+            "branch": branch, "action": "observations", "id": stay["id"], "q": body["note"],
+        })
+        self.assertEqual([row["id"] for row in page["items"]], [result["id"]])
+        for area, action in (("checkout", "checkout"), ("finance", "assign"), ("office", "rule")):
+            with self.subTest(area=area):
+                self.call("nurse", "POST", f"/api/expansion/{area}/command",
+                          {"branch": branch, "action": action}, expected=403)
+
+    def test_053g_expansion_portal_secret_and_revocation(self) -> None:
+        branch = self.clients["admin"].tenant["id"]
+        patient = self.animal()
+        path, public = "/api/expansion/office/command", "/api/clinic/public"
+        body = {"branch": branch, "action": "portal", "patient": patient["id"], "evidence": "Fictional check"}
+        self.call("billing", "POST", path, body, expected=403)
+        self.call("other_admin", "POST", path, {**body, "branch": self.clients["other_admin"].tenant["id"]},
+                  expected=403)
+        key = str(uuid.uuid4())
+        issued = self.call("vet", "POST", path, body, key=key)
+        SECRET_VALUES.add(issued["code"])
+        replay = self.call("vet", "POST", path, body, key=key)
+        self.assertEqual(replay["id"], issued["id"])
+        self.assertNotIn("code", replay)
+        guest = ApiClient(self.base)
+        read = {"action": "page", "code": issued["code"]}
+        response = guest.request("POST", public, read)
+        self.assertEqual(response.status, 200)
+        self.assertEqual(response.body["type"], "portal")
+        self.assertEqual(response.body["name"], patient["name"])
+        self.assertTrue({"alerts", "code", "token", "owner", "notes"}.isdisjoint(response.body))
+        self.call("vet", "POST", path, {**body, "action": "revokePortal"})
+        self.assertEqual(guest.request("POST", public, read).status, 404)
+
+    def test_053h_internal_providers_require_independent_credentials(self) -> None:
+        # A clinic admin cookie and CSRF token cannot authorize service callbacks.
+        # The public nginx frontend hides these routes with a non-JSON 404.
+        admin = self.clients["admin"]
+        for area in ("terminal", "dispatch", "statement"):
+            with self.subTest(provider=area):
+                request = urllib.request.Request(
+                    f"{admin.base}/api/internal/{area}", data=b"{}", method="POST",
+                    headers={"Content-Type": "application/json", "X-CSRF-Token": admin.csrf},
+                )
+                with self.assertRaises(urllib.error.HTTPError) as denied:
+                    with admin.opener.open(request, timeout=20):
+                        pass
+                with denied.exception as error:
+                    if error.headers.get_content_type() == "application/json":
+                        self.assertEqual(error.code, 403)
+                    else:
+                        self.assertEqual(error.code, 404)
+        if not self.settings.get("VET_TERMINAL_KEY"):
+            # An unconfigured terminal must reject requests before any invoice lookup or reservation.
+            self.call("billing", "POST", "/api/expansion/checkout/command", {
+                "branch": admin.tenant["id"], "action": "terminal", "invoice": str(uuid.uuid4()), "version": 1,
+            }, expected=403)
+
     def test_054_appointment_validation_and_clinic_boundaries(self) -> None:
         path = "/api/modules/appointments/records"
         module = next(m for m in self.catalog if m["id"] == "appointments")

@@ -80,9 +80,9 @@ BEGIN
  PERFORM operation_finance(t,t,u,jsonb_build_object('action','feed','account',ac,'reference','test',
   'lines',jsonb_build_array(jsonb_build_object('day',d,'reference','wire','amount','1.23'))));
  ASSERT (SELECT amount FROM clinic_entries WHERE label='Checking/wire')=98.40;
- tx:=pg_temp.add_item('timecard',jsonb_build_object('branch',t,'provider',v,'start',now()-interval '50 hours','end',now()-interval '46 hours'));
+ tx:=pg_temp.add_item('timecard',jsonb_build_object('branch',t,'provider',v,'start',now()-interval '170 hours','end',now()-interval '166 hours'));
  PERFORM pg_temp.advance(tx,'approved');
- c:=jsonb_build_object('staff',v,'period',d-3,'through',d,'hours',3,'factor',1.5,'price',100,'withhold',10,'reference','CT99');
+ c:=jsonb_build_object('staff',v,'period',d-8,'through',d-5,'hours',3,'factor',1.5,'price',100,'withhold',10,'reference','CT99');
  PERFORM operation_finance(t,t,u,c||'{"action":"contract"}');
  tx:=operation_finance(t,t,u,c||'{"action":"payslip"}');
  ASSERT (SELECT amount FROM clinic_entries WHERE id=tx)=405;

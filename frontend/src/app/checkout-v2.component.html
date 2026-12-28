@@ -1,0 +1,113 @@
+<section [attr.dir]="rtl()?'rtl':'ltr'">
+  <div class="row">
+    <label>{{t("Branch","الفرع")}}
+      <select [(ngModel)]="branch" (ngModelChange)="open(mode)" [disabled]="busy()">
+        @for(b of branches();track b.id){<option [value]="b.id">{{b.name}}</option>}
+      </select>
+    </label>
+    @for(tab of pages;track tab[0]){
+      <button class="button" [class.primary]="mode===tab[0]" (click)="open(tab[0])" [disabled]="busy()">{{t(tab[1],tab[2])}}</button>
+    }
+  </div>
+  @if(error()){<p class="notice danger" role="alert">{{error()}}</p>}
+  @if(saved()){<p class="notice" role="status">{{saved()}}</p>}
+  @if(mode==="reconcile"){
+    @if(patient){
+      <h3>{{patient.name}}</h3>
+      <button class="button" [disabled]="busy()" (click)="open(mode)">{{t("Change patient","تغيير المريض")}}</button>
+      <p>{{t("Compare each matching tariff and quantity before billing. Matching closes the source without another charge.","راجع التعرفة والكمية قبل الفوترة. تغلق المطابقة البند دون رسوم جديدة.")}}</p>
+    }@else{<p>{{t("Choose the patient with a previous invoice.","اختر المريض صاحب الفاتورة السابقة.")}}</p>}
+  }
+  @if(mode==="credits"){
+    <p>{{t("Quarantined returns require a confirmed refund against the original receipt. Review unpaid, split and manually credited invoices with Finance first.","تتطلب المرتجعات تأكيد الاسترداد مقابل الإيصال الأصلي. راجع الفواتير غير المدفوعة والمقسمة مع المالية أولاً.")}}</p>
+  }
+  <form class="row" (ngSubmit)="load()">
+    <input type="search" [(ngModel)]="search" name="search" maxlength="100" [disabled]="busy()" [placeholder]="t('Find by name or code','البحث بالاسم أو الرمز')">
+    <button class="button" [disabled]="busy()">{{t("Search","بحث")}}</button>
+    <button type="button" class="button" [disabled]="busy()||!offset" (click)="load(offset-50)">{{t("Previous","السابق")}}</button>
+    <button type="button" class="button" [disabled]="busy()||!page().more" (click)="load(offset+50)">{{t("Next","التالي")}}</button>
+  </form>
+  <div style="max-height:20rem;overflow:auto">
+    @for(row of page().items;track $index){
+      <div class="row">
+        <button class="button" [disabled]="busy()" (click)="select(row)">{{mode==="retail"?t("Add","إضافة"):t("Select","اختر")}}</button>
+        @if(mode==="retail"){
+          <bdi>{{row.code}} · {{row.name}} · {{row.lot}} · {{row.expiry}}</bdi>
+          <strong>{{t("Available","المتاح")}} {{row.available}}</strong>
+        }@else if(mode==="reconcile"&&patient){
+          <bdi>{{row.bill}} · {{row.issued}} · {{row.description}} × {{row.units}} · {{row.price}}</bdi>
+        }@else if(mode==="credits"){
+          <bdi>{{row.invoice}} · {{row.name}} × {{row.quantity}} · {{row.currency}} {{row.total}} · {{row.state}}</bdi>
+        }@else if(mode==="terminal"){
+          <bdi>{{row.label}} · {{row.currency}} {{row.total}} · {{row.taken?t("In progress","قيد التنفيذ"):row.intent?t("Queued","في الانتظار"):t("Due","مستحق")}}</bdi>
+        }@else if(mode==="walkins"){
+          <bdi>{{row.label}} · {{row.date}} · {{row.currency}} {{row.total}} · {{row.state}}</bdi>
+        }@else{<bdi>{{row.name}}</bdi>}
+      </div>
+    }@empty{<p>{{busy()?t("Loading…","جار التحميل…"):t("No records","لا توجد سجلات")}}</p>}
+  </div>
+  @if(mode==="retail"&&cart.length){
+    <article>
+      @for(item of cart;track item.lot){
+        <div class="row"><bdi>{{item.name}}</bdi>
+          <label>{{t("Units","الوحدات")}}<input type="number" min="1" [max]="item.available" [disabled]="busy()" [(ngModel)]="item.qty" (ngModelChange)="receipt.set(null)"></label>
+          <button class="button" [disabled]="busy()" (click)="cart.splice($index,1);receipt.set(null)">{{t("Remove","إزالة")}}</button>
+        </div>
+      }
+      <button class="button primary" [disabled]="busy()" (click)="review()">{{t("Review sale","مراجعة البيع")}}</button>
+    </article>
+  }
+  @if(receipt();as bill){
+    <article class="receipt">
+      <h3>{{bill.label||t("Review walk-in sale","مراجعة البيع المباشر")}}</h3>
+      @for(line of bill.lines;track $index){
+        <p>{{line.name}} · {{line.price}} × {{line.qty}} · {{t("Tax","الضريبة")}} {{line.tax}} · {{line.total}}</p>
+      }
+      <h3>{{bill.currency}} {{bill.total}}</h3>
+      @if(bill.signature){
+        <div class="row">
+          <label>{{t("Confirmed method","وسيلة الدفع المؤكدة")}}<select [(ngModel)]="method" [disabled]="busy()">
+            @for(m of ["Cash","Card","Transfer","UPI"];track m){<option [value]="m">{{m}}</option>}
+          </select></label>
+          <label>{{t("Payment reference","مرجع الدفع")}}<input [(ngModel)]="reference" maxlength="180" [disabled]="busy()"></label>
+          <button class="button primary" [disabled]="busy()||!reference.trim()" (click)="post('checkout')">{{t("Record confirmed payment and issue stock","تسجيل الدفع المؤكد وصرف المخزون")}}</button>
+        </div>
+      }@else{
+        <p>{{bill.state}} {{bill.method}} · {{bill.reference||bill.payment}} {{bill.date}}</p>
+        <button class="button" (click)="print()">{{t("Print","طباعة")}}</button>
+      }
+    </article>
+  }
+  @if(selected&&mode==="terminal"){
+    <article>
+      <h3>{{selected.label}} · {{selected.currency}} {{selected.total}}</h3>
+      @if(selected.taken){
+        <p>{{t("Await the terminal result. Refresh with Search before collecting again.","انتظر نتيجة الجهاز. حدّث بالبحث قبل التحصيل مجددا.")}}</p>
+      }@else if(selected.intent){
+        <button class="button" [disabled]="busy()" (click)="post('cancelTerminal')">{{t("Cancel queued request","إلغاء الطلب")}}</button>
+      }@else{
+        <button class="button primary" [disabled]="busy()" (click)="post('terminal')">{{t("Request card payment","طلب الدفع بالبطاقة")}}</button>
+      }
+    </article>
+  }
+  @if(selected&&(mode==="credits"||mode==="reconcile")){
+    <article>
+      <h3>{{selected.bill||selected.invoice}} · {{selected.description||selected.name}}</h3>
+      <div class="row">
+        <label>{{t("Review reason","سبب المراجعة")}}<input [(ngModel)]="reason" maxlength="300" [disabled]="busy()"></label>
+        @if(mode==="reconcile"){
+          <button class="button primary" [disabled]="busy()||reason.trim().length<2" (click)="post('match')">{{t("Link billed item","ربط البند المفوتر")}}</button>
+          <button class="button" [disabled]="busy()||reason.trim().length<2" (click)="post('unrelated')">{{t("Mark unrelated","تسجيل عدم الارتباط")}}</button>
+        }@else{
+          <label>{{t("Original receipt","الإيصال الأصلي")}}
+            <select [(ngModel)]="payment" [disabled]="busy()"><option value="">—</option>
+              @for(pm of selected.payments;track pm.id){<option [value]="pm.id">{{pm.label}} · {{pm.method}}</option>}
+            </select>
+          </label>
+          <label>{{t("Refund reference","مرجع الاسترداد")}}<input [(ngModel)]="reference" maxlength="180" [disabled]="busy()"></label>
+          <button class="button primary" [disabled]="busy()||!payment||selected.state!=='paid'||!reference.trim()||reason.trim().length<2" (click)="post('refund')">{{t("Record confirmed refund","تسجيل الاسترداد المؤكد")}} · {{selected.currency}} {{selected.total}}</button>
+        }
+      </div>
+    </article>
+  }
+</section>

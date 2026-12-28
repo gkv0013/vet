@@ -1,0 +1,15 @@
+:host { display: block; min-width: 0; }
+section { padding: clamp(.5rem, 2vw, 1.5rem); }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-block: .8rem; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,23rem),1fr)); gap: .9rem; }
+.cards.single { grid-template-columns: 1fr; }
+.panel { min-width: 0; overflow-wrap: anywhere; padding: 1rem; margin-block: .5rem; }
+fieldset { display: grid; gap: .8rem; min-width: 0; padding: 0; border: 0; }
+label { display: grid; gap: .35rem; min-width: 0; font-weight: 600; }
+input:not([type=checkbox]),select,textarea { max-width: 100%; min-width: 0; border: 1px solid #9cbcb3; border-radius: .6rem; padding: .6rem; font: inherit; }
+input[type=checkbox] { width: 1.25rem; height: 1.25rem; accent-color: #14604b; }
+dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: .4rem; }
+dt { font-weight: 600; }
+dd { margin: 0; white-space: pre-wrap; }
+button { min-height: 2.6rem; white-space: normal; height: auto; }
+button:disabled { opacity: .55; }

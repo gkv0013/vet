@@ -4,8 +4,13 @@ import { ApiService } from "./api.service";
 import { PreferencesService } from "./preferences.service";
 import { actions, adminOnly, Area, areas, fields, labels, Page, Row } from "./clinic-catalog";
 import { parseSheet, saveSheet } from "./clinic-csv";
+import { CheckoutV2Component } from "./checkout-v2.component";
+import { FinanceV2Component } from "./finance-v2.component";
+import { ClinicalV2Component } from "./clinical-v2.component";
+import { OfficeComponent } from "./office.component";
 
 interface Receipt {
+ existingInvoices?: string[];
  id?: string; label?: string; signature?: string; total: string; currency: string;
  method?: string; reference?: string; lines: Row[];
 }
@@ -14,7 +19,7 @@ const today = new Date().toISOString().slice(0,10);
 const empty:Page={items:[],more:false};
 
 @Component({
- selector:"vet-clinic",standalone:true,imports:[FormsModule],
+ selector:"vet-clinic",standalone:true,imports:[FormsModule, CheckoutV2Component,FinanceV2Component,ClinicalV2Component,OfficeComponent],
  templateUrl:"./clinic.component.html",styleUrl:"./clinic.component.css",
 })
 export class ClinicComponent {
@@ -23,6 +28,8 @@ export class ClinicComponent {
  readonly preferences=inject(PreferencesService);
  readonly rtl=this.preferences.rtl;
  readonly admin=this.session.user.role==="admin";
+ readonly page=signal("core");
+ readonly role=this.session.user.role;
  readonly sections=areas.filter(a=>((this.admin&&a.id!=="decisions")||a.roles.split(" ").includes(this.session.user.role)) &&
   (!this.session.user.deskBranch||!["patient","consolidate"].includes(a.id)));
  readonly area=signal(this.sections[0]);
@@ -140,6 +147,7 @@ export class ClinicComponent {
  }
  validChoice(row:Row){
   switch(this.searchField()){
+   case "sale":return Number(row["sellable"])>0;
    case "source":return this.mode!=="cover"||row["category"]==="encounter";
    case "record":return !row["linked"]&&(this.mode==="comment"||
      (this.mode==="sign"&&["draft","review"].includes(String(row["status"]))&&["result","encounter"].includes(String(row["type"])))||

@@ -115,9 +115,20 @@ pub fn router(state: AppState) -> Router {
         .route("/api/internal/metrics", get(crate::metrics::scrape))
         .route("/api/desk", get(crate::desk::list).post(crate::desk::save))
         .route("/api/clinic/query", post(crate::clinic::list))
+        .route("/api/expansion/{area}/query", post(crate::expansion::query))
+        .route(
+            "/api/expansion/{area}/command",
+            post(crate::expansion::command),
+        )
         .route("/api/clinic/command", post(crate::clinic::save))
         .route("/api/clinic/public", post(crate::clinic::public))
         .route("/api/internal/exchange", post(crate::desk::broker))
+        .route("/api/internal/terminal", post(crate::connectors::terminal))
+        .route("/api/internal/dispatch", post(crate::connectors::dispatch))
+        .route(
+            "/api/internal/statement",
+            post(crate::connectors::statement),
+        )
         .route("/api/operations", get(operations))
         .route("/api/events", get(events))
         .fallback(|| async { ApiError::missing() })

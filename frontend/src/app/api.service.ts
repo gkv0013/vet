@@ -89,6 +89,7 @@ export class ApiService {
       path !== "/owner-summary" &&
       path !== "/owner-booking" &&
       path !== "/clinic/query" &&
+      !/^\/expansion\/(checkout|finance|clinical|office)\/query$/.test(path) &&
       path !== "/clinic/public" &&
       path !== "/directory/search" &&
       !path.startsWith("/auth/")
