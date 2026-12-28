@@ -2,15 +2,25 @@
  <nav class="bar" aria-label="Departments">
   <button class="button" [class.primary]="page()==='core'" (click)="page.set('core')">{{t("Operations|العمليات")}}</button>
   @if(admin||role==='billing'){
+   <button class="button" [class.primary]="page()==='settlements'" (click)="page.set('settlements')">{{t("Settlements|التسويات")}}</button>
    <button class="button" [class.primary]="page()==='pos'" (click)="page.set('pos')">{{t("Cashier & returns|الصندوق والمرتجعات")}}</button>
    <button class="button" [class.primary]="page()==='finance'" (click)="page.set('finance')">{{t("Accounts & payroll|الحسابات والرواتب")}}</button>
   }
   @if(admin||role==='vet'||role==='nurse'||role==='inventory'){
    <button class="button" [class.primary]="page()==='clinical'" (click)="page.set('clinical')">{{t("Branch care|رعاية الفرع")}}</button>
   }
+  @if(role==='vet'||role==='nurse'){
+   <button class="button" [class.primary]="page()==='ward'" (click)="page.set('ward')">{{t("Visits & admissions|الزيارات والتنويم")}}</button>
+  }
+  @if(admin||role==='inventory'||role==='billing'){
+   <button class="button" [class.primary]="page()==='supply'" (click)="page.set('supply')">{{t("Purchase orders|أوامر الشراء")}}</button>
+  }
   <button class="button" [class.primary]="page()==='office'" (click)="page.set('office')">{{t("Reports, approvals & CRM|التقارير والموافقات والعملاء")}}</button>
  </nav>
  @switch(page()){
+  @case("ward"){@defer (on immediate){<vet-branch-care />}}
+  @case("supply"){@defer (on immediate){<vet-purchase-orders />}}
+  @case("settlements"){@defer (on immediate){<vet-settlements />}}
   @case("office"){@defer (on immediate){<vet-office />}}
   @case("pos"){@defer (on immediate){<vet-checkout-v2 />}}
   @case("finance"){@defer (on immediate){<vet-finance-v2 />}}
@@ -116,7 +126,7 @@
         }@else if(field.type==="memo"){
          <textarea [name]="field.key" [(ngModel)]="values[field.key]" rows="4" required></textarea>
         }@else if(field.type==="check"){
-         <input type="checkbox" [name]="field.key" required [(ngModel)]="values[field.key]">
+         <input type="checkbox" [name]="field.key" [required]="field.required" [(ngModel)]="values[field.key]">
         }@else if(field.type==="file"){
          <code>{{mode==="feed"?"day,reference,amount":"key,owner,phone,animal,species"}}</code>
          <input type="file" accept=".csv" (change)="upload($event)" required>{{csv.length}} {{t("rows|صفوف")}}

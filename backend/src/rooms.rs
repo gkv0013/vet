@@ -7,8 +7,49 @@ use crate::{
     AppState,
 };
 use axum::{extract::State, http::HeaderMap, Json};
+use base64::{engine::general_purpose::STANDARD, Engine};
+use ring::hmac;
 use serde_json::{json, Value};
 use uuid::Uuid;
+
+// The shared TURN secret stays on the server. Each peer receives a short-lived
+// username and credential after its room authorization has succeeded.
+fn relay_config(urls: &str, secret: &str, relay_only: bool, now: i64) -> ApiResult<Value> {
+    if urls.is_empty() && secret.is_empty() && !relay_only {
+        return Ok(json!({"iceServers": []}));
+    }
+    let servers: Vec<_> = urls.split(',').map(str::trim).collect();
+    if secret.trim().len() < 32
+        || servers.len() > 6
+        || servers.iter().any(|url| {
+            let address = url
+                .strip_prefix("turn:")
+                .or_else(|| url.strip_prefix("turns:"));
+            address.is_none_or(|s| {
+                s.is_empty() || s.contains(['@', '/', '#']) || s.chars().any(char::is_whitespace)
+            })
+        })
+    {
+        return Err(ApiError::internal());
+    }
+    let username = format!("{}:{}", now + 3600, Uuid::new_v4());
+    let key = hmac::Key::new(hmac::HMAC_SHA1_FOR_LEGACY_USE_ONLY, secret.as_bytes());
+    let credential = STANDARD.encode(hmac::sign(&key, username.as_bytes()).as_ref());
+    Ok(
+        json!({"iceServers":[{"urls":servers, "username":username, "credential":credential}],
+      "iceTransportPolicy":if relay_only {"relay"} else {"all"}}),
+    )
+}
+
+fn ice() -> ApiResult<Value> {
+    let value = |key| std::env::var(key).unwrap_or_default();
+    relay_config(
+        &value("VET_TURN_URLS"),
+        &value("VET_TURN_SECRET"),
+        value("VET_TURN_RELAY_ONLY") == "true",
+        chrono::Utc::now().timestamp(),
+    )
+}
 
 fn description(body: &Value) -> ApiResult<&str> {
     body["sdp"]
@@ -43,6 +84,19 @@ pub async fn host(
         .execute(&mut *tx)
         .await?;
     let answer = match op.as_str() {
+        "ice" => {
+            fields(&body, &["action", "id"])?;
+            sqlx::query(
+                "SELECT id FROM clinic_entries WHERE tenant_id=$1 AND id=$2 AND provider=$3
+                AND kind='video' AND state IN ('planned','active') AND patient IS NOT NULL",
+            )
+            .bind(t)
+            .bind(id)
+            .bind(u)
+            .fetch_one(&mut *tx)
+            .await?;
+            ice()?
+        }
         "create" => {
             fields(&body, &["action", "id", "sdp"])?;
             let secret = auth::random_token();
@@ -111,7 +165,7 @@ pub async fn guest(
             let sdp:String=sqlx::query_scalar("SELECT i.offer FROM room_invites i JOIN app_users u ON u.id=i.actor AND u.tenant_id=i.tenant_id AND u.active
            WHERE i.tenant_id=$1 AND i.digest=$2 AND i.answer IS NULL AND i.expires>now()")
            .bind(t).bind(&digest).fetch_one(&mut *tx).await?;
-            json!({"sdp":sdp})
+            json!({"sdp":sdp,"ice":ice()?})
         }
         Some("answer") => {
             fields(&body, &["action", "code", "sdp"])?;
@@ -130,4 +184,35 @@ pub async fn guest(
     };
     tx.commit().await?;
     Ok(Json(result))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn relay_credentials_are_temporary_and_fail_closed() {
+        let secret = "test".repeat(10);
+        assert_eq!(
+            relay_config("", "", false, 0).unwrap(),
+            json!({"iceServers":[]})
+        );
+        assert!(relay_config("", "", true, 0).is_err());
+        assert!(relay_config("turn:user@host", &secret, false, 0).is_err());
+        let config =
+            relay_config("turns:relay.invalid:5349?transport=tcp", &secret, true, 100).unwrap();
+        assert_eq!(config["iceTransportPolicy"], "relay");
+        let server = &config["iceServers"][0];
+        let user = server["username"].as_str().unwrap();
+        assert!(user.starts_with("3700:"));
+        assert!(!config.to_string().contains(&secret));
+        let key = hmac::Key::new(hmac::HMAC_SHA1_FOR_LEGACY_USE_ONLY, secret.as_bytes());
+        hmac::verify(
+            &key,
+            user.as_bytes(),
+            &STANDARD
+                .decode(server["credential"].as_str().unwrap())
+                .unwrap(),
+        )
+        .unwrap();
+    }
 }

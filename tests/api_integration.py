@@ -932,6 +932,9 @@ class ApiIntegrationTests(unittest.TestCase):
         self.assertEqual(site.status, 200)
         self.assertEqual(site.body["name"], name)
         self.assertNotIn("items", site.body)
+        self.assertFalse(site.body.get("online"))
+        slots = {**read, "action": "slots", "day": site.body["day"]}
+        self.assertEqual(anonymous.request("POST", public, slots).status, 404)
         request = {**read, "action": "request", "name": name, "animal": "Demo", "day": site.body["day"],
                    "contact": "000000", "reason": "Visit", "consent": True, "key": str(uuid.uuid4())}
         for _ in range(2):
@@ -948,6 +951,9 @@ class ApiIntegrationTests(unittest.TestCase):
             ("checkout", "retail", "billing", "vet"),
             ("finance", "accounts", "billing", "nurse"),
             ("office", "rules", "admin", "reception"),
+            ("ward", "visits", "vet", "billing"),
+            ("supply", "orders", "admin", "vet"),
+            ("settlements", "credits", "billing", "nurse"),
         ):
             with self.subTest(area=area):
                 path = f"/api/expansion/{area}/query"
@@ -1026,7 +1032,7 @@ class ApiIntegrationTests(unittest.TestCase):
         # A clinic admin cookie and CSRF token cannot authorize service callbacks.
         # The public nginx frontend hides these routes with a non-JSON 404.
         admin = self.clients["admin"]
-        for area in ("terminal", "dispatch", "statement"):
+        for area in ("terminal", "dispatch", "statement", "settlement", "diagnostics"):
             with self.subTest(provider=area):
                 request = urllib.request.Request(
                     f"{admin.base}/api/internal/{area}", data=b"{}", method="POST",
@@ -1290,7 +1296,7 @@ class ApiIntegrationTests(unittest.TestCase):
         draft = dict(animalId=data["patient_id"], visitId=v["id"], ward="Test", bed=self.new_name("bed"),
                      reason="Synthetic visit", attending=self.clients["vet"].user["id"])
         self.call("vet", "POST", "/api/admissions", draft, expected=409)
-        self.call("admin", "PUT", path + "/" + v["id"], dict(body,version=v["version"],status="arrived"))
+        arrived = self.call("admin", "PUT", path + "/" + v["id"], dict(body,version=v["version"],status="arrived"))
         stay = self.call("vet", "POST", "/api/admissions", draft)
         self.assertEqual(stay["visitId"], v["id"])
         api = "/api/admissions/" + stay["id"]
@@ -1309,7 +1315,12 @@ class ApiIntegrationTests(unittest.TestCase):
         self.assertEqual(saved[0]["values"]["pulse"], 70)
         fields = dict(patient=data["patient_id"], branch=data["branch_id"], provider=data["clinician_id"])
         url = "/api/work/encounter"
-        entry = self.call("vet", "POST", url, {"visitId":v["id"], "fields":dict(fields,name="Consultation",body="Original")})
+        patient = self.call("vet", "GET", f"/api/animals/{data['patient_id']}/chart")["patient"]
+        observed = dict(visitId=v["id"], visitVersion=arrived["version"], patientVersion=patient["version"],
+                        fields=dict(fields, name="Consultation", body="Original"))
+        for field in ("visitVersion", "patientVersion"):
+            self.call("vet", "POST", url, {**observed, field: observed[field] + 1}, expected=409)
+        entry = self.call("vet", "POST", url, observed)
         note = dict(body="History",objective="Exam",assessment="Review",plan="Follow up")
         self.call("vet", "POST", url, dict(id=entry["id"],version=1,move="revise",reason="Updated",note=note))
         self.call("nurse", "POST", url, dict(id=entry["id"],version=2,move="signed"), expected=403)

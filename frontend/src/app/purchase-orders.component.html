@@ -1,0 +1,132 @@
+<header class="bar">
+ <h1>{{t('Multi-item purchasing|المشتريات متعددة الأصناف')}}</h1>
+ <label>{{t('Branch|الفرع')}}
+  <select [(ngModel)]="branch" [disabled]="busy()" (ngModelChange)="navigate('orders')">
+   @for(b of branches();track b['id']){<option [value]="b['id']">{{b['name']}} · {{b['currency']}}</option>}
+  </select>
+ </label>
+</header>
+<nav class="bar" [attr.aria-label]="t('Purchasing|المشتريات')">
+ @for(key of ['orders','balances'];track key){
+  <button class="button" [class.primary]="tab===key" [disabled]="busy()" (click)="navigate(key)">{{t(key)}}</button>
+ }
+ @if(stock){<button class="button" [class.primary]="action==='create'" [disabled]="busy()" (click)="navigate('suppliers')">{{t('New order|طلب جديد')}}</button>}
+</nav>
+@if(error()){<p role="alert">{{error()}}</p>}
+@if(message()){<p role="status">{{message()}}</p>}
+@if(busy()){<p role="status">{{t('Working…|جارٍ التنفيذ…')}}</p>}
+@if(order();as po){
+ <section class="panel">
+  <h2>{{po['reference']}} · {{po['supplier']}}</h2>
+  <p>{{value(po,'status')}} · {{t('Order total|إجمالي الطلب')}} {{po['amount']}} {{po['currency']}} · {{t('net')}} {{po['net']}} · {{t('paid')}} {{po['paid']}} · {{t('due')}} {{po['due']}}</p>
+  <div class="bar">
+   @for(key of ['lines','lots','history'];track key){
+    <button class="button" [class.primary]="tab===key" [disabled]="busy()" (click)="change(key)">{{t(key)}}</button>
+   }
+  </div>
+  @if(tab==='lines'){
+   <div class="bar">
+    @if(stock&&po['status']==='draft'){
+     @if(admin){<button class="button" [disabled]="busy()" (click)="prepare('approve')">{{t('approve')}}</button>}
+     <button class="button" [disabled]="busy()" (click)="prepare('cancel')">{{t('cancel')}}</button>
+     <span>{{t('Finish any pending reviews in Approvals first.|أكمل المراجعات المعلقة في الموافقات أولاً.')}}</span>
+    }
+    @if(stock&&(po['status']==='approved'||po['status']==='partial')){
+     <button class="button" [disabled]="busy()" (click)="prepare('receive')">{{t('receive')}}</button>
+    }
+    @if(finance&&po['status']==='received'){
+     <button class="button" [disabled]="busy()" (click)="prepare('match')">{{t('match')}}</button>
+    }
+    @if(finance&&(po['status']==='matched'||po['status']==='partPaid')){
+     <button class="button" [disabled]="busy()" (click)="prepare('pay')">{{t('pay')}}</button>
+    }
+   </div>
+  }
+ </section>
+}
+@if(action&&tab!=='suppliers'){
+ <section class="panel">
+  <h2>{{t(action)}}</h2>
+  @if(action==='create'){
+   <p>{{t('supplier')}} · {{supplier?.['name']}} · {{t('Lines selected|البنود المحددة')}} {{draft.length}} / 25</p>
+   @for(line of draft;track line.product){
+    <fieldset [disabled]="busy()">
+     <strong>{{line.name}}</strong>
+     <label>{{t('quantity')}}<input type="number" min="1" max="9999999" [(ngModel)]="line.quantity"></label>
+     <label>{{t('price')}}<input inputmode="decimal" [(ngModel)]="line.price" maxlength="14"></label>
+     <button class="button" (click)="draft.splice($index,1)">{{t('Remove|إزالة')}}</button>
+    </fieldset>
+   }
+   @if(validDraft()){<p>{{t('Estimated order total|إجمالي الطلب التقديري')}} <bdi>{{total().toFixed(3)}}</bdi></p>}
+   @else{<p>{{t('Choose products below and enter quantities and unit costs.|اختر المنتجات أدناه وأدخل الكميات وتكلفة الوحدة.')}}</p>}
+  }
+  @if(action==='receive'){
+   <p>{{t('Enter only delivered units. Leave zero for lines still in transit.|أدخل الكمية المستلمة فقط واترك صفراً للبنود قيد التوصيل.')}}</p>
+   @for(l of receipt;track l.id){
+    <fieldset [disabled]="busy()">
+     <strong>{{l.name}} · {{t('remaining')}} {{l.remaining}}</strong>
+     <label>{{t('quantity')}}<input type="number" min="0" [max]="l.remaining" [(ngModel)]="l.quantity"></label>
+     <label>{{t('batch')}}<input [(ngModel)]="l.batch" maxlength="100"></label>
+     <label>{{t('through')}}<input type="date" [(ngModel)]="l.through"></label>
+    </fieldset>
+   }
+  }
+  <fieldset [disabled]="busy()">
+   @if(action==='return'){
+    <strong>{{lot?.['name']}} · {{lot?.['batch']}} · {{t('eligible')}} {{lot?.['eligible']}}</strong>
+    <label>{{t('quantity')}}<input type="number" min="1" [(ngModel)]="quantity"></label>
+   }
+   @if(action!=='approve'&&action!=='cancel'){
+    <label>{{t('reference')}}<input [(ngModel)]="reference" maxlength="72"></label>
+   }
+   @if(action==='pay'||action==='match'){
+    <label>{{t('amount')}} {{order()?.['currency']}}<input inputmode="decimal" [(ngModel)]="amount" maxlength="16"></label>
+   }
+   @if(action!=='create'&&action!=='approve'){
+    <label>{{t('Review note or reason|ملاحظة المراجعة أو السبب')}}<textarea maxlength="300" [(ngModel)]="note"></textarea></label>
+   }
+   <label>{{t(action==='pay'?'I verified the bank payment. No money will be transferred here.|تحققت من الدفع البنكي. لن يتم تحويل أي أموال هنا.':'I reviewed these details.|راجعت هذه التفاصيل.')}}
+    <input type="checkbox" [(ngModel)]="confirmed">
+   </label>
+  </fieldset>
+  <button class="button primary" [disabled]="!canPost()" (click)="post()">{{t(action)}}</button>
+  @if(action!=='create'){<button class="button" [disabled]="busy()" (click)="prepare('')">{{t('Dismiss|إغلاق')}}</button>}
+ </section>
+}
+<section class="panel">
+ <h2>{{t(tab)}}</h2>
+ @if(!order()){
+  <div class="bar">
+   <label>{{t('Search|بحث')}}<input type="search" [(ngModel)]="q" maxlength="120" (keydown.enter)="!busy()&&load()"></label>
+   <button class="button" [disabled]="busy()" (click)="load()">{{t('Search|بحث')}}</button>
+  </div>
+ }
+ @if(tab==='balances'){<p>{{t('Includes approved multi-item orders at this branch.|يشمل الطلبات المعتمدة متعددة الأصناف لهذا الفرع.')}}</p>}
+ @if(rows().length){
+  @let selectable = ['orders','suppliers','products'].includes(tab)||(stock&&tab==='lots');
+  @let columns = keys();
+  <div class="scroll" tabindex="0"><table>
+   <thead><tr>
+    @if(selectable){<th scope="col">{{t('action')}}</th>}
+    @for(k of columns;track k){<th scope="col">{{t(k)}}</th>}
+   </tr></thead>
+   <tbody>
+    @for(row of rows();track row['id']){
+     <tr>
+      @if(selectable){
+       <td><button class="button" [disabled]="busy()||(tab==='products'&&(already(row)||draft.length>=25))||(tab==='lots'&&!numeric(row['eligible']))"
+        (click)="choose(row)">{{t(tab==='lots'?'return':tab==='orders'?'Open|فتح':tab==='products'?'Add|إضافة':'Choose|اختيار')}}</button></td>
+      }
+      @for(k of columns;track k){<td><bdi>{{value(row,k)}}</bdi></td>}
+     </tr>
+    }
+   </tbody>
+  </table></div>
+ }@else if(!busy()&&!error()){<p>{{t('No records found.|لا توجد سجلات.')}}</p>}
+ <div class="bar">
+  <button class="button" [disabled]="busy()||!offset" (click)="load(offset-50)">{{t('Previous|السابق')}}</button>
+  {{offset/50+1}}
+  <button class="button" [disabled]="busy()||!more" (click)="load(offset+50)">{{t('Next|التالي')}}</button>
+  @if(!order()){<button class="button" [disabled]="busy()" (click)="load(offset)">{{t('Refresh|تحديث')}}</button>}
+ </div>
+</section>

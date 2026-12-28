@@ -170,6 +170,12 @@ impl FromRequestParts<AppState> for Auth {
                     | "/api/expansion/finance/command"
                     | "/api/expansion/office/query"
                     | "/api/expansion/office/command"
+                    | "/api/expansion/ward/query"
+                    | "/api/expansion/ward/command"
+                    | "/api/expansion/supply/query"
+                    | "/api/expansion/supply/command"
+                    | "/api/expansion/settlements/query"
+                    | "/api/expansion/settlements/command"
             )
         {
             return Err(ApiError::forbidden());

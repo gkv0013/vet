@@ -66,6 +66,12 @@ pub async fn save(
 ) -> ApiResult<Json<Value>> {
     let (branch, action) = check(&body)?;
     let tenant = a.tenant.id;
+    if action == "publish"
+        && body["online"] == true
+        && crate::connectors::scope("DISPATCH")? != (tenant, branch)
+    {
+        return Err(ApiError::forbidden());
+    }
     let mut tx = db::tenant_tx(&s.pool, tenant).await?;
     let (key, replay) = db::command_start(&mut tx, &a, &headers, "clinic.operation", &body).await?;
     if let Some(receipt) = replay {
@@ -123,7 +129,16 @@ pub async fn public(
             api::str_field(&body, "signer", true, 100)?;
             api::str_field(&body, "decision", true, 16)?;
         }
-        Some("request") => {
+        Some("slots") => {
+            api::str_field(&body, "day", true, 10)?;
+        }
+        Some("confirmBooking") if body["confirm"] == true => {}
+        Some("request" | "reserve") => {
+            if body["action"] == "reserve" {
+                api::uuid_field(&body, "shift")?;
+                api::str_field(&body, "starts", true, 50)?;
+                api::str_field(&body, "species", true, 80)?;
+            }
             api::uuid_field(&body, "key")?;
             for (field, max) in [
                 ("name", 100),

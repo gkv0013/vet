@@ -54,7 +54,7 @@ function client() {
 describe("Authenticated mutation boundaries", () => {
   it("keeps branch queries CSRF-protected and reserves command keys for writes", async () => {
     const { api, request, replies } = client();
-    for (const area of ["checkout", "finance", "clinical", "office"]) {
+    for (const area of ["checkout", "finance", "clinical", "office", "ward", "supply", "settlements"]) {
       for (const method of ["query", "command"]) {
         const result = api.post(`/expansion/${area}/${method}`, { branch: "test", action: "sample" });
         const index = replies.length - 1;

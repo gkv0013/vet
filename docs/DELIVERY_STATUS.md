@@ -1,6 +1,8 @@
 # Veterinary Workspace delivery guide
 
-**28 December 2026 · Evaluation build · Migrations through 0034**
+**28 December 2026 · Evaluation build · Migrations through 0041**
+
+See [new branch workflows](CLINIC_RELEASE.md), [self-service booking and calls](ONLINE_ACCESS.md) and [encrypted device drafts](OFFLINE_DRAFTS.md). The standard test run uses fictional records and simulated provider responses.
 
 See the [branch release guide](CLINIC_RELEASE.md) for checkout, account reconciliation, payroll, prescribing, ward care, approvals, owner access, CRM and private provider interfaces. Branch-scoped staff use the dedicated branch tabs for permitted clinical work. The older clinic-wide routes remain restricted.
 
@@ -43,7 +45,7 @@ Export a processing lab order as FHIR ServiceRequest. From **Exchange log** open
 | Deployment | Verify the Windows Docker build, migration of a backed-up evaluation copy, secure ingress and rollback at the deployment site. |
 | Scale and operations | Run the longer workflow and representative multi-tenant workloads. Record tail latency, pool waits, memory and recovery. Verify alert delivery and perform a timed restore from an independent encrypted offsite copy. |
 | Access and clinical governance | Extend full clinical navigation under branch-specific grants if required. Independently verify credentials, clinical rules, signed workflows, privacy, consent, audit retention and recovery. Arrange an independent security assessment and clinical user acceptance. |
-| Providers and devices | Test real provider sandboxes with approved test accounts and local standards. Complete payer and ERP integrations, country-specific validation, certified signing, lab/device and PACS interfaces, video relay and a monitored delivery process before relying on them. |
+| Providers and devices | Test real provider sandboxes with approved test accounts and local standards. Validate payer and ERP mappings, regional rules and signing. Connect and test each laboratory, archive, video relay, payment provider and messaging service before using it. |
 | Usability | Test on physical phones, tablets, scanners, screen readers and slow networks. Validate Arabic terminology, right-to-left forms and printed documents with fluent clinic staff before rollout. |
 | Coverage | [Explicit actions](REGISTER_TRANSACTIONS.md) connect 59 supplementary registers to operational forms and internal decisions. Appointments retain their booking workflow. Verify each enabled variant with fictional data. Some editor lookups, reports, visit context and slot views still retrieve multiple pages. Household access, staff payroll, specialist workflows, assistive tools and offline operation have the limits listed above. |
 

@@ -4,6 +4,45 @@
   </p>
 }
 @if (form(); as f) {
+  <ng-template #deviceTools>
+    @if (deviceAvailable()) {
+      <p>{{ localText("Use a private device. Only the four encrypted note fields stay here until removed. Reopen this visit with the same account and passphrase.", "استخدم جهازًا خاصًا. تبقى حقول الملاحظات الأربعة مشفرة حتى حذفها. افتح نفس الزيارة بالحساب وعبارة المرور نفسيهما.") }}</p>
+      <label>{{ localText("Device draft passphrase · 12–128 characters", "عبارة مرور مسودة الجهاز · ١٢ إلى ١٢٨ حرفًا") }}
+        <input type="password" #devicePass maxlength="128" autocomplete="new-password" (keydown.enter)="$event.preventDefault()" />
+      </label>
+      <div class="form-actions">
+        @if (editing()) {
+          <button class="button" type="button" [disabled]="fileBusy() || saving() || !draftText().trim()" (click)="deviceAction('save',devicePass)">
+            {{ deviceCopy() ? localText("Replace encrypted device draft", "استبدل مسودة الجهاز المشفرة") : localText("Save encrypted device draft", "احفظ مسودة مشفرة على الجهاز") }}
+          </button>
+        }
+        @if (deviceCopy()) {
+          <button class="button" type="button" [disabled]="fileBusy() || saving()" (click)="deviceAction('read',devicePass)">
+            {{ localText("Inspect device draft", "راجع مسودة الجهاز") }}
+          </button>
+          @if (devicePreview()) {
+            <button class="button" type="button" [disabled]="fileBusy() || saving()" (click)="deviceAction('delete',devicePass)">
+              {{ localText("Re-enter passphrase to delete device copy", "أعد إدخال عبارة المرور لحذف نسخة الجهاز") }}
+            </button>
+          }
+        }
+      </div>
+    }
+    @if (deviceStatus()) { <p role="status">{{ deviceStatus() }}</p> }
+    @if (devicePreview(); as preview) {
+      <strong>{{ stamp(preview.review.created) }}</strong>
+      @if (preview.stale || !canAdd()) {
+        <p role="alert">{{ localText("The visit or patient changed, or a consultation already exists. Compare notes manually. This copy cannot replace the record.", "تغيّرت بيانات الزيارة أو المريض أو توجد استشارة بالفعل. قارن الملاحظات يدويًا. لا يمكن لهذه النسخة استبدال السجل.") }}</p>
+      }
+      @for (field of noteFields; track field[0]) {
+        <p><b>{{ field[1] | tr }}</b> <bdi>{{ preview.review.notes[field[0]] }}</bdi></p>
+      }
+      @if (editing() && canAdd() && !preview.stale) {
+        <button type="button" class="button" [disabled]="!!draftText().trim()" (click)="useDeviceDraft()">{{ 'Use in blank note' | tr }}</button>
+      }
+      <button type="button" class="button" (click)="devicePreview.set(null)">{{ 'Discard preview' | tr }}</button>
+    }
+  </ng-template>
   @if (source(); as record) {
     <div class="notice">
       <a routerLink="/modules" [queryParams]="{module:record.moduleId,view:record.id}">
@@ -65,6 +104,13 @@
           </a>
         }
       </nav>
+      @if (kind() === "encounter" && deviceCopy() && !editing()) {
+        <details class="local-tools">
+          <summary>{{ localText("Encrypted device draft available", "توجد مسودة مشفرة على الجهاز") }}</summary>
+          <p>{{ canAdd() ? localText("Open a new consultation to restore after review.", "افتح استشارة جديدة للاستعادة بعد المراجعة.") : localText("Compare with the saved record before removing the device copy.", "قارن بالسجل المحفوظ قبل حذف نسخة الجهاز.") }}</p>
+          <ng-container [ngTemplateOutlet]="deviceTools" />
+        </details>
+      }
     </section>
   }
   <section
@@ -542,8 +588,12 @@
           <div class="notice danger" role="alert">{{ error() | tr }}</div>
         }
         @if (visit() && kind() === "encounter") {
+          <p role="status" class="notice">
+            {{ connected() ? localText("Online. Review the notes and choose Save to send them. Nothing uploads automatically.", "متصل. راجع الملاحظات واختر حفظ لإرسالها. لا يتم الرفع تلقائيًا.") : localText("Offline. Save an encrypted copy below before leaving this page.", "غير متصل. احفظ نسخة مشفرة أدناه قبل مغادرة الصفحة.") }}
+          </p>
           <details class="local-tools">
             <summary>{{ 'Offline draft and note search' | tr }}</summary>
+            <ng-container [ngTemplateOutlet]="deviceTools" />
             <p>{{ 'Only the four consultation note fields are exported. Reopen this same visit and account to restore. No automatic upload or merge.' | tr }}</p>
             <label>{{ 'Find passages in this draft' | tr }}
               <input type="search" maxlength="120" name="noteSearch" [(ngModel)]="noteSearch" />
@@ -782,7 +832,7 @@
             (click)="close()"
           >
             {{ 'Cancel' | tr }}</button
-          ><button class="button primary" type="submit" [disabled]="saving()">
+          ><button class="button primary" type="submit" [disabled]="saving() || fileBusy() || (visit() && kind() === 'encounter' && !connected())">
             {{ (saving()
                 ? "Saving…"
                 : kind() === "invoice"

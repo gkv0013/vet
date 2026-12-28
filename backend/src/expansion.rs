@@ -15,7 +15,10 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 
 fn validate(area: &str, c: &Value) -> ApiResult<(Uuid, String)> {
-    if !matches!(area, "clinical" | "checkout" | "finance" | "office") {
+    if !matches!(
+        area,
+        "clinical" | "checkout" | "finance" | "office" | "ward" | "supply" | "settlements"
+    ) {
         return Err(ApiError::missing());
     }
     if c.get("tenant").is_some() || c.get("actor").is_some() {
@@ -84,6 +87,12 @@ pub async fn command(
 ) -> ApiResult<Json<Value>> {
     let (b, op) = validate(&area, &c)?;
     let t = a.tenant.id;
+    if area == "settlements"
+        && matches!(op.as_str(), "queueClaim" | "queuePayout")
+        && crate::connectors::scope("SETTLEMENT")? != (t, b)
+    {
+        return Err(ApiError::forbidden());
+    }
     if area == "checkout" && op == "terminal" && crate::connectors::scope("TERMINAL")? != (t, b) {
         return Err(ApiError::forbidden());
     }

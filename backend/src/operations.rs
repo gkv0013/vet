@@ -191,6 +191,29 @@ pub(crate) fn validate_command(body: &Value) -> ApiResult<()> {
     Ok(())
 }
 
+// Only visit-linked encounter creation accepts observed patient and visit versions.
+// Keep the original body for the command receipt and the legacy workflow shape for SQL.
+fn encounter_versions(kind: &str, body: &mut Value) -> ApiResult<Option<(i64, i64)>> {
+    if body.get("visitVersion").is_none() && body.get("patientVersion").is_none() {
+        return Ok(None);
+    }
+    if kind != "encounter" || body.get("move").is_some() {
+        return Err(ApiError::bad("Use visit versions with a new consultation."));
+    }
+    crate::api::uuid_field(body, "visitId")?;
+    crate::api::uuid_field(&body["fields"], "patient")?;
+    let mut take = |key: &str| {
+        body[key].take().as_i64().filter(|v| *v > 0).ok_or_else(|| {
+            ApiError::invalid(key, "INVALID_VERSION", "Refresh the visit and patient.")
+        })
+    };
+    let versions = (take("visitVersion")?, take("patientVersion")?);
+    let fields = body.as_object_mut().ok_or_else(ApiError::internal)?;
+    fields.remove("visitVersion");
+    fields.remove("patientVersion");
+    Ok(Some(versions))
+}
+
 pub async fn save(
     State(s): State<AppState>,
     a: Auth,
@@ -198,7 +221,9 @@ pub async fn save(
     headers: HeaderMap,
     Json(body): Json<Value>,
 ) -> ApiResult<Json<Value>> {
-    validate_command(&body)?;
+    let mut command = body.clone();
+    let observed = encounter_versions(&kind, &mut command)?;
+    validate_command(&command)?;
     let tenant = a.tenant.id;
     if kind.len() > 32 {
         return Err(ApiError::missing());
@@ -214,6 +239,29 @@ pub async fn save(
         .bind(tenant)
         .execute(&mut *tx)
         .await?;
+    if let Some((visit_version, patient_version)) = observed {
+        let current = sqlx::query(
+            "SELECT v.id FROM module_records v
+             JOIN animals p ON p.tenant_id=v.tenant_id AND p.id::text=v.data->>'patient_id'
+             WHERE v.tenant_id=$1 AND v.id=$2 AND v.module_id='appointments' AND v.status='arrived'
+               AND v.version=$3 AND p.id=$4 AND p.version=$5
+               AND (clinic_form()->'encounter'->'write') ? $6
+             FOR SHARE OF v,p",
+        )
+        .bind(tenant)
+        .bind(crate::api::uuid_field(&body, "visitId")?)
+        .bind(visit_version)
+        .bind(crate::api::uuid_field(&body["fields"], "patient")?)
+        .bind(patient_version)
+        .bind(&a.user.role)
+        .fetch_optional(&mut *tx)
+        .await?;
+        if current.is_none() {
+            return Err(ApiError::conflict(
+                "Visit or patient changed. Keep a local draft and reopen the consultation.",
+            ));
+        }
+    }
     let token = if kind == "share" && body.get("fields").is_some() {
         let token = auth::random_token();
         sqlx::query("SELECT set_config('app.share_hash',$1,true)")
@@ -232,7 +280,7 @@ pub async fn save(
         .bind(tenant)
         .bind(a.user.id)
         .bind(&kind)
-        .bind(&body)
+        .bind(&command)
         .fetch_one(&mut *tx)
         .await?;
     let id = serde_json::from_value::<Uuid>(response["id"].clone())?;
@@ -299,6 +347,31 @@ pub async fn summary(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn consultation_versions_are_a_pair_for_new_encounters_only() {
+        let id = Uuid::new_v4();
+        let original = json!({"fields":{"patient":id},"visitId":id,
+                              "visitVersion":2,"patientVersion":3});
+        let mut command = original.clone();
+        assert_eq!(
+            encounter_versions("encounter", &mut command).unwrap(),
+            Some((2, 3))
+        );
+        assert_eq!(command, json!({"fields":{"patient":id},"visitId":id}));
+        assert!(encounter_versions("encounter", &mut command)
+            .unwrap()
+            .is_none());
+        assert!(encounter_versions("payment", &mut original.clone()).is_err());
+        for key in ["visitId", "visitVersion", "patientVersion"] {
+            let mut invalid = original.clone();
+            invalid[key] = Value::Null;
+            assert!(encounter_versions("encounter", &mut invalid).is_err());
+        }
+        let mut amendment = original;
+        amendment["move"] = json!("signed");
+        assert!(encounter_versions("encounter", &mut amendment).is_err());
+    }
 
     #[test]
     fn create_and_transition_shapes_do_not_mix() {

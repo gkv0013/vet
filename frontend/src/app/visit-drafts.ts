@@ -13,6 +13,7 @@ async function draftKey(pass: string, salt: Uint8Array<ArrayBuffer>) {
 export async function sealDraft(context: string, input: Record<string,string>, pass: string) {
   const notes=Object.fromEntries(names.map(key=>[key,input[key] || ""]));
   if(!Object.values(notes).some(value=>value.trim())) throw Error("Write at least one note first.");
+  if(Object.values(notes).some(value=>value.length>10000)) throw Error("Limit each draft field to 10,000 characters.");
   const salt=crypto.getRandomValues(new Uint8Array(16));
   const iv=crypto.getRandomValues(new Uint8Array(12));
   const key=await draftKey(pass,salt);

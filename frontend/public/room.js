@@ -108,14 +108,18 @@ el("start").onclick=async()=>{
   entry(el("status"), "Checking access…");
   const code=el("code").value.trim();
   try{
-    let offer;
+    let offer,ice;
     if(host){
       const r=await fetch("/api/auth/me",{cache:"no-store",signal:AbortSignal.timeout(10000)});
       if(!r.ok)throw Error();
       const user=await r.json();
       if(user.user.role!=="vet" || !user.csrfToken)throw Error();
       call.csrf=user.csrfToken;
-    }else offer=await api(call,"offer",{code});
+      ice=await api(call,"ice",{id:record});
+    }else{
+      offer=await api(call,"offer",{code});
+      ice=offer.ice;
+    }
     if(session!==call)return;
     entry(el("status"), "Confirm access to your camera and microphone.");
     const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:true});
@@ -125,7 +129,7 @@ el("start").onclick=async()=>{
     el("screen").hidden=el("controls").hidden=false;
     entry(el("mic"), "Mute");
     entry(el("camera"), "Stop camera");
-    const pc=call.pc=new RTCPeerConnection({iceServers:[]});
+    const pc=call.pc=new RTCPeerConnection(ice);
     stream.getTracks().forEach(track=>pc.addTrack(track,stream));
     pc.ontrack=event=>{if(session===call)el("remote").srcObject=event.streams[0];};
     pc.onconnectionstatechange=()=>{

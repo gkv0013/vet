@@ -1,10 +1,15 @@
 # Veterinary Workspace API contract
 
-## Branch workflows through 0034
+## Branch workflows through 0041
 
-Use `POST /api/expansion/{area}/query` for lists and `POST /api/expansion/{area}/command` for writes. Supported areas are [checkout](CHECKOUT_V2.md), [finance](FINANCE_V2.md), [clinical](CLINICAL_V2.md) and [office](CLINIC_RELEASE.md). Both endpoints require a session, CSRF header, branch UUID and action. Actor and tenant are session-derived. Queries accept optional `q` and an integer `offset` from 0 to 1,000,000. The result has up to 50 `items` and a `more` flag. Writes require a UUID `Idempotency-Key`. A changed payload or actor cannot reuse a key.
+Use `POST /api/expansion/{area}/query` for lists and `POST /api/expansion/{area}/command` for writes. Supported areas are [checkout](CHECKOUT_V2.md), [finance](FINANCE_V2.md), [clinical](CLINICAL_V2.md), [office](CLINIC_RELEASE.md), [ward](BRANCH_CARE.md), [supply](PURCHASE_ORDERS.md) and [settlements](SETTLEMENTS.md). Both endpoints require a session, CSRF header, branch UUID and action. Actor and tenant are session-derived. Queries accept optional `q` and an integer `offset` from 0 to 1,000,000. The result has up to 50 `items` and a `more` flag. Writes require a UUID `Idempotency-Key`. A changed payload or actor cannot reuse a key.
 
 Office queries include `run`, `reports`, `overview`, `rules`, `reviews`, `staff`, `leads`, `visits`, `audience` and `campaigns`. Commands include `saveReport`, `rule`, `vote`, `advance`, `portal`, `revokePortal`, `permission` and `campaign`. The portal code appears only in the first successful response. Reissue if lost. Use the existing public page and owner booking endpoints with that code. See [private adapters](CLINIC_RELEASE.md#private-service-adapters) for separate deployment credentials.
+
+- `POST /api/clinic/public` accepts `page`, `slots`, `reserve` and `confirmBooking` for [verified booking](ONLINE_ACCESS.md). A portal invoice may carry a temporary `paymentUrl`. The owner's browser cannot confirm capture.
+- `POST /api/work/encounter` accepts positive `visitVersion` and `patientVersion` together on a new visit-linked note. A stale or mismatched visit returns 409 before creating an encounter. See [offline review](OFFLINE_DRAFTS.md).
+- `POST /api/rooms` accepts `{"action":"ice","id":"<video UUID>"}` for the assigned veterinarian. Guest `offer` on `/api/owner-call` includes `ice` after invitation validation.
+- Private JSON callbacks include [diagnostics](DIAGNOSTICS.md), [outbound dispatch](OUTBOUND.md), [settlement instructions](SETTLEMENTS.md) and [hosted terminal links](HOSTED_CHECKOUT.md). Service scope comes from the deployment. Never proxy these endpoints to the public web.
 
 ## Clinic operations
 

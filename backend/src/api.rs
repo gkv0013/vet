@@ -129,6 +129,14 @@ pub fn router(state: AppState) -> Router {
             "/api/internal/statement",
             post(crate::connectors::statement),
         )
+        .route(
+            "/api/internal/settlement",
+            post(crate::connectors::settlement),
+        )
+        .route(
+            "/api/internal/diagnostics",
+            post(crate::connectors::diagnostics),
+        )
         .route("/api/operations", get(operations))
         .route("/api/events", get(events))
         .fallback(|| async { ApiError::missing() })

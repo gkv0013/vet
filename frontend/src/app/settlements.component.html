@@ -1,0 +1,123 @@
+<header class="bar">
+ <h1>{{t("Settlements|التسويات")}}</h1>
+ <label>{{t("Branch|الفرع")}}
+  <select [(ngModel)]="branch" [disabled]="busy()" (ngModelChange)="open(tab)">
+   @for(b of branches();track b['id']){<option [value]="b['id']">{{b['name']}} · {{b['currency']}}</option>}
+  </select>
+ </label>
+</header>
+<nav class="bar" [attr.aria-label]="t('Settlement tools|أدوات التسوية')">
+ @for(key of tabs;track key){
+  <button class="button" [class.primary]="key===tab" [disabled]="busy()" (click)="open(key)">{{t(sections[key])}}</button>
+ }
+</nav>
+@if(error()){<p role="alert">{{error()}}</p>}
+@if(feedback()){<p role="status">{{feedback()}}</p>}
+@if(busy()){<p role="status">{{t("Working…|جارٍ التنفيذ…")}}</p>}
+@if(selected||tab==="transfers"){
+ <section class="panel">
+  <h2>{{t(actions[tab])}}</h2>
+  @if(selected;as item){
+   <p><strong>{{item['name']||item['reference']}}</strong> · {{item['invoice']}} {{item['currency']}}
+    {{item['remaining']??item['total']??item['amount']}}</p>
+  }
+  @if(tab==="claims"||tab==="payouts"){
+   <p>{{t("Requires a configured private provider. Verify details before authorizing release.|يتطلب مزوداً خاصاً مفعلاً. تحقق من التفاصيل قبل الموافقة على الإرسال.")}}</p>
+  }
+  <fieldset [disabled]="busy()">
+   @if(tab==="payouts"||tab==="transfers"){
+    <label>{{t("Paying account|حساب الدفع")}}
+     <select [(ngModel)]="fields.account">
+      <option value="">{{t("Choose account|اختر الحساب")}}</option>
+      @for(a of accounts();track a['id']){<option [value]="a['id']">{{a['name']}} · {{a['currency']}}</option>}
+     </select>
+    </label>
+   }
+   @if(tab==="transfers"){
+    <label>{{t("Receiving branch|الفرع المستلم")}}
+     <select [(ngModel)]="fields.destination" (ngModelChange)="destinationChanged()">
+      <option value="">{{t("Choose branch|اختر الفرع")}}</option>
+      @for(b of branches();track b['id']){
+       @if(b['currency']!==currency(branch)){
+        <option [value]="b['id']">{{b['name']}} · {{b['currency']}}</option>
+       }
+      }
+     </select>
+    </label>
+    <label>{{t("Receiving account|حساب الاستلام")}}
+     <select [(ngModel)]="fields.destinationAccount">
+      <option value="">{{t("Choose account|اختر الحساب")}}</option>
+      @for(a of receiving();track a['id']){<option [value]="a['id']">{{a['name']}} · {{a['currency']}}</option>}
+     </select>
+    </label>
+    <label>{{t("Sent|المرسل")}} · {{currency(branch)}}<input inputmode="decimal" [(ngModel)]="fields.amount"></label>
+    <label>{{t("Received|المستلم")}} · {{currency(fields.destination)}}<input inputmode="decimal" [(ngModel)]="fields.received"></label>
+    <label>{{t("Receiving units per sent unit|وحدات الاستلام لكل وحدة مرسلة")}}<input inputmode="decimal" [(ngModel)]="fields.rate"></label>
+   }
+   @if(tab==="credits"){
+    @for(r of receipts;track r.id){
+     <label>{{r.name}} · {{r.method}} · {{t("Available|المتاح")}} {{r.available}}
+      <input inputmode="decimal" [(ngModel)]="allocations[r.id]" [placeholder]="t('Refunded amount|المبلغ المسترد')">
+     </label>
+    }
+    <label>{{t("Reason|السبب")}}<textarea maxlength="300" [(ngModel)]="fields.reason"></textarea></label>
+   }
+   @if(tab==="receivables"){
+    <label>{{t("Insurance payment received|المبلغ المحصل من التأمين")}}<input inputmode="decimal" [(ngModel)]="fields.amount"></label>
+   }
+   @if(tab==="payouts"){
+    <label>{{t("Liability|الالتزام")}}
+     <select [(ngModel)]="fields.purpose">
+      @if(selected;as slip){
+       @for(item of unpaid(slip);track item.purpose){
+        <option [value]="item.purpose">{{t(item.label)}}</option>
+       }
+      }
+     </select>
+    </label>
+    <p>{{t("Requested amount|المبلغ المطلوب")}} · {{currency(branch)}} {{due}}</p>
+   }
+   <label>{{t("Unique reference|مرجع فريد")}}<input maxlength="70" [(ngModel)]="fields.reference"></label>
+   <label>{{t("I verified the amounts and authorize this action|تحققت من المبالغ وأوافق على هذا الإجراء")}}
+    <input type="checkbox" [(ngModel)]="fields.confirmed">
+   </label>
+  </fieldset>
+  <div class="bar">
+   <button class="button primary" [disabled]="busy()||!fields.confirmed||fields.reference.trim().length<2" (click)="save()">{{t(actions[tab])}}</button>
+   <button class="button" [disabled]="busy()" (click)="choose(null)">{{t("Clear|مسح")}}</button>
+  </div>
+ </section>
+}
+<section class="panel">
+ <h2>{{t(sections[tab])}}</h2>
+ @if(tab==="credits"){<p>{{t("Enter at least two receipts. Use Cashier for a single receipt.|أدخل إيصالين على الأقل. استخدم الصندوق للإيصال الواحد.")}}</p>}
+ @if(tab==="payouts"){<p>{{t("Use Payroll settlements to record completed payments.|استخدم تسوية الرواتب لتسجيل المدفوعات المكتملة.")}}</p>}
+ @if(rows().length){
+  <div class="scroll" tabindex="0">
+   <table>
+    <thead><tr>
+     @if(tab!=="transfers"&&tab!=="refunds"){<th>{{t("Action|الإجراء")}}</th>}
+     @for(col of columns;track col){<th scope="col">{{t(labels[col])}}</th>}
+    </tr></thead>
+    <tbody>
+     @for(row of rows();track $index){
+      <tr>
+       @if(tab!=="transfers"&&tab!=="refunds"){
+        <td>@if(eligible(row)){
+         <button class="button" [disabled]="busy()" [class.primary]="selected===row" (click)="choose(row)">{{t("Review|مراجعة")}}</button>
+        }</td>
+       }
+       @for(col of columns;track col){<td><bdi>{{row[col]??"—"}}</bdi></td>}
+      </tr>
+     }
+    </tbody>
+   </table>
+  </div>
+ }@else if(!busy()&&!error()){<p>{{t("No records found.|لا توجد سجلات.")}}</p>}
+ <div class="bar">
+  <button class="button" [disabled]="busy()||!offset" (click)="open(tab,offset-50)">{{t("Previous|السابق")}}</button>
+  {{offset/50+1}}
+  <button class="button" [disabled]="busy()||!more" (click)="open(tab,offset+50)">{{t("Next|التالي")}}</button>
+  <button class="button" [disabled]="busy()" (click)="open(tab,offset)">{{t("Refresh|تحديث")}}</button>
+ </div>
+</section>

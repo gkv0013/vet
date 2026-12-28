@@ -172,6 +172,7 @@ export class ClinicalV2Component {
     if (action in views) { this.open(action, row); return; }
     this.close();
     this.row = row;
+    if (action === "linkStudy" && row["suggestedUid"]) this.values["uid"] = String(row["suggestedUid"]);
     this.action = action;
     this.message.set("");
     this.error.set("");

@@ -3,6 +3,7 @@ DECLARE
  t uuid:='11111111-1111-4111-8111-111111111111'; u uuid; v uuid; p uuid:=gen_random_uuid(); prod uuid; vendor uuid; tariff uuid;
  batch_id uuid; tx uuid; tid uuid; cashier uuid:=gen_random_uuid(); doctor uuid:=gen_random_uuid(); legacy uuid; c jsonb; res jsonb;
  d date:=(now() AT TIME ZONE 'Asia/Kolkata')::date; args jsonb; dispense uuid; second uuid; match_row jsonb;
+ hosted jsonb; receipt jsonb; page jsonb; bad_url text; portal text:=repeat('a',64); other text:=repeat('b',64);
 BEGIN
  PERFORM set_config('app.tenant_id',t::text,true);
  SELECT id INTO STRICT u FROM app_users WHERE email='a';
@@ -88,6 +89,17 @@ BEGIN
  ASSERT res->>'state'='taken';
  BEGIN PERFORM desk_exchange(t,t,cashier,args||jsonb_build_object('action','queue','id',legacy)); RAISE EXCEPTION 'Parallel gateway';
  EXCEPTION WHEN SQLSTATE 'P4009' THEN NULL; END;
+ hosted:=(res-'state')||'{"action":"hosted","origin":"https://pay.example.com","url":"https://pay.example.com/c/secret?checkout=1"}';
+ BEGIN PERFORM hosted_checkout(t,t,hosted,gen_random_uuid()); RAISE EXCEPTION 'No portal';
+ EXCEPTION WHEN SQLSTATE 'P4009' THEN NULL; END;
+ PERFORM set_config('app.portal_digest',repeat('c',64),true);
+ PERFORM office_access(t,t,u,jsonb_build_object('action','portal','patient',p,'evidence','Owner present'));
+ PERFORM hosted_checkout(t,t,hosted,gen_random_uuid());
+ PERFORM set_config('app.portal_digest',portal,true);
+ PERFORM office_access(t,t,u,jsonb_build_object('action','portal','patient',p,'evidence','Owner reverified'));
+ ASSERT position('paymentUrl' in operation_public(t,portal,'{"action":"page"}',gen_random_uuid())::text)=0;
+ BEGIN PERFORM hosted_checkout(t,t,hosted,gen_random_uuid()); RAISE EXCEPTION 'Link rebound to new portal';
+ EXCEPTION WHEN SQLSTATE 'P4009' THEN NULL; END;
  res:=checkout_terminal(t,t,(res-'state')||'{"action":"declined","reference":"POS-DECLINE"}',gen_random_uuid());
  ASSERT res->>'state'='declined' AND res->>'payment' IS NULL;
  res:=checkout_v2_command(t,t,cashier,args);
@@ -96,6 +108,37 @@ BEGIN
  BEGIN PERFORM operation_new(t,cashier,'payment',jsonb_build_object('ref',legacy,'amount',1,'method','Cash','name','TERM-BYPASS')); RAISE EXCEPTION 'Paid twice';
  EXCEPTION WHEN SQLSTATE 'P4009' THEN NULL; END;
  args:=(res-'state')||'{"action":"captured","reference":"POS-TERM"}';
+ hosted:=hosted||(res-'state');
+ FOREACH bad_url IN ARRAY ARRAY['http://pay.example.com/path','https://pay.example.com.evil.test/a',
+   'https://pay.example.com@evil.test/a','https://pay.example.com//evil.test',
+   'https://pay.example.com/a b','https://pay.example.com/'||chr(92)||'evil.test'] LOOP
+  BEGIN PERFORM hosted_checkout(t,t,hosted||jsonb_build_object('url',bad_url),gen_random_uuid()); RAISE EXCEPTION 'Bad URL';
+  EXCEPTION WHEN SQLSTATE 'P4000' THEN NULL; END;
+ END LOOP;
+ BEGIN PERFORM hosted_checkout(t,t,hosted||'{"amountMinor":1}',gen_random_uuid()); RAISE EXCEPTION 'Wrong hosted amount';
+ EXCEPTION WHEN SQLSTATE 'P4000' THEN NULL; END;
+ BEGIN PERFORM hosted_checkout(t,t,hosted||'{"currency":"USD"}',gen_random_uuid()); RAISE EXCEPTION 'Wrong hosted currency';
+ EXCEPTION WHEN SQLSTATE 'P4000' THEN NULL; END;
+ BEGIN PERFORM hosted_checkout(t,t,hosted||jsonb_build_object('lease',gen_random_uuid()),gen_random_uuid()); RAISE EXCEPTION 'Wrong hosted lease';
+ EXCEPTION WHEN SQLSTATE 'P4003' THEN NULL; END;
+ receipt:=hosted_checkout(t,t,hosted,gen_random_uuid());
+ ASSERT receipt->>'state'='hosted' AND (receipt->>'expires')::timestamptz=now()+interval '30 minutes';
+ ASSERT hosted_checkout(t,t,hosted,gen_random_uuid())=receipt;
+ BEGIN PERFORM hosted_checkout(t,t,hosted||'{"url":"https://pay.example.com/other"}',gen_random_uuid()); RAISE EXCEPTION 'Replaced URL';
+ EXCEPTION WHEN SQLSTATE 'P4009' THEN NULL; END;
+ page:=operation_public(t,portal,'{"action":"page"}',gen_random_uuid());
+ ASSERT (SELECT count(*) FROM jsonb_array_elements(page->'invoices') i WHERE i->>'paymentUrl'=hosted->>'url')=1;
+ ASSERT NOT EXISTS(SELECT FROM operation_events WHERE data::text LIKE '%pay.example.com%');
+ ASSERT position(hosted->>'lease' in page::text)=0 AND position(hosted->>'intent' in page::text)=0;
+ PERFORM set_config('app.portal_digest',other,true);
+ PERFORM office_access(t,t,u,jsonb_build_object('action','portal','patient',(SELECT id FROM animals WHERE name='Echo'),
+  'evidence','Same owner, different patient'));
+ ASSERT position('paymentUrl' in operation_public(t,other,'{"action":"page"}',gen_random_uuid())::text)=0;
+ BEGIN
+  UPDATE hosted_links SET expires=now()-interval '1 second' WHERE tenant_id=t;
+  ASSERT position('paymentUrl' in operation_public(t,portal,'{"action":"page"}',gen_random_uuid())::text)=0;
+  RAISE EXCEPTION SQLSTATE 'P9999';
+ EXCEPTION WHEN SQLSTATE 'P9999' THEN NULL; END;
  BEGIN PERFORM checkout_terminal(t,t,args||'{"amountMinor":1}',gen_random_uuid()); RAISE EXCEPTION 'Amount mismatch';
  EXCEPTION WHEN SQLSTATE 'P4000' THEN NULL; END;
  BEGIN PERFORM checkout_terminal(t,t,args||jsonb_build_object('lease',gen_random_uuid()),gen_random_uuid()); RAISE EXCEPTION 'Bad lease';
@@ -104,5 +147,10 @@ BEGIN
  ASSERT res->>'state'='captured';
  ASSERT checkout_terminal(t,t,args,gen_random_uuid())=res;
  ASSERT (SELECT state FROM clinic_entries WHERE id=legacy)='paid';
+ ASSERT NOT EXISTS(SELECT FROM hosted_links WHERE tenant_id=t);
+ ASSERT position('paymentUrl' in operation_public(t,portal,'{"action":"page"}',gen_random_uuid())::text)=0;
+ BEGIN PERFORM hosted_checkout(t,t,hosted,gen_random_uuid()); RAISE EXCEPTION 'Captured intent reopened';
+ EXCEPTION WHEN SQLSTATE 'P4009' THEN NULL; END;
+ RAISE NOTICE 'Verified scoped hosted checkout, origin validation, expiry, portal replacement and capture cleanup.';
  RAISE NOTICE 'Verified multi-doctor billing, stock holds, bin availability, walk-ins, legacy allocations, return credit and terminal payments.';
 END $test$;

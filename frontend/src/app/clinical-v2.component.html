@@ -61,6 +61,9 @@
       @if (action === "setViewer") {
         <p>{{ text("Use an approved HTTPS host and optional path without credentials or query parameters. Saving invalidates existing links.|استخدم رابط HTTPS معتمداً دون بيانات دخول أو معلمات. الحفظ يبطل الروابط السابقة.") }}</p>
       }
+      @if (action === "linkStudy" && row["suggestedUid"]) {
+        <p>{{ text("The archive suggested this study. Verify the match before linking.|اقترح الأرشيف هذه الدراسة. تحقق من التطابق قبل الربط.") }}</p>
+      }
       @if (action === "linkStudy" || action === "viewStudy") {
         <p>{{ text("Check the study UID and patient against the external archive. Opening the viewer shares this UID with the displayed host.|تحقق من معرف الدراسة والمريض في الأرشيف. فتح العارض يشارك المعرف مع الموقع المعروض.") }}</p>
       }

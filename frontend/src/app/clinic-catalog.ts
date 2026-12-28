@@ -50,7 +50,7 @@ export const actions: Record<string,[string,string]> = {
  follow:["Log follow-up|تسجيل متابعة","lead period body"],
  book:["Confirm appointment|تأكيد الموعد","lead patient provider reference start minutes method? authority? verified"],
  closeLead:["Close request|إغلاق الطلب","lead reference"],
- publish:["Publish or rotate link|نشر أو تغيير الرابط","reference body verified"],
+ publish:["Publish or rotate link|نشر أو تغيير الرابط","reference body online? verified"],
  unpublish:["Close public page|إلغاء النشر","verified"],
  consentLink:["Create private decision link|إنشاء رابط قرار خاص","patient reference authority body verified"],
  cancelConsent:["Revoke open invitation|إلغاء الدعوة","patient verified"],
@@ -78,6 +78,7 @@ export const fields:Record<string,[string,string?]>={
  minutes:["Duration in minutes|المدة بالدقائق","number"],method:["Reminder channel|قناة التذكير","Email/SMS/WhatsApp"],
  days:["Days after signature|أيام بعد التوقيع","number"],authority:["Contact permission reference|مرجع إذن الاتصال"],
  verified:["I have verified the details and authorize this action|راجعت التفاصيل وأوافق على التنفيذ","check"],
+ online:["Allow new clients to choose a slot and verify by email (requires dispatch)|السماح للعملاء الجدد بحجز موعد بعد التحقق بالبريد الإلكتروني","check"],
  lines:["CSV file|ملف البيانات","file"],
 };
 export const labels:Record<string,string>={

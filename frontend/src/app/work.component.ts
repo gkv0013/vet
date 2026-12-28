@@ -3,6 +3,8 @@ import { TranslatePipe } from "./translate.pipe";
 import { ImagePreviewComponent } from "./image-preview.component";
 import { lotSymbol } from "./local-media";
 import { sealDraft, readDraft, relatedNotes, reviewPassages } from "./visit-drafts";
+import { deviceDraft, DeviceDraft, DraftOwner, draftRevision, inspectDeviceDraft, lockDeviceDraft } from "./device-drafts";
+import { NgTemplateOutlet } from "@angular/common";
 import { ApiError, ApiIssuesDirective } from "./api-contract";
 import { PagedList, PagerComponent, completePages } from "./paging";
 import { Component, computed, inject, signal, DestroyRef } from "@angular/core";
@@ -43,6 +45,7 @@ type Line = {
 };
 type VisitContext = {
   id: string;
+  version: number;
   patient: Pet;
   branch: string;
   clinician: string;
@@ -209,6 +212,7 @@ const related: Record<string, string[]> = {
   imports: [TranslatePipe,
     PagerComponent,
     ApiIssuesDirective,
+    NgTemplateOutlet,
     FormsModule,
     RouterLink,
     LookupComponent,
@@ -433,6 +437,7 @@ export class WorkComponent {
       );
     return {
       id,
+      version: record.version,
       patient,
       branch: d["branch_id"],
       clinician: String(d["clinician_id"] || ""),
@@ -585,6 +590,98 @@ export class WorkComponent {
   readonly fileBusy = signal(false);
   readonly draftStatus = signal("");
   readonly draftReview = signal<Awaited<ReturnType<typeof readDraft>> | null>(null);
+  readonly connected = signal(navigator.onLine !== false);
+  readonly deviceCopy = signal<DeviceDraft | null>(null);
+  readonly devicePreview = signal<Awaited<ReturnType<typeof inspectDeviceDraft>> | null>(null);
+  readonly deviceStatus = signal("");
+  readonly deviceAvailable = signal(false);
+  private readonly author = this.api.session()!.user.id;
+  private deviceRead = 0;
+  private destroyed = false;
+
+  localText(english: string, arabic: string) {
+    return this.language.rtl() ? arabic : english;
+  }
+
+  private deviceOwner(visit: VisitContext): DraftOwner {
+    const session = this.api.session();
+    if (this.destroyed || session?.tenant.id !== this.tenant.id || session.user.id !== this.author ||
+        this.visit() !== visit || this.kind() !== "encounter" || !this.form()?.write.includes(this.role)) {
+      throw Error("Reopen the consultation under the original account.");
+    }
+    return {
+      tenant: this.tenant.id, user: this.author, branch: visit.branch, visit: visit.id,
+      patient: visit.patient.id, visitVersion: visit.version, patientVersion: visit.patient.version,
+    };
+  }
+
+  private async readDeviceCopy(visit: VisitContext | null) {
+    const request = ++this.deviceRead;
+    this.deviceCopy.set(null);
+    this.devicePreview.set(null);
+    this.deviceStatus.set("");
+    this.deviceAvailable.set(false);
+    if (!visit || this.kind() !== "encounter" || !this.form()?.write.includes(this.role)) return;
+    try {
+      const copy = await deviceDraft(this.deviceOwner(visit));
+      if (request !== this.deviceRead || visit !== this.visit()) return;
+      this.deviceCopy.set(copy);
+      this.deviceAvailable.set(true);
+    } catch {
+      if (request === this.deviceRead) this.deviceStatus.set(this.localText(
+        "Device storage unavailable. Use an encrypted file.", "تعذر الوصول إلى التخزين المحلي. استخدم ملفًا مشفرًا."));
+    }
+  }
+
+  async deviceAction(action: "save" | "read" | "delete", password: HTMLInputElement) {
+    const visit = this.visit();
+    if (!visit || this.fileBusy() || this.saving() || !this.deviceAvailable()) return;
+    this.fileBusy.set(true);
+    this.deviceStatus.set("");
+    this.devicePreview.set(null);
+    this.draftReview.set(null);
+    const editor = this.draft;
+    const copy = this.deviceCopy();
+    const active = this.editing();
+    const pass = password.value;
+    password.value = "";
+    try {
+      const owner = this.deviceOwner(visit);
+      const preview = copy && await inspectDeviceDraft(owner, copy, pass);
+      if (action === "read") {
+        this.deviceOwner(visit);
+        if (this.editing() === active && this.draft === editor) this.devicePreview.set(preview);
+        return;
+      }
+      let next: DeviceDraft | null = null;
+      if (action === "save") {
+        if (!active || preview?.stale) throw Error("Review the saved draft and resolve version changes first.");
+        this.draftContext();
+        next = await lockDeviceDraft(owner, editor, pass);
+      } else if (!preview) return;
+      this.deviceOwner(visit);
+      if (this.editing() !== active || this.draft !== editor) return;
+      await deviceDraft(owner, { expected: copy?.token ?? null, next });
+      if (this.visit() === visit) {
+        this.deviceCopy.set(next);
+        this.deviceStatus.set(next
+          ? this.localText("Encrypted on this device. Server save pending.", "تم التشفير على الجهاز. بانتظار الحفظ على الخادم.")
+          : this.localText("Device copy removed.", "حُذفت النسخة المحلية."));
+      }
+    } catch (error) {
+      if (this.visit() === visit) this.deviceStatus.set(message(error));
+    } finally { this.fileBusy.set(false); }
+  }
+
+  useDeviceDraft() {
+    const preview = this.devicePreview();
+    if (!preview || preview.stale || !this.editing() || this.draftText().trim()) return;
+    this.draftReview.set(preview.review);
+    this.devicePreview.set(null);
+    this.acceptDraft();
+  }
+
+  private readonly updateConnectivity = () => this.connected.set(navigator.onLine !== false);
   readonly matchesInNotes = relatedNotes;
   noteSearch = "";
   private extractAbort?: AbortController;
@@ -624,6 +721,7 @@ export class WorkComponent {
     this.fileBusy.set(true);
     this.draftStatus.set("");
     this.draftReview.set(null);
+    this.devicePreview.set(null);
     const editor = this.draft;
     try {
       const context=this.draftContext();
@@ -690,7 +788,12 @@ export class WorkComponent {
   }
   private controller?: AbortController;
   constructor() {
+    window.addEventListener("online", this.updateConnectivity);
+    window.addEventListener("offline", this.updateConnectivity);
     inject(DestroyRef).onDestroy(() => {
+      this.destroyed = true;
+      window.removeEventListener("online", this.updateConnectivity);
+      window.removeEventListener("offline", this.updateConnectivity);
       clearTimeout(this.filterTimer);
       this.lotRequest?.abort();
       this.extractAbort?.abort();
@@ -701,6 +804,7 @@ export class WorkComponent {
       .pipe(takeUntilDestroyed())
       .subscribe(([p, params]) => {
         this.visit.set(null);
+        void this.readDeviceCopy(null);
           this.source.set(null);
           this.sourceRequested.set(params.has("source") || params.has("fromModule"));
           this.linked.set(false);
@@ -788,6 +892,7 @@ export class WorkComponent {
         this.page.set(index);
         this.visit.set(visit);
         this.store.set(store);
+        void this.readDeviceCopy(visit);
         if (recordId) {
           const row = this.rows().find((r) => r.id === recordId);
           if (row) this.review(row);
@@ -1112,6 +1217,7 @@ export class WorkComponent {
       }
     }
     this.editing.set(true);
+    this.devicePreview.set(null);
   }
   close() {
     this.lotRequest?.abort();
@@ -1120,6 +1226,7 @@ export class WorkComponent {
     this.checked = false;
     if (this.saving()) return;
     this.editing.set(false);
+    this.devicePreview.set(null);
     this.draftReview.set(null);
     this.noteSearch="";
     this.extractAbort?.abort();
@@ -1148,7 +1255,7 @@ export class WorkComponent {
     this.editorError.set("");
   }
   async save() {
-    if (this.saving() || this.busy()) return;
+    if (this.saving() || this.busy() || this.fileBusy()) return;
     this.fieldError.set(null);
     this.editorError.set("");
     this.saving.set(true);
@@ -1214,10 +1321,16 @@ export class WorkComponent {
           fields[f.key] =
             f.type === "time" ? zonedIso(value, this.zone) : value;
         }
-        payload =
-          this.visit() && visitCreated.has(k)
-            ? { fields, visitId: this.visit()!.id }
-            : { fields };
+        const visit = this.visit();
+        if (visit && k === "encounter") {
+          if (!this.connected()) throw Error("Reconnect and review before saving the consultation.");
+          const owner = this.deviceOwner(visit);
+          draftRevision(owner);
+          this.draftContext();
+          payload = { fields, visitId: visit.id, visitVersion: owner.visitVersion, patientVersion: owner.patientVersion };
+        } else {
+          payload = visit && visitCreated.has(k) ? { fields, visitId: visit.id } : { fields };
+        }
       }
       const source = !row && this.source();
       if (!row && this.sourceRequested() && (!source || this.linked()))

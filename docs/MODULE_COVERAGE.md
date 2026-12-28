@@ -1,6 +1,8 @@
 # Veterinary platform module coverage
 
-The [branch workflow guide](CLINIC_RELEASE.md) covers additions through migration 0034. All 59 supplementary registers have explicit actions or internal decisions. Appointments use the booking workflow. Saving a document alone does not post financial, clinical or stock transactions. See the [transaction map](REGISTER_TRANSACTIONS.md) for the action attached to each register.
+The [branch workflow guide](CLINIC_RELEASE.md) covers additions through migration 0041. All 59 supplementary registers have explicit actions or internal decisions. Appointments use the booking workflow. Saving a document alone does not post financial, clinical or stock transactions. See the [transaction map](REGISTER_TRANSACTIONS.md) for the action attached to each register.
+
+Migrations 0035–0041 connect [visits and inpatient care](BRANCH_CARE.md), [multi-line procurement](PURCHASE_ORDERS.md), [settlements](SETTLEMENTS.md), [online booking and video](ONLINE_ACCESS.md), [diagnostic review](DIAGNOSTICS.md) and [portal payments](HOSTED_CHECKOUT.md). [Encrypted device drafts](OFFLINE_DRAFTS.md) require manual review and submission. [Outbound delivery](OUTBOUND.md) requires a configured worker.
 
 **Catalog baseline: 13 December 2026.**
 

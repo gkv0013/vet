@@ -1,0 +1,7 @@
+:host{display:block;min-width:0}
+fieldset{align-items:end;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))}
+fieldset strong{align-self:center;overflow-wrap:anywhere}
+.panel>button{margin:.2rem}
+[role=alert]{color:#ae3028;overflow-wrap:anywhere}
+[role=status]{overflow-wrap:anywhere}
+@media print{:host{display:none}}

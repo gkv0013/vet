@@ -1,0 +1,118 @@
+<section [dir]="prefs.rtl() ? 'rtl' : 'ltr'">
+  <h2>{{ t("Branch care|رعاية الفرع") }}</h2>
+  <nav class="bar">
+    <label>
+      {{ t("Branch|الفرع") }}
+      <select [(ngModel)]="branch" (ngModelChange)="open('visits')" [disabled]="busy() || !!row">
+        @for (site of branches(); track site.id) {
+          <option [value]="site.id">{{ site["name"] }}</option>
+        }
+      </select>
+    </label>
+    @for (key of tabs; track key) {
+      <button class="button" [class.primary]="tab === key" [disabled]="busy() || !!row" (click)="open(key)">{{ t(names[key]) }}</button>
+    }
+  </nav>
+  @if (parent) {
+    <div class="panel context">
+      <h3>{{ t(names[tab]) }} · <bdi>{{ parent["name"] }}</bdi></h3>
+      @if (parent["ward"]) { <p>{{ parent["ward"] }} · {{ parent["bed"] }}</p> }
+      @if (parent["weightKg"]) { <p>{{ parent["weightKg"] }} {{ t("kg|كغ") }}</p> }
+      <strong>{{ t("Alerts|التنبيهات") }} · <bdi>{{ parent["alerts"] || "—" }}</bdi></strong>
+      <div class="bar">
+        <button class="button" [disabled]="busy() || !!row" (click)="open(back)">{{ t("Back to|العودة إلى") }} {{ t(names[back]) }}</button>
+      </div>
+    </div>
+  }
+  @if (error()) { <p role="alert">{{ error() }}</p> }
+  @if (notice()) { <p role="status">{{ notice() }}</p> }
+  @if (!row) {
+    <div class="bar">
+      <label>{{ t("Search records|البحث في السجلات") }}
+        <input type="search" [(ngModel)]="filter" (keydown.enter)="!busy() && refresh()" />
+      </label>
+      <button class="button" [disabled]="busy()" (click)="refresh()">{{ t("Refresh|تحديث") }}</button>
+      <button class="button" [disabled]="busy() || !offset" (click)="refresh(offset - 50)">{{ t("Previous|السابق") }}</button>
+      <button class="button" [disabled]="busy() || !page().more" (click)="refresh(offset + 50)">{{ t("Next|التالي") }}</button>
+    </div>
+  }
+  <div class="cards" [class.single]="!!row" [attr.aria-busy]="busy()">
+    @for (entry of row ? [row] : page().items; track entry.id) {
+      <article class="panel">
+        <h3><bdi>{{ entry["name"] }}</bdi></h3>
+        <dl>
+          @for (item of details(entry); track $index) {
+            <dt>{{ item.label }}</dt><dd><bdi>{{ item.value }}</bdi></dd>
+          }
+        </dl>
+        @if (!row) {
+          <div class="bar">
+            @for (op of actions(entry); track op) {
+              <button class="button" [disabled]="busy()" (click)="select(op,entry)">{{ t(names[op]) }}</button>
+            }
+          </div>
+        }
+      </article>
+    } @empty {
+      <p>{{ busy() ? t("Loading…|جارٍ التحميل…") : t("No records found.|لم يتم العثور على سجلات.") }}</p>
+    }
+  </div>
+  @if (row) {
+    <form class="panel" (ngSubmit)="save()" ngNativeValidate>
+      <h3>{{ t(names[action]) }}</h3>
+      @if (action === "dose" || action === "administer") {
+        <p>{{ t("Verify patient, prescription, alerts, quantity, unit and route. Stock changes on dispensing.|تحقق من المريض والوصفة والتنبيهات والكمية والوحدة وطريقة الإعطاء. يتغير المخزون عند الصرف.") }}</p>
+      }
+      @if (action === "plan") {
+        <p>{{ t("Confirm medical clearance and review medicines, home care and follow-up. A revised plan requires another owner discussion.|أكد الموافقة الطبية وراجع الأدوية والرعاية المنزلية والمتابعة. تتطلب الخطة المعدلة مناقشة جديدة مع المالك.") }}</p>
+      }
+      <fieldset [disabled]="busy()">
+        @if (picker) {
+          <div class="bar">
+            <label>{{ t("Find staff|البحث عن الموظفين") }}
+              <input type="search" name="staffQuery" [(ngModel)]="term" (keydown.enter)="$event.preventDefault(); lookup()" />
+            </label>
+            <button type="button" class="button" (click)="lookup()">{{ t("Search|بحث") }}</button>
+            <button type="button" class="button" [disabled]="!start" (click)="lookup(start - 50)">{{ t("Previous|السابق") }}</button>
+            <button type="button" class="button" [disabled]="!choices().more" (click)="lookup(start + 50)">{{ t("Next|التالي") }}</button>
+          </div>
+        }
+        @for (field of fields; track field.key) {
+          @if (visible(field)) {
+            <label>{{ t(field.label) }} {{ field.optional ? t("(optional)|(اختياري)") : "" }}
+              @switch (field.type) {
+                @case ("memo") {
+                  <textarea rows="3" [name]="field.key" [(ngModel)]="values[field.key]" [required]="!field.optional"></textarea>
+                }
+                @case ("choice") {
+                  <select [name]="field.key" [(ngModel)]="values[field.key]" [required]="!field.optional">
+                    <option value="">{{ t("Select|اختر") }}</option>
+                    @for (key of options(field.key); track key) { <option [value]="key">{{ title(key) }}</option> }
+                  </select>
+                }
+                @case ("nurses")
+                @case ("clinicians") {
+                  <select [name]="field.key" [(ngModel)]="values[field.key]" [required]="!field.optional">
+                    <option value="">{{ t("Select|اختر") }}</option>
+                    @for (staff of choices().items; track staff.id) { <option [value]="staff.id">{{ staff["name"] }}</option> }
+                  </select>
+                }
+                @default {
+                  <input [type]="field.type" [attr.step]="field.type === 'datetime-local' ? '1' : null" [name]="field.key" [(ngModel)]="values[field.key]" [required]="!field.optional" />
+                }
+              }
+            </label>
+          }
+        }
+        <label class="verify">
+          <input type="checkbox" name="confirmed" [(ngModel)]="confirmed" required />
+          {{ t("I verified the patient and confirm this action.|تحققت من المريض وأؤكد هذا الإجراء.") }}
+        </label>
+        <div class="bar">
+          <button type="submit" class="button primary" [disabled]="!confirmed">{{ t(names[action]) }}</button>
+          <button type="button" class="button" (click)="close()">{{ t("Cancel|إلغاء") }}</button>
+        </div>
+      </fieldset>
+    </form>
+  }
+</section>

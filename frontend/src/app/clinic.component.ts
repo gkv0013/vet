@@ -8,6 +8,9 @@ import { CheckoutV2Component } from "./checkout-v2.component";
 import { FinanceV2Component } from "./finance-v2.component";
 import { ClinicalV2Component } from "./clinical-v2.component";
 import { OfficeComponent } from "./office.component";
+import { BranchCareComponent } from "./branch-care.component";
+import { PurchaseOrdersComponent } from "./purchase-orders.component";
+import { SettlementsComponent } from "./settlements.component";
 
 interface Receipt {
  existingInvoices?: string[];
@@ -19,7 +22,8 @@ const today = new Date().toISOString().slice(0,10);
 const empty:Page={items:[],more:false};
 
 @Component({
- selector:"vet-clinic",standalone:true,imports:[FormsModule, CheckoutV2Component,FinanceV2Component,ClinicalV2Component,OfficeComponent],
+ selector:"vet-clinic",standalone:true,imports:[FormsModule, CheckoutV2Component,FinanceV2Component,ClinicalV2Component,OfficeComponent,
+ BranchCareComponent,PurchaseOrdersComponent,SettlementsComponent],
  templateUrl:"./clinic.component.html",styleUrl:"./clinic.component.css",
 })
 export class ClinicComponent {

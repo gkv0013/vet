@@ -5,6 +5,7 @@ edition = "2021"
 rust-version = "1.85"
 
 [dependencies]
+base64 = "0.22.1"
 axum = { version = "0.8.4", features = ["macros"] }
 tokio = { version = "1.45", features = ["full"] }
 sqlx = { version = "0.8.6", features = ["runtime-tokio-rustls", "postgres", "uuid", "chrono", "json", "migrate"] }

@@ -1992,6 +1992,7 @@ dependencies = [
  "argon2",
  "async-stream",
  "axum",
+ "base64",
  "chrono",
  "dotenvy",
  "futures-core",

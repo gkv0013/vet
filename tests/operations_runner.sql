@@ -39,6 +39,13 @@ INSERT INTO tenants VALUES('22222222-2222-4222-8222-222222222222','two','Clinic 
 \ir ../backend/migrations/0032_clinical.sql
 \ir ../backend/migrations/0033_office.sql
 \ir ../backend/migrations/0034_provider_adapters.sql
+\ir ../backend/migrations/0035_branch_care.sql
+\ir ../backend/migrations/0036_purchase_orders.sql
+\ir ../backend/migrations/0037_settlements.sql
+\ir ../backend/migrations/0038_self_booking.sql
+\ir ../backend/migrations/0039_devices.sql
+\ir ../backend/migrations/0040_journey_routes.sql
+\ir ../backend/migrations/0041_hosted_checkout.sql
 SET ROLE vet_work_test;
 SAVEPOINT clinical;
 \ir clinical_integrity.sql
@@ -75,6 +82,28 @@ SAVEPOINT provider_adapters;
 \ir providers.sql
 ROLLBACK TO provider_adapters;
 RELEASE SAVEPOINT provider_adapters;
+-- Extended fixtures
+SAVEPOINT journey_case;
+\ir branch_care.sql
+ROLLBACK TO journey_case;
+RELEASE SAVEPOINT journey_case;
+SAVEPOINT journey_case;
+\ir self_booking.sql
+ROLLBACK TO journey_case;
+RELEASE SAVEPOINT journey_case;
+SAVEPOINT journey_case;
+\ir devices.sql
+ROLLBACK TO journey_case;
+RELEASE SAVEPOINT journey_case;
+SAVEPOINT journey_case;
+\ir settlements.sql
+ROLLBACK TO journey_case;
+RELEASE SAVEPOINT journey_case;
+SAVEPOINT journey_case;
+\ir purchase_orders.sql
+ROLLBACK TO journey_case;
+RELEASE SAVEPOINT journey_case;
+-- End extended fixtures
 \ir services.sql
 
 ROLLBACK;
