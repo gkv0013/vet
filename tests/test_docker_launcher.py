@@ -70,6 +70,22 @@ class LauncherTests(unittest.TestCase):
             with self.assertRaisesRegex(launcher.LaunchError, 'before the deadline'):
                 launcher.wait_ready('http://127.0.0.1:1', 0.01)
 
+    def test_api_only_retries_startup_reset_and_unready_database(self):
+        base = 'http://127.0.0.1:8080'
+        replies = [ConnectionResetError(104, 'Connection reset by peer'),
+                   urllib.error.HTTPError(base, 503, 'Starting', {}, None),
+                   {'status': 'starting'}, {'status': 'ready'}]
+        with patch.object(launcher, 'request', side_effect=replies) as request, \
+                patch.object(launcher.time, 'sleep') as sleep:
+            launcher.wait_ready(base, 180, require_web=False)
+        self.assertEqual([call.args[2] for call in request.call_args_list], ['/api/ready'] * 4)
+        self.assertEqual(sleep.call_count, 3)
+
+    def test_repeated_connection_reset_stops_at_api_deadline(self):
+        with patch.object(launcher, 'request', side_effect=ConnectionResetError('unavailable')):
+            with self.assertRaisesRegex(launcher.LaunchError, 'API.*before the deadline'):
+                launcher.wait_ready('http://127.0.0.1:1', 0.02, require_web=False)
+
     def test_http_readiness_origin_cookie_whiteboard_and_logout(self):
         seen = []
 
@@ -88,8 +104,8 @@ class LauncherTests(unittest.TestCase):
                 self.wfile.write(data)
 
             def do_GET(self):
-                if self.path == '/api/health':
-                    self.reply(200, {'status': 'ok'})
+                if self.path == '/api/ready':
+                    self.reply(200, {'status': 'ready'})
                 elif self.path == '/':
                     self.reply(200, '<html>fixture app</html>', 'text/html')
                 elif self.path == '/api/work' and self.headers.get('Cookie') == 'vet_session=fixture':

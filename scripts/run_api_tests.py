@@ -5,9 +5,8 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import time
-import urllib.error
-import urllib.request
+
+from start_docker import LaunchError, wait_ready
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--base-url', default='http://127.0.0.1:8080')
@@ -22,16 +21,10 @@ if args.env_file.exists():
             key, value = line.split('=', 1)
             env[key.strip()] = value.strip()
 env['VET_TEST_BASE_URL'] = args.base_url.rstrip('/')
-deadline = time.monotonic() + args.wait
-while True:
-    try:
-        with urllib.request.urlopen(env['VET_TEST_BASE_URL'] + '/api/health', timeout=3) as response:
-            if response.status == 200:
-                break
-    except (urllib.error.URLError, TimeoutError):
-        if time.monotonic() >= deadline:
-            sys.exit('API did not become ready before the test deadline.')
-        time.sleep(1)
+try:
+    wait_ready(env['VET_TEST_BASE_URL'], args.wait, require_web=False)
+except LaunchError as error:
+    sys.exit(str(error))
 root = Path(__file__).resolve().parents[1]
 ci_stack = env.get('GITHUB_ACTIONS') == 'true' and args.base_url.rstrip('/') == 'http://127.0.0.1:8080'
 if ci_stack:

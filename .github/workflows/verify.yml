@@ -47,10 +47,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Generate isolated local demo secrets
         run: python scripts/configure_demo.py --quiet
-      - name: Check adapter contracts and profiles
+      - name: Check launcher, adapters and profiles
         run: |
-          python -m unittest discover -s tests -p test_sandbox.py
-          python -m unittest discover -s tests -p test_watch.py
+          python -m unittest discover -s tests -p 'test_*.py'
           docker compose --profile '*' config --quiet
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends restic

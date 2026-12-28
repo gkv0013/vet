@@ -105,13 +105,15 @@ def request(opener, base: str, path: str, *, body=None, csrf: str | None = None,
         return json.load(response)
 
 
-def wait_ready(base: str, seconds: float) -> None:
+def wait_ready(base: str, seconds: float, *, require_web: bool = True) -> None:
     opener = client()
     deadline = time.monotonic() + seconds
     while (remaining := deadline - time.monotonic()) > 0:
         try:
-            health = request(opener, base, '/api/health', timeout=min(3, remaining))
-            if isinstance(health, dict) and health.get('status') == 'ok':
+            ready = request(opener, base, '/api/ready', timeout=min(3, remaining))
+            if isinstance(ready, dict) and ready.get('status') == 'ready':
+                if not require_web:
+                    return
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     break
@@ -121,7 +123,8 @@ def wait_ready(base: str, seconds: float) -> None:
         except REQUEST_ERRORS:
             pass
         time.sleep(min(1, max(0, deadline - time.monotonic())))
-    raise LaunchError('The web app did not become ready before the deadline. Check '
+    target = 'web app' if require_web else 'API'
+    raise LaunchError(f'The {target} did not become ready before the deadline. Check '
                       '`docker compose ps -a` and `docker compose logs --tail=80 database migrate api web`. '
                       'Use --wait to allow more startup time.')
 
